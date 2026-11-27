@@ -3,13 +3,13 @@ import Link from 'next/link';
 import {
   Activity, BarChart2, MessageSquare, PieChart, UserSearch, Columns2,
   SlidersHorizontal, Map as MapIcon, Bell, Waves, Layers, GitFork,
-  LayoutGrid, History, MoreVertical, ChevronDown, HelpCircle, Newspaper, Radar,
+  LayoutGrid, History, MoreVertical, ChevronDown, HelpCircle, Newspaper, Radar, Trophy,
 } from 'lucide-react';
 
 export type ActiveTab =
   | 'watchlist' | 'history' | 'heatmap' | 'screener' | 'alerts' | 'multicharts'
   | 'patterns' | 'mtf' | 'correlation' | 'compare' | 'sector' | 'aichat'
-  | 'insider' | 'smartmoney' | 'earnings' | 'news' | 'sentiment';
+  | 'insider' | 'smartmoney' | 'earnings' | 'news' | 'sentiment' | 'ranking';
 
 interface Props {
   activeTab: ActiveTab;
@@ -40,6 +40,7 @@ export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHi
 
   const primaryTabs = [
     { id: 'watchlist'   as ActiveTab, label: 'Watchlist',  icon: <BarChart2 size={13}/>,      cls: 'blue'    },
+    { id: 'ranking'     as ActiveTab, label: 'Xếp hạng',   icon: <Trophy size={13}/>,         cls: 'emerald' },
     { id: 'news'       as ActiveTab, label: 'Tin Tức',   icon: <Newspaper size={13}/>,    cls: 'blue'    },
     { id: 'aichat'     as ActiveTab, label: 'AI Chat',   icon: <MessageSquare size={13}/>, cls: 'emerald' },
     { id: 'sector'      as ActiveTab, label: 'Ngành',      icon: <PieChart size={13}/>,       cls: 'orange'  },

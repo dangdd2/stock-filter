@@ -4,6 +4,26 @@ export interface Watchlist {
   tickers: string[];
 }
 
+/** Chỉ báo tại phiên giao dịch trước (tính bằng cùng công thức trên chuỗi bỏ phiên cuối). */
+export interface PrevSessionMetrics {
+  timestamp: number;
+  price: number;
+  rsi: number | null;
+  macdHistogram: number | null;
+  bbUpper: number | null;
+  bbLower: number | null;
+  bbUpperBreakout: boolean;
+  changePct: number | null;
+  change1w: number | null;
+  change1m: number | null;
+  change3m: number | null;
+  distFromHigh: number | null;
+  avgVolume20d: number | null;
+  relVolume: number | null;
+  mfi: number | null;
+  obvTrend: number | null;
+}
+
 export interface StockIndicatorResult {
   ticker: string;
   price: number;
@@ -42,6 +62,7 @@ export interface StockIndicatorResult {
   consecutiveDown?: number | null;
   avgVolume20d?: number | null;
   relVolume?: number | null;
+  prev?: PrevSessionMetrics;
   mfi?: number | null;
   mfiPrev?: number | null;
   obvTrend?: number | null;

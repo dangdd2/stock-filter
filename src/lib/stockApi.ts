@@ -1,5 +1,6 @@
 import { RSI, MACD, StochasticRSI, BollingerBands, MFI, OBV } from 'technicalindicators';
 import YahooFinance from 'yahoo-finance2';
+import type { PrevSessionMetrics } from '@/types';
 
 const yf = new YahooFinance({ suppressNotices: ['yahooSurvey'] });
 
@@ -46,6 +47,7 @@ export interface StockIndicatorResult {
   consecutiveDown?: number | null; // consecutive sessions closing down
   avgVolume20d?: number | null;    // 20-day avg volume
   relVolume?: number | null;       // today volume / avgVolume20d
+  prev?: PrevSessionMetrics;       // chỉ báo tại phiên trước (cho ±Hạng)
   // MFI & OBV
   mfi?: number | null;
   mfiPrev?: number | null;
@@ -61,6 +63,156 @@ export interface StockIndicatorResult {
   rsiBullishCross30?: boolean;
   rsiBearishCross70?: boolean;
   error?: string;
+}
+
+type SeriesPoint = { close: number; high: number; low: number; volume: number; time: number };
+type SessionMetrics = Omit<StockIndicatorResult, 'ticker' | 'pe' | 'eps' | 'beta' | 'marketCap' | 'bookValue' | 'prev'>;
+
+/** Tính toàn bộ chỉ báo của một chuỗi giá, tại phiên CUỐI của chuỗi đó. */
+function computeSessionMetrics(validData: SeriesPoint[]): SessionMetrics {
+  const closePrices  = validData.map(d => d.close);
+  const highPrices   = validData.map(d => d.high);
+  const lowPrices    = validData.map(d => d.low);
+  const volumeSeries = validData.map(d => d.volume);
+  const lastData = validData[validData.length - 1];
+
+  const rsiValues = RSI.calculate({ values: closePrices, period: 14 });
+  const macdValues = MACD.calculate({
+    values: closePrices,
+    fastPeriod: 12, slowPeriod: 26, signalPeriod: 9,
+    SimpleMAOscillator: false, SimpleMASignal: false,
+  });
+  const stochRsiValues = StochasticRSI.calculate({
+    values: closePrices, rsiPeriod: 14, stochasticPeriod: 14, kPeriod: 3, dPeriod: 3,
+  });
+  const lastStoch = stochRsiValues.length > 0 ? stochRsiValues[stochRsiValues.length - 1] : null;
+  const bbValues  = BollingerBands.calculate({ values: closePrices, period: 20, stdDev: 2 });
+  const lastBb    = bbValues.length > 0 ? bbValues[bbValues.length - 1] : null;
+
+  // ── MFI (Money Flow Index, period 14) ────────────────────
+  const mfiValues = MFI.calculate({
+    high: highPrices, low: lowPrices, close: closePrices,
+    volume: volumeSeries, period: 14,
+  });
+  const lastMfi  = mfiValues.length > 0 ? mfiValues[mfiValues.length - 1] : null;
+  const prevMfi  = mfiValues.length > 1 ? mfiValues[mfiValues.length - 2] : null;
+
+  // ── OBV (On-Balance Volume) ───────────────────────────────
+  const obvValues = OBV.calculate({ close: closePrices, volume: volumeSeries });
+  const lastObv  = obvValues.length > 0 ? obvValues[obvValues.length - 1] : null;
+  // OBV trend: compare last 5 vs last 10 avg (rising = positive)
+  const obvTrend = obvValues.length >= 10
+    ? (obvValues.slice(-5).reduce((s,v)=>s+v,0)/5) - (obvValues.slice(-10,-5).reduce((s,v)=>s+v,0)/5)
+    : null;
+
+  // ── Previous candle data for crossover detection ──────────
+  const prevMacd      = macdValues.length > 1 ? macdValues[macdValues.length - 2] : null;
+  const prevBb        = bbValues.length    > 1 ? bbValues[bbValues.length - 2]     : null;
+  const prevRsi       = rsiValues.length   > 1 ? rsiValues[rsiValues.length - 2]   : null;
+  const lastMacdVal   = macdValues.length  > 0 ? macdValues[macdValues.length - 1] : null;
+
+  // ── Price stats from 6mo history ─────────────────────────
+  const last   = closePrices[closePrices.length - 1];
+  const pctChg = (base: number | undefined) =>
+    base && base > 0 ? ((last - base) / base) * 100 : null;
+
+  const change1w = pctChg(closePrices[closePrices.length - 6]);   // ~5 sessions
+  const change1m = pctChg(closePrices[closePrices.length - 22]);  // ~21 sessions
+  const change3m = pctChg(closePrices[closePrices.length - 64]);  // ~63 sessions
+  const change6m = pctChg(closePrices[0]);
+
+  const high52w = Math.max(...closePrices);
+  const low52w  = Math.min(...closePrices);
+  const distFromHigh = ((last - high52w) / high52w) * 100; // negative = below high
+  const distFromLow  = ((last - low52w)  / low52w)  * 100; // positive = above low
+
+  // Consecutive up/down sessions
+  let consecutiveUp = 0;
+  let consecutiveDown = 0;
+  for (let i = closePrices.length - 1; i > 0; i--) {
+    if (closePrices[i] > closePrices[i - 1]) {
+      if (consecutiveDown > 0) break;
+      consecutiveUp++;
+    } else if (closePrices[i] < closePrices[i - 1]) {
+      if (consecutiveUp > 0) break;
+      consecutiveDown++;
+    } else break;
+  }
+
+  // 20-day avg volume + relative volume
+  const volSeries = validData.map(d => d.volume);
+  const avgVolume20d = volSeries.length >= 20
+    ? volSeries.slice(-20).reduce((s, v) => s + v, 0) / 20
+    : null;
+  const relVolume = avgVolume20d && avgVolume20d > 0
+    ? lastData.volume / avgVolume20d
+    : null;
+
+  return {
+    price: lastData.close,
+    volume: lastData.volume,
+    timestamp: lastData.time,
+    rsi: rsiValues.length > 0 ? rsiValues[rsiValues.length - 1] : null,
+    stochK: lastStoch ? (lastStoch as { k: number }).k : null,
+    stochD: lastStoch ? (lastStoch as { d: number }).d : null,
+    macd: macdValues.length > 0 ? macdValues[macdValues.length - 1].MACD || null : null,
+    macdSignal: macdValues.length > 0 ? macdValues[macdValues.length - 1].signal || null : null,
+    macdHistogram: macdValues.length > 0 ? macdValues[macdValues.length - 1].histogram || null : null,
+    bbUpper: lastBb?.upper ?? null,
+    bbMiddle: lastBb?.middle ?? null,
+    bbLower: lastBb?.lower ?? null,
+    closes7d: closePrices.slice(-7),
+    closes60d: closePrices.slice(-60),
+    closes6m: closePrices,
+    highs6m: highPrices,
+    lows6m:  lowPrices,
+    change: closePrices.length >= 2 ? closePrices[closePrices.length - 1] - closePrices[closePrices.length - 2] : null,
+    changePct: closePrices.length >= 2 ? ((closePrices[closePrices.length - 1] - closePrices[closePrices.length - 2]) / closePrices[closePrices.length - 2]) * 100 : null,
+    change1w, change1m, change3m, change6m,
+    high52w, low52w, distFromHigh, distFromLow,
+    consecutiveUp, consecutiveDown,
+    avgVolume20d, relVolume,
+    // MFI & OBV
+    mfi: lastMfi, mfiPrev: prevMfi, obvTrend,
+    // Crossover flags
+    macdBullishCross: !!(prevMacd && lastMacdVal &&
+      prevMacd.MACD != null && prevMacd.signal != null &&
+      lastMacdVal.MACD != null && lastMacdVal.signal != null &&
+      prevMacd.MACD <= prevMacd.signal && lastMacdVal.MACD > lastMacdVal.signal),
+    macdBearishCross: !!(prevMacd && lastMacdVal &&
+      prevMacd.MACD != null && prevMacd.signal != null &&
+      lastMacdVal.MACD != null && lastMacdVal.signal != null &&
+      prevMacd.MACD >= prevMacd.signal && lastMacdVal.MACD < lastMacdVal.signal),
+    macdAboveZero: !!(lastMacdVal?.histogram != null && lastMacdVal.histogram > 0),
+    bbUpperBreakout: !!(prevBb && lastBb &&
+      closePrices[closePrices.length - 2] <= prevBb.upper &&
+      lastData.close > lastBb.upper),
+    bbLowerBreakout: !!(prevBb && lastBb &&
+      closePrices[closePrices.length - 2] >= prevBb.lower &&
+      lastData.close < lastBb.lower),
+    bbUpperReentry: !!(prevBb && lastBb &&
+      closePrices[closePrices.length - 2] > prevBb.upper &&
+      lastData.close <= lastBb.upper),
+    bbLowerReentry: !!(prevBb && lastBb &&
+      closePrices[closePrices.length - 2] < prevBb.lower &&
+      lastData.close >= lastBb.lower),
+    rsiBullishCross30: !!(prevRsi != null && rsiValues.length > 0 &&
+      prevRsi <= 30 && rsiValues[rsiValues.length - 1] > 30),
+    rsiBearishCross70: !!(prevRsi != null && rsiValues.length > 0 &&
+      prevRsi >= 70 && rsiValues[rsiValues.length - 1] < 70),
+  };
+}
+
+/** Chỉ giữ các trường Bảng xếp hạng cần để dựng lại điểm của phiên trước. */
+function toPrevSession(m: SessionMetrics): PrevSessionMetrics {
+  return {
+    timestamp: m.timestamp, price: m.price, rsi: m.rsi, macdHistogram: m.macdHistogram,
+    bbUpper: m.bbUpper ?? null, bbLower: m.bbLower ?? null, bbUpperBreakout: !!m.bbUpperBreakout,
+    changePct: m.changePct ?? null, change1w: m.change1w ?? null, change1m: m.change1m ?? null,
+    change3m: m.change3m ?? null, distFromHigh: m.distFromHigh ?? null,
+    avgVolume20d: m.avgVolume20d ?? null, relVolume: m.relVolume ?? null,
+    mfi: m.mfi ?? null, obvTrend: m.obvTrend ?? null,
+  };
 }
 
 export async function fetchStockData(ticker: string): Promise<StockIndicatorResult> {
@@ -119,137 +271,16 @@ export async function fetchStockData(ticker: string): Promise<StockIndicatorResu
       throw new Error(`Not enough data for ${ticker}`);
     }
 
-    const closePrices  = validData.map(d => d.close);
-    const highPrices   = validData.map(d => d.high);
-    const lowPrices    = validData.map(d => d.low);
-    const volumeSeries = validData.map(d => d.volume);
-    const lastData = validData[validData.length - 1];
-
-    const rsiValues = RSI.calculate({ values: closePrices, period: 14 });
-    const macdValues = MACD.calculate({
-      values: closePrices,
-      fastPeriod: 12, slowPeriod: 26, signalPeriod: 9,
-      SimpleMAOscillator: false, SimpleMASignal: false,
-    });
-    const stochRsiValues = StochasticRSI.calculate({
-      values: closePrices, rsiPeriod: 14, stochasticPeriod: 14, kPeriod: 3, dPeriod: 3,
-    });
-    const lastStoch = stochRsiValues.length > 0 ? stochRsiValues[stochRsiValues.length - 1] : null;
-    const bbValues  = BollingerBands.calculate({ values: closePrices, period: 20, stdDev: 2 });
-    const lastBb    = bbValues.length > 0 ? bbValues[bbValues.length - 1] : null;
-
-    // ── MFI (Money Flow Index, period 14) ────────────────────
-    const mfiValues = MFI.calculate({
-      high: highPrices, low: lowPrices, close: closePrices,
-      volume: volumeSeries, period: 14,
-    });
-    const lastMfi  = mfiValues.length > 0 ? mfiValues[mfiValues.length - 1] : null;
-    const prevMfi  = mfiValues.length > 1 ? mfiValues[mfiValues.length - 2] : null;
-
-    // ── OBV (On-Balance Volume) ───────────────────────────────
-    const obvValues = OBV.calculate({ close: closePrices, volume: volumeSeries });
-    const lastObv  = obvValues.length > 0 ? obvValues[obvValues.length - 1] : null;
-    // OBV trend: compare last 5 vs last 10 avg (rising = positive)
-    const obvTrend = obvValues.length >= 10
-      ? (obvValues.slice(-5).reduce((s,v)=>s+v,0)/5) - (obvValues.slice(-10,-5).reduce((s,v)=>s+v,0)/5)
-      : null;
-
-    // ── Previous candle data for crossover detection ──────────
-    const prevMacd      = macdValues.length > 1 ? macdValues[macdValues.length - 2] : null;
-    const prevBb        = bbValues.length    > 1 ? bbValues[bbValues.length - 2]     : null;
-    const prevRsi       = rsiValues.length   > 1 ? rsiValues[rsiValues.length - 2]   : null;
-    const lastMacdVal   = macdValues.length  > 0 ? macdValues[macdValues.length - 1] : null;
-
-    // ── Price stats from 6mo history ─────────────────────────
-    const last   = closePrices[closePrices.length - 1];
-    const pctChg = (base: number | undefined) =>
-      base && base > 0 ? ((last - base) / base) * 100 : null;
-
-    const change1w = pctChg(closePrices[closePrices.length - 6]);   // ~5 sessions
-    const change1m = pctChg(closePrices[closePrices.length - 22]);  // ~21 sessions
-    const change3m = pctChg(closePrices[closePrices.length - 64]);  // ~63 sessions
-    const change6m = pctChg(closePrices[0]);
-
-    const high52w = Math.max(...closePrices);
-    const low52w  = Math.min(...closePrices);
-    const distFromHigh = ((last - high52w) / high52w) * 100; // negative = below high
-    const distFromLow  = ((last - low52w)  / low52w)  * 100; // positive = above low
-
-    // Consecutive up/down sessions
-    let consecutiveUp = 0;
-    let consecutiveDown = 0;
-    for (let i = closePrices.length - 1; i > 0; i--) {
-      if (closePrices[i] > closePrices[i - 1]) {
-        if (consecutiveDown > 0) break;
-        consecutiveUp++;
-      } else if (closePrices[i] < closePrices[i - 1]) {
-        if (consecutiveUp > 0) break;
-        consecutiveDown++;
-      } else break;
-    }
-
-    // 20-day avg volume + relative volume
-    const volSeries = validData.map(d => d.volume);
-    const avgVolume20d = volSeries.length >= 20
-      ? volSeries.slice(-20).reduce((s, v) => s + v, 0) / 20
-      : null;
-    const relVolume = avgVolume20d && avgVolume20d > 0
-      ? lastData.volume / avgVolume20d
-      : null;
+    const metrics = computeSessionMetrics(validData);
+    // Phiên trước = cùng công thức trên chuỗi bỏ phiên cuối (dùng cho ±Hạng ở Bảng xếp hạng)
+    const prev = validData.length - 1 >= 30
+      ? toPrevSession(computeSessionMetrics(validData.slice(0, -1)))
+      : undefined;
 
     return {
       ticker,
-      price: lastData.close,
-      volume: lastData.volume,
-      timestamp: lastData.time,
-      rsi: rsiValues.length > 0 ? rsiValues[rsiValues.length - 1] : null,
-      stochK: lastStoch ? (lastStoch as { k: number }).k : null,
-      stochD: lastStoch ? (lastStoch as { d: number }).d : null,
-      macd: macdValues.length > 0 ? macdValues[macdValues.length - 1].MACD || null : null,
-      macdSignal: macdValues.length > 0 ? macdValues[macdValues.length - 1].signal || null : null,
-      macdHistogram: macdValues.length > 0 ? macdValues[macdValues.length - 1].histogram || null : null,
-      bbUpper: lastBb?.upper ?? null,
-      bbMiddle: lastBb?.middle ?? null,
-      bbLower: lastBb?.lower ?? null,
-      closes7d: closePrices.slice(-7),
-      closes60d: closePrices.slice(-60),
-      closes6m: closePrices,
-      highs6m: highPrices,
-      lows6m:  lowPrices,
-      change: closePrices.length >= 2 ? closePrices[closePrices.length - 1] - closePrices[closePrices.length - 2] : null,
-      changePct: closePrices.length >= 2 ? ((closePrices[closePrices.length - 1] - closePrices[closePrices.length - 2]) / closePrices[closePrices.length - 2]) * 100 : null,
-      change1w, change1m, change3m, change6m,
-      high52w, low52w, distFromHigh, distFromLow,
-      consecutiveUp, consecutiveDown,
-      avgVolume20d, relVolume,
-      // MFI & OBV
-      mfi: lastMfi, mfiPrev: prevMfi, obvTrend,
-      // Crossover flags
-      macdBullishCross: !!(prevMacd && lastMacdVal &&
-        prevMacd.MACD != null && prevMacd.signal != null &&
-        lastMacdVal.MACD != null && lastMacdVal.signal != null &&
-        prevMacd.MACD <= prevMacd.signal && lastMacdVal.MACD > lastMacdVal.signal),
-      macdBearishCross: !!(prevMacd && lastMacdVal &&
-        prevMacd.MACD != null && prevMacd.signal != null &&
-        lastMacdVal.MACD != null && lastMacdVal.signal != null &&
-        prevMacd.MACD >= prevMacd.signal && lastMacdVal.MACD < lastMacdVal.signal),
-      macdAboveZero: !!(lastMacdVal?.histogram != null && lastMacdVal.histogram > 0),
-      bbUpperBreakout: !!(prevBb && lastBb &&
-        closePrices[closePrices.length - 2] <= prevBb.upper &&
-        lastData.close > lastBb.upper),
-      bbLowerBreakout: !!(prevBb && lastBb &&
-        closePrices[closePrices.length - 2] >= prevBb.lower &&
-        lastData.close < lastBb.lower),
-      bbUpperReentry: !!(prevBb && lastBb &&
-        closePrices[closePrices.length - 2] > prevBb.upper &&
-        lastData.close <= lastBb.upper),
-      bbLowerReentry: !!(prevBb && lastBb &&
-        closePrices[closePrices.length - 2] < prevBb.lower &&
-        lastData.close >= lastBb.lower),
-      rsiBullishCross30: !!(prevRsi != null && rsiValues.length > 0 &&
-        prevRsi <= 30 && rsiValues[rsiValues.length - 1] > 30),
-      rsiBearishCross70: !!(prevRsi != null && rsiValues.length > 0 &&
-        prevRsi >= 70 && rsiValues[rsiValues.length - 1] < 70),
+      ...metrics,
+      prev,
       pe, eps, beta, marketCap, bookValue,
     };
   } catch (error: unknown) {

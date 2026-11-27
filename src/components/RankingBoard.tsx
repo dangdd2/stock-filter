@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Trophy, Search, Check, X, ChevronUp, ChevronDown } from 'lucide-react';
 import Sparkline from '@/components/Sparkline';
 import { MASTER_ID, type StockIndicatorResult, type Watchlist } from '@/types';
 import {
-  rankStocks, applyRankDeltas, previousSnapshot, upsertSnapshot, loadSnapshots, saveSnapshots,
-  SCORE_WEIGHTS, MIN_LIQUIDITY_VND, MAX_RSI, type RankedStock,
+  rankWithPrevious, SCORE_WEIGHTS, MIN_LIQUIDITY_VND, MAX_RSI, type RankedStock,
 } from '@/lib/ranking';
 
 interface Props {
@@ -77,20 +76,11 @@ export default function RankingBoard({ data, watchlists, onTickerClick }: Props)
     return (ticker: string) => map[ticker.toUpperCase()] ?? null;
   }, [watchlists]);
 
-  const ranking = useMemo(() => rankStocks(data, sectorOf), [data, sectorOf]);
-
-  // Snapshot phiên trước (đọc từ localStorage). Phiên hiện tại không ảnh hưởng vì chỉ lấy snapshot có ngày < phiên này.
-  const prev = useMemo(
-    () => previousSnapshot(loadSnapshots(), ranking.sessionDate),
-    [ranking.sessionDate],
+  // Xếp hạng hiện tại và xếp hạng lại ở phiên trước (cùng công thức) để ra ±Hạng / MỚI
+  const { rows, sessionDate, prevSessionDate } = useMemo(
+    () => rankWithPrevious(data, sectorOf),
+    [data, sectorOf],
   );
-
-  // Ghi snapshot của phiên hiện tại ra localStorage (luôn đọc lại bản mới nhất để không ghi đè lịch sử).
-  useEffect(() => {
-    if (!ranking.sessionDate || ranking.rows.length === 0) return;
-    saveSnapshots(upsertSnapshot(loadSnapshots(), ranking.rows, ranking.sessionDate));
-  }, [ranking]);
-  const { rows, comparable } = useMemo(() => applyRankDeltas(ranking.rows, prev), [ranking.rows, prev]);
 
   const counts = useMemo(() => ({
     all: rows.length,
@@ -154,8 +144,8 @@ export default function RankingBoard({ data, watchlists, onTickerClick }: Props)
           <Trophy size={16} className="text-emerald-400" />
           <h2 className="text-sm font-bold text-slate-100">Bảng xếp hạng cổ phiếu</h2>
           <span className="text-xs text-slate-500">
-            Phiên {fmtDate(ranking.sessionDate)}
-            {comparable && prev ? ` · so với phiên ${fmtDate(prev.date)}` : ''}
+            Phiên {fmtDate(sessionDate)}
+            {prevSessionDate ? ` · so với phiên ${fmtDate(prevSessionDate)}` : ''}
           </span>
         </div>
 
@@ -183,11 +173,9 @@ export default function RankingBoard({ data, watchlists, onTickerClick }: Props)
           </span>
         </div>
 
-        {!comparable && (
+        {!prevSessionDate && (
           <p className="text-[11px] text-slate-500">
-            {prev
-              ? 'Số mã thay đổi nhiều so với phiên trước nên chưa so sánh hạng.'
-              : 'Chưa có snapshot phiên trước. ±Hạng và nhãn MỚI sẽ hiện từ phiên giao dịch kế tiếp.'}
+            Chưa đủ dữ liệu phiên trước để so sánh hạng (±Hạng và nhãn MỚI).
           </p>
         )}
         {rows.length < 30 && (
@@ -284,7 +272,7 @@ export default function RankingBoard({ data, watchlists, onTickerClick }: Props)
         <p className="text-[11px] text-slate-400">
           <span className="font-semibold text-slate-300">Đủ điều kiện:</span>{' '}
           giá &gt; MA50, thanh khoản TB 20 phiên ≥ {MIN_LIQUIDITY_VND / 1e9} tỷ VND, RSI ≤ {MAX_RSI}.
-          ▲▼ so với snapshot phiên trước lưu trên trình duyệt; MỚI = vừa vào tập đủ điều kiện.
+          ▲▼ so với thứ hạng tính lại ở phiên giao dịch trước bằng cùng công thức; MỚI = vừa vào tập đủ điều kiện.
         </p>
         <p className="text-[11px] text-slate-500">
           Đây là điểm heuristic, chưa được backtest. Không phải khuyến nghị đầu tư.

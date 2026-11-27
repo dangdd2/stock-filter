@@ -13,10 +13,6 @@ export const MIN_LIQUIDITY_VND = 1e9; // 1 tỷ VND/phiên (TB 20 phiên) — ng
 export const MAX_RSI = 80;            // loại RSI quá mua cực đoan
 export const MIN_BARS = 50;           // cần đủ phiên để tính MA50
 
-const SNAPSHOT_KEY = 'vn_stock_rank_snapshots';
-const MAX_SNAPSHOTS = 10;
-const COMPARABLE_RATIO: [number, number] = [0.8, 1.25]; // số mã hôm nay / snapshot trước
-
 export interface RankedStock {
   ticker: string;
   item: StockIndicatorResult;
@@ -32,14 +28,7 @@ export interface RankedStock {
   eligible: boolean;
   rising: boolean;      // giá > MA20 > MA50 và tuần dương
   rankDelta: number | null; // dương = thăng hạng
-  isNew: boolean;       // mới vào tập đủ điều kiện so với snapshot trước
-}
-
-export interface RankSnapshot {
-  date: string;              // YYYY-MM-DD (ngày của phiên giao dịch)
-  count: number;
-  ranks: Record<string, number>;
-  eligible: string[];
+  isNew: boolean;       // mới vào tập đủ điều kiện so với phiên trước
 }
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -160,73 +149,56 @@ export function rankStocks(
   return { rows, sessionDate: latestTs ? sessionDateKey(latestTs) : null };
 }
 
-// ── Snapshots (±HẠNG, MỚI) ────────────────────────────────────
+// ── Hạng phiên trước (±HẠNG, MỚI) ─────────────────────────────
 
-export function previousSnapshot(snaps: RankSnapshot[], sessionDate: string | null): RankSnapshot | null {
-  if (!sessionDate) return null;
-  const older = snaps.filter(s => s.date < sessionDate).sort((a, b) => a.date.localeCompare(b.date));
-  return older.length ? older[older.length - 1] : null;
+/**
+ * Dựng lại dữ liệu của phiên giao dịch trước từ `item.prev` (API tính bằng cùng công thức
+ * trên chuỗi bỏ phiên cuối). Nhờ vậy ±Hạng có ngay, không cần lưu snapshot trên trình duyệt.
+ */
+export function previousSessionItem(item: StockIndicatorResult): StockIndicatorResult | null {
+  const p = item.prev;
+  if (item.error || !p || !item.closes6m || item.closes6m.length < 2) return null;
+  return {
+    ...item,
+    timestamp: p.timestamp, price: p.price, rsi: p.rsi, macdHistogram: p.macdHistogram,
+    bbUpper: p.bbUpper, bbLower: p.bbLower, bbUpperBreakout: p.bbUpperBreakout,
+    changePct: p.changePct, change1w: p.change1w, change1m: p.change1m, change3m: p.change3m,
+    distFromHigh: p.distFromHigh, avgVolume20d: p.avgVolume20d, relVolume: p.relVolume,
+    mfi: p.mfi, obvTrend: p.obvTrend,
+    closes6m: item.closes6m.slice(0, -1),
+    prev: undefined,
+  };
+}
+
+export interface RankingWithPrevious extends RankingResult {
+  prevSessionDate: string | null; // null = chưa có mã nào đủ dữ liệu phiên trước
 }
 
 /**
- * Gắn ±hạng và nhãn MỚI so với snapshot phiên trước.
- * Chỉ so sánh khi số mã gần bằng snapshot trước (tránh so sánh khi người dùng
- * đổi tập mã), nếu không thì trả về comparable=false và không gắn gì.
+ * Xếp hạng hiện tại + xếp hạng lại ở phiên trước (cùng công thức, cùng tập mã) để gắn
+ * ±hạng (dương = thăng hạng) và nhãn MỚI (vừa vào tập đủ điều kiện).
  */
-export function applyRankDeltas(
-  rows: RankedStock[],
-  prev: RankSnapshot | null,
-): { rows: RankedStock[]; comparable: boolean } {
-  if (!prev || prev.count === 0) return { rows, comparable: false };
-  const ratio = rows.length / prev.count;
-  if (ratio < COMPARABLE_RATIO[0] || ratio > COMPARABLE_RATIO[1]) return { rows, comparable: false };
+export function rankWithPrevious(
+  data: StockIndicatorResult[],
+  sectorOf: (ticker: string) => string | null,
+): RankingWithPrevious {
+  const cur = rankStocks(data, sectorOf);
+  const inCurrent = new Set(cur.rows.map(r => r.ticker));
 
-  const prevEligible = new Set(prev.eligible);
-  const next = rows.map(r => {
-    const pr = prev.ranks[r.ticker];
-    return {
-      ...r,
-      rankDelta: pr != null ? pr - r.rank : null,
-      // MỚI = đã có trong snapshot trước nhưng chưa đủ điều kiện, nay đủ điều kiện
-      isNew: pr != null && !prevEligible.has(r.ticker) && r.eligible,
-    };
+  const prevItems: StockIndicatorResult[] = [];
+  for (const item of data) {
+    if (!inCurrent.has(item.ticker)) continue;
+    const pi = previousSessionItem(item);
+    if (pi) prevItems.push(pi);
+  }
+  const prev = rankStocks(prevItems, sectorOf);
+  const prevByTicker = new Map(prev.rows.map(r => [r.ticker, r]));
+
+  const rows = cur.rows.map(r => {
+    const pr = prevByTicker.get(r.ticker);
+    if (!pr) return r;
+    return { ...r, rankDelta: pr.rank - r.rank, isNew: r.eligible && !pr.eligible };
   });
-  return { rows: next, comparable: true };
-}
 
-/** Ghi snapshot của phiên hiện tại; trong cùng phiên không bao giờ ghi đè bằng tập nhỏ hơn. */
-export function upsertSnapshot(
-  snaps: RankSnapshot[],
-  rows: RankedStock[],
-  sessionDate: string,
-): RankSnapshot[] {
-  const existing = snaps.find(s => s.date === sessionDate);
-  if (existing && rows.length < existing.count) return snaps;
-
-  const ranks: Record<string, number> = {};
-  rows.forEach(r => { ranks[r.ticker] = r.rank; });
-  const snap: RankSnapshot = {
-    date: sessionDate,
-    count: rows.length,
-    ranks,
-    eligible: rows.filter(r => r.eligible).map(r => r.ticker),
-  };
-  return [...snaps.filter(s => s.date !== sessionDate), snap]
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(-MAX_SNAPSHOTS);
-}
-
-// ── localStorage ──────────────────────────────────────────────
-
-export function loadSnapshots(): RankSnapshot[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = localStorage.getItem(SNAPSHOT_KEY);
-    return raw ? (JSON.parse(raw) as RankSnapshot[]) : [];
-  } catch { return []; }
-}
-
-export function saveSnapshots(snaps: RankSnapshot[]): void {
-  if (typeof window === 'undefined') return;
-  try { localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(snaps)); } catch { /* quota */ }
+  return { rows, sessionDate: cur.sessionDate, prevSessionDate: prev.rows.length ? prev.sessionDate : null };
 }

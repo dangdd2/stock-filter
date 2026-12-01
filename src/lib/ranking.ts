@@ -12,6 +12,8 @@ export const SCORE_WEIGHTS = { trend: 0.4, breakout: 0.3, moneyFlow: 0.3 } as co
 export const MIN_LIQUIDITY_VND = 1e9; // 1 tỷ VND/phiên (TB 20 phiên) — ngưỡng giả định
 export const MAX_RSI = 80;            // loại RSI quá mua cực đoan
 export const MIN_BARS = 50;           // cần đủ phiên để tính MA50
+export const STRONG_MOVE_PCT = 5;     // 'Biến động mạnh': |% thay đổi trong ngày| >= 5%
+export const CANDIDATE_TOP = 10;      // '★ Ứng viên': đủ điều kiện + đang đi lên + nằm trong top 10 điểm
 
 export interface RankedStock {
   ticker: string;
@@ -27,6 +29,8 @@ export interface RankedStock {
   liquidityVnd: number | null; // giá × volume TB 20 phiên
   eligible: boolean;
   rising: boolean;      // giá > MA20 > MA50 và tuần dương
+  strongMove: boolean;  // |% ngày| >= STRONG_MOVE_PCT
+  candidate: boolean;   // đủ điều kiện + đang đi lên + hạng <= CANDIDATE_TOP
   rankDelta: number | null; // dương = thăng hạng
   isNew: boolean;       // mới vào tập đủ điều kiện so với phiên trước
 }
@@ -139,12 +143,16 @@ export function rankStocks(
       rank: 0, score, trend, breakout, moneyFlow,
       returnPerVol: returnPerVol(closes, item.change1m),
       aboveMa50, liquidityVnd, eligible, rising,
+      strongMove: Math.abs(item.changePct ?? 0) >= STRONG_MOVE_PCT, candidate: false,
       rankDelta: null, isNew: false,
     });
   }
 
   rows.sort((a, b) => b.score - a.score || a.ticker.localeCompare(b.ticker));
-  rows.forEach((r, i) => { r.rank = i + 1; });
+  rows.forEach((r, i) => {
+    r.rank = i + 1;
+    r.candidate = r.eligible && r.rising && r.rank <= CANDIDATE_TOP;
+  });
 
   return { rows, sessionDate: latestTs ? sessionDateKey(latestTs) : null };
 }
@@ -201,4 +209,43 @@ export function rankWithPrevious(
   });
 
   return { rows, sessionDate: cur.sessionDate, prevSessionDate: prev.rows.length ? prev.sessionDate : null };
+}
+
+// ── Bộ lọc chip / tìm kiếm (thuần, dễ test) ───────────────────
+
+export type RankChip =
+  | 'all' | 'strong' | 'watch' | 'candidate' | 'eligible' | 'rising'
+  | 'up' | 'down' | 'new' | 'adverse';
+
+export interface ChipContext {
+  bookmarks: ReadonlySet<string>; // mã người dùng đang theo dõi
+  adverse: ReadonlySet<string>;   // mã có tin bất lợi gần đây
+}
+
+export function matchesChip(r: RankedStock, chip: RankChip, ctx: ChipContext): boolean {
+  switch (chip) {
+    case 'all':       return true;
+    case 'strong':    return r.strongMove;
+    case 'watch':     return ctx.bookmarks.has(r.ticker);
+    case 'candidate': return r.candidate;
+    case 'eligible':  return r.eligible;
+    case 'rising':    return r.rising;
+    case 'up':        return (r.rankDelta ?? 0) > 0;
+    case 'down':      return (r.rankDelta ?? 0) < 0;
+    case 'new':       return r.isNew;
+    case 'adverse':   return ctx.adverse.has(r.ticker);
+  }
+}
+
+export function matchesSearch(r: RankedStock, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return r.ticker.toLowerCase().includes(q) || (r.sector ?? '').toLowerCase().includes(q);
+}
+
+export function countChips(rows: RankedStock[], ctx: ChipContext): Record<RankChip, number> {
+  const chips: RankChip[] = ['all', 'strong', 'watch', 'candidate', 'eligible', 'rising', 'up', 'down', 'new', 'adverse'];
+  const out = {} as Record<RankChip, number>;
+  for (const c of chips) out[c] = rows.filter(r => matchesChip(r, c, ctx)).length;
+  return out;
 }

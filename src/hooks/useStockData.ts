@@ -5,6 +5,7 @@ import React from 'react';
 import { type StockIndicatorResult, type Watchlist, MASTER_ID } from '@/types';
 import { loadSignalHistory, saveSignalHistory, addNewSignals, fillSignalPrices, type SignalLog, type SignalInput } from '@/lib/signalHistory';
 import { loadAlerts, saveAlerts, detectAlerts, type SmartAlert } from '@/lib/smartAlerts';
+import { fetchStocksChunked } from '@/lib/fetchStocks';
 
 export function useStockData(
   activeWatchlist: Watchlist | undefined,
@@ -40,9 +41,10 @@ export function useStockData(
     if (!activeWatchlist || activeWatchlist.tickers.length === 0) { setData([]); return; }
     setLoading(true); setError(null);
     try {
-      const res = await fetch(`/api/stocks?tickers=${activeWatchlist.tickers.join(',')}`);
-      if (!res.ok) throw new Error('Failed to fetch data');
-      const json: StockIndicatorResult[] = await res.json();
+      const { data: json, total, failed, firstError } = await fetchStocksChunked(activeWatchlist.tickers);
+      if (total > 0 && failed === total) {
+        throw new Error(`Không tải được dữ liệu (${firstError ?? 'lỗi không xác định'}). Bấm Refresh để thử lại.`);
+      }
       setData(json);
       setLastUpdated(new Date());
 
@@ -98,6 +100,11 @@ export function useStockData(
         }
         return merged;
       });
+
+      // Một phần dữ liệu chưa tải được: vẫn hiện phần đã có, kèm thông báo rõ lý do
+      if (failed > 0) {
+        setError(`Chưa tải được ${failed}/${total} mã (${firstError ?? 'lỗi không xác định'}). Dữ liệu còn lại vẫn hiển thị, bấm Refresh để thử lại.`);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unknown error');
     } finally { setLoading(false); }
@@ -108,9 +115,8 @@ export function useStockData(
     if (!tickers.length) { setMasterData([]); return; }
     setMasterLoading(true);
     try {
-      const res = await fetch(`/api/stocks?tickers=${tickers.join(',')}`);
-      if (!res.ok) throw new Error('Failed');
-      const json: StockIndicatorResult[] = await res.json();
+      const { data: json } = await fetchStocksChunked(tickers);
+      if (json.length === 0) return; // lỗi toàn bộ: giữ dữ liệu cũ, không báo lỗi (như trước)
       setMasterData(json);
 
       // Also fill signal prices using master data prices right after fetch

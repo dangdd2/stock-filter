@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { fetchTickersIndicators } from '@/lib/stockApi';
 
 export const revalidate = 0;
+// Mỗi request gọi Yahoo cho nhiều mã; nới thời gian tối đa (Vercel mặc định chỉ 10s trên gói Hobby).
+export const maxDuration = 60;
 
 export async function GET(request: Request) {
   try {

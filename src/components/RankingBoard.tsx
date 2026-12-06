@@ -96,7 +96,7 @@ function LiveStatus({ lastUpdated }: { lastUpdated: Date | null }) {
   return (
     <span className="inline-flex items-center gap-2 text-xs font-semibold italic text-[#2fe07f]"
       title="Dữ liệu Yahoo Finance, có thể trễ khoảng 15 phút so với thị trường">
-      <span className={`h-2 w-2 rounded-full ${trading ? 'animate-pulse bg-[#2fe07f]' : 'bg-[#6f7f78]'}`} />
+      <span className={`h-2.5 w-2.5 rounded-full ${trading ? 'animate-pulse bg-[#2fe07f] ring-4 ring-[#2fe07f]/25' : 'bg-[#6f7f78]'}`} />
       {lastUpdated
         ? <>Cập nhật {fmtClock(lastUpdated)} · {fmtAgo(nowMs - lastUpdated.getTime())}</>
         : 'Chưa tải dữ liệu'}
@@ -107,7 +107,7 @@ function LiveStatus({ lastUpdated }: { lastUpdated: Date | null }) {
 // ── Phần tử giao diện nhỏ ─────────────────────────────────────
 function RankSpark({ values, uid }: { values: number[]; uid: string }) {
   if (values.length < 2) return <span className="text-[#33403a]">—</span>;
-  const w = 100, h = 30, pad = 3;
+  const w = 96, h = 28, pad = 3;
   const min = Math.min(...values), max = Math.max(...values), range = max - min || 1;
   const pts = values.map((v, i) => ({
     x: pad + (i / (values.length - 1)) * (w - pad * 2),
@@ -348,8 +348,8 @@ export default function RankingBoard({ data, watchlists, onTickerClick, lastUpda
                 const liqTy = r.liquidityVnd != null ? (r.liquidityVnd / 1e9).toFixed(1) : null;
                 return (
                   <tr key={r.ticker} onClick={() => onTickerClick(r.ticker)}
-                    className={`cursor-pointer border-t border-l-2 border-t-[#141c18] transition-colors hover:bg-[#0c1511] ${r.isNew ? 'border-l-[#b46cf5]' : 'border-l-transparent'}`}>
-                    <td className="py-3.5 pl-3 pr-2">
+                    className={`cursor-pointer border-t border-l-2 border-t-[#141c18] transition-colors hover:bg-[#0c1511] ${r.isNew ? 'border-l-[#b46cf5] bg-[#0a130d]' : 'border-l-transparent'}`}>
+                    <td className="py-3 pl-3 pr-2">
                       <div className="flex items-center gap-2.5">
                         <button onClick={e => { e.stopPropagation(); toggleBookmark(r.ticker); }}
                           aria-label={bookmarked ? `Bỏ theo dõi ${r.ticker}` : `Theo dõi ${r.ticker}`}
@@ -359,7 +359,7 @@ export default function RankingBoard({ data, watchlists, onTickerClick, lastUpda
                         <span className="w-5 font-mono text-sm tabular-nums text-[#b5c0ba]">{r.rank}</span>
                       </div>
                     </td>
-                    <td className="px-3 py-3.5 text-sm font-bold tabular-nums">
+                    <td className="px-3 py-3 text-sm font-bold tabular-nums">
                       <div className="flex items-center gap-2">
                         {r.rankDelta != null && r.rankDelta !== 0 ? (
                           r.rankDelta > 0
@@ -369,7 +369,7 @@ export default function RankingBoard({ data, watchlists, onTickerClick, lastUpda
                         {r.isNew && <NewPill />}
                       </div>
                     </td>
-                    <td className="px-3 py-3.5">
+                    <td className="px-3 py-3">
                       <div className="flex items-center gap-2">
                         <span className="border-b border-dotted border-[#4b5a53] font-bold text-white">{r.ticker}</span>
                         {r.candidate && <span className="text-sm text-[#f5c518]" title={`Ứng viên: đủ điều kiện, đang đi lên, nằm trong top ${CANDIDATE_TOP} điểm`}>★</span>}
@@ -381,20 +381,20 @@ export default function RankingBoard({ data, watchlists, onTickerClick, lastUpda
                         )}
                       </div>
                     </td>
-                    <td className="max-w-[150px] truncate px-3 py-3.5 text-[#c3cdc7]">{r.sector ?? '—'}</td>
-                    <td className={`px-3 py-3.5 text-right text-sm font-bold tabular-nums ${SCORE_CLASS[scoreTone(r.score)]}`}>{r.score.toFixed(1)}</td>
-                    <td className="px-3 py-3.5 text-right font-medium tabular-nums text-white">{fmtPriceK(r.item.price)}</td>
-                    <td className="px-3 py-3.5"><NumBar value={r.trend} barClass="bg-[#2fe07f]" /></td>
-                    <td className="px-3 py-3.5"><NumBar value={r.breakout} barClass="bg-[#b46cf5]" /></td>
-                    <td className="px-3 py-3.5"><NumBar value={r.moneyFlow} barClass="bg-[#f5b301]" /></td>
-                    <td className={`px-3 py-3.5 text-right text-sm tabular-nums ${v == null || flat ? 'text-[#c3cdc7]' : v > 0 ? 'text-[#2fe07f]' : 'text-[#ff5a5f]'}`}>
+                    <td className="max-w-[150px] truncate px-3 py-3 text-[#c3cdc7]">{r.sector ?? '—'}</td>
+                    <td className={`px-3 py-3 text-right text-sm font-bold tabular-nums ${SCORE_CLASS[scoreTone(r.score)]}`}>{r.score.toFixed(1)}</td>
+                    <td className="px-3 py-3 text-right font-medium tabular-nums text-white">{fmtPriceK(r.item.price)}</td>
+                    <td className="px-3 py-3"><NumBar value={r.trend} barClass="bg-[#2fe07f]" /></td>
+                    <td className="px-3 py-3"><NumBar value={r.breakout} barClass="bg-[#b46cf5]" /></td>
+                    <td className="px-3 py-3"><NumBar value={r.moneyFlow} barClass="bg-[#f5b301]" /></td>
+                    <td className={`px-3 py-3 text-right text-sm tabular-nums ${v == null || flat ? 'text-[#c3cdc7]' : v > 0 ? 'text-[#2fe07f]' : 'text-[#ff5a5f]'}`}>
                       {v == null ? '—' : flat ? '0' : v.toFixed(1)}
                     </td>
-                    <td className="px-3 py-3.5 text-center text-sm">
+                    <td className="px-3 py-3 text-center text-sm">
                       {r.aboveMa50 ? <span className="text-[#2fe07f]">✓</span> : <span className="text-[#ff5a5f]/70">✕</span>}
                     </td>
-                    <td className="px-3 py-3.5"><RankSpark values={(r.item.closes6m ?? []).slice(-20)} uid={r.ticker} /></td>
-                    <td className="px-3 py-3.5 text-right text-sm tabular-nums text-[#c3cdc7]"
+                    <td className="px-3 py-3"><RankSpark values={(r.item.closes6m ?? []).slice(-20)} uid={r.ticker} /></td>
+                    <td className="px-3 py-3 text-right text-sm tabular-nums text-[#c3cdc7]"
                       title={liqTy ? `Khối lượng TB 20 phiên. Giá trị giao dịch ≈ ${liqTy} tỷ VND/phiên` : undefined}>
                       {fmtVolume(r.item.avgVolume20d)}
                     </td>

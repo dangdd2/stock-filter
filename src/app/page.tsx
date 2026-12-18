@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useState, useMemo, useRef } from 'react';
 import { type RsiFilter, type MacdFilter, type StochFilter, MASTER_ID } from '@/types';
 export type { Watchlist, StockIndicatorResult } from '@/types';
 
@@ -35,6 +35,9 @@ import MarketNewsPanel           from '@/components/MarketNewsPanel';
 import EarningsCalendar         from '@/components/EarningsCalendar';
 import RankingBoard              from '@/components/RankingBoard';
 import { BarChart2, X } from 'lucide-react';
+
+// Các tab đọc dữ liệu cả rổ (allData): Refresh / tự làm mới phải tải lại cả rổ, không chỉ watchlist đang chọn
+const MASTER_TABS: ActiveTab[] = ['ranking', 'sentiment', 'patterns', 'multicharts', 'heatmap', 'screener'];
 
 export default function Home() {
   const wl = useWatchlists();
@@ -117,6 +120,11 @@ export default function Home() {
 
   const allData = sd.masterData.length > 0 ? sd.masterData : sd.data;
   const unreadAlerts = (sd.smartAlerts ?? []).filter(a => !a.dismissed && !a.read).length;
+  const needsMaster = MASTER_TABS.includes(activeTab);
+  // Giờ 'Cập nhật' phải là của dữ liệu đang hiển thị (cả rổ hay watchlist), không phải của lần tải khác
+  const viewUpdated = needsMaster && sd.masterData.length > 0 ? (sd.masterUpdated ?? sd.lastUpdated) : sd.lastUpdated;
+  const { refresh: refreshData } = sd;
+  const handleRefresh = useCallback(() => refreshData(needsMaster), [refreshData, needsMaster]);
   const onWatchlistTickerClick = (t: string) => { setActiveTab('watchlist'); handleSignalTickerClick(t); };
 
   return (
@@ -127,9 +135,9 @@ export default function Home() {
       />
 
       <main className="w-full px-4 py-4 space-y-3">
-        <MarketStatusBar loading={sd.loading} lastUpdated={sd.lastUpdated} onRefresh={sd.fetchData}/>
+        <MarketStatusBar loading={sd.loading || (needsMaster && sd.masterLoading)} lastUpdated={viewUpdated} onRefresh={handleRefresh}/>
 
-        {activeTab === 'ranking' && <RankingBoard data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} lastUpdated={sd.lastUpdated} />}
+        {activeTab === 'ranking' && <RankingBoard data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} lastUpdated={viewUpdated} />}
         {activeTab === 'sentiment' && <MarketSentimentPanel data={allData} />}
         {activeTab === 'news' && <MarketNewsPanel />}
         {activeTab === 'patterns' && <PatternRecognitionPanel data={allData} onTickerClick={onWatchlistTickerClick} />}

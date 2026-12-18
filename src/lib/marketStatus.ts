@@ -53,8 +53,7 @@ const VN_HOLIDAYS = new Set([
 ]);
 
 // ── Get current Vietnam time (always correct, regardless of local tz) ──
-function vnNow() {
-  const now = new Date();
+function vnNow(now: Date = new Date()) {
   // Convert to UTC first, then add 7h → Vietnam time
   const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
   const vn    = new Date(utcMs + 7 * 3600000);
@@ -66,8 +65,8 @@ function vnNow() {
   };
 }
 
-export function getMarketStatus(): MarketStatus {
-  const { day, dateStr, totalMin } = vnNow();
+export function getMarketStatus(now: Date = new Date()): MarketStatus {
+  const { day, dateStr, totalMin } = vnNow(now);
 
   // Weekend
   if (day === 0 || day === 6) {
@@ -177,4 +176,16 @@ export function getMarketStatus(): MarketStatus {
     minutesUntilNext: null,
     isTrading: false,
   };
+}
+
+// ── Tự động làm mới dữ liệu ───────────────────────────────────
+// Dữ liệu Yahoo trễ khoảng 15 phút, nên vẫn cần làm mới thêm một lúc sau khi hết phiên
+// thì nến cuối phiên mới về tới. Nghỉ trưa và ngoài giờ không làm mới để đỡ gọi Yahoo vô ích.
+export const DATA_DELAY_MIN = 20;
+
+export function shouldAutoRefresh(now: Date = new Date()): boolean {
+  const { day, dateStr, totalMin } = vnNow(now);
+  if (day === 0 || day === 6 || VN_HOLIDAYS.has(dateStr)) return false;
+  const within = (from: number, to: number) => totalMin >= from && totalMin <= to;
+  return within(9 * 60, 11 * 60 + 30 + DATA_DELAY_MIN) || within(13 * 60, 15 * 60 + DATA_DELAY_MIN);
 }

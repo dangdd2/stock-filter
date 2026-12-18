@@ -19,6 +19,8 @@ export function useStockData(
   const [masterData,    setMasterData]    = useState<StockIndicatorResult[]>([]);
   const [masterLoading, setMasterLoading] = useState(false);
   const [lastUpdated,   setLastUpdated]   = useState<Date | null>(null);
+  const [masterUpdated, setMasterUpdated] = useState<Date | null>(null); // lần tải gần nhất của dữ liệu cả rổ
+  const [dataWatchlistId, setDataWatchlistId] = useState<string | null>(null); // `data` đang thuộc watchlist nào
   const [signalHistory, setSignalHistory] = useState<SignalLog[]>([]);
   const [smartAlerts,   setSmartAlerts]   = useState<SmartAlert[]>([]);
   // Keep a ref to always have latest masterData prices for fillSignalPrices
@@ -46,7 +48,10 @@ export function useStockData(
         throw new Error(`Không tải được dữ liệu (${firstError ?? 'lỗi không xác định'}). Bấm Refresh để thử lại.`);
       }
       setData(json);
-      setLastUpdated(new Date());
+      const stamp = new Date();
+      setLastUpdated(stamp);
+      setDataWatchlistId(activeWatchlist.id);
+      if (activeWatchlist.id === MASTER_ID) setMasterUpdated(stamp);
 
       const today = new Date().toISOString().split('T')[0];
 
@@ -118,6 +123,7 @@ export function useStockData(
       const { data: json } = await fetchStocksChunked(tickers);
       if (json.length === 0) return; // lỗi toàn bộ: giữ dữ liệu cũ, không báo lỗi (như trước)
       setMasterData(json);
+      setMasterUpdated(new Date());
 
       // Also fill signal prices using master data prices right after fetch
       const masterEntries: [string, number][] = json
@@ -137,14 +143,25 @@ export function useStockData(
     if (activeWatchlistId) fetchData();
   }, [activeWatchlistId, fetchData, preventFetch]);
 
-  useEffect(() => { if (activeWatchlistId === MASTER_ID) setMasterData(data); }, [data, activeWatchlistId]);
+  useEffect(() => {
+    if (activeWatchlistId === MASTER_ID && dataWatchlistId === MASTER_ID) setMasterData(data);
+  }, [data, activeWatchlistId, dataWatchlistId]);
   useEffect(() => { if (activeWatchlistId !== MASTER_ID) fetchMasterData(); }, [fetchMasterData, activeWatchlistId]);
+
+  /**
+   * Làm mới dữ liệu đang xem. `includeMaster`: tab hiện tại dùng dữ liệu cả rổ (Xếp hạng, Heatmap...)
+   * thì làm mới luôn cả rổ khi đang đứng ở watchlist khác ★ All Tickers.
+   */
+  const refresh = useCallback((includeMaster: boolean) => {
+    fetchData();
+    if (includeMaster && activeWatchlistId !== MASTER_ID) fetchMasterData();
+  }, [fetchData, fetchMasterData, activeWatchlistId]);
 
   return {
     data, loading, error,
-    masterData, masterLoading,
+    masterData, masterLoading, masterUpdated,
     lastUpdated, signalHistory, setSignalHistory,
     smartAlerts, setSmartAlerts,
-    fetchData,
+    fetchData, refresh,
   };
 }

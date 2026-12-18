@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { RefreshCw, Clock, Zap, ZapOff } from 'lucide-react';
-import { getMarketStatus, type MarketStatus } from '@/lib/marketStatus';
+import { getMarketStatus, shouldAutoRefresh, DATA_DELAY_MIN, type MarketStatus } from '@/lib/marketStatus';
 
 const INTERVAL_OPTIONS = [
   { label: '5m',  value: 5  },
@@ -10,6 +10,8 @@ const INTERVAL_OPTIONS = [
   { label: '15m', value: 15 },
   { label: '30m', value: 30 },
 ];
+
+const DEFAULT_AUTO_MIN = 5; // mặc định tự làm mới mỗi 5 phút (trong giờ giao dịch)
 
 interface Props {
   loading: boolean;
@@ -19,14 +21,21 @@ interface Props {
 
 export default function MarketStatusBar({ loading, lastUpdated, onRefresh }: Props) {
   const [status,       setStatus]       = useState<MarketStatus>(getMarketStatus());
-  const [autoInterval, setAutoInterval] = useState<number | null>(null); // minutes, null = off
-  const [countdown,    setCountdown]    = useState<number>(0);           // seconds until next auto-refresh
+  const [autoInterval, setAutoInterval] = useState<number | null>(DEFAULT_AUTO_MIN); // minutes, null = off
+  const [countdown,    setCountdown]    = useState<number>(DEFAULT_AUTO_MIN * 60);     // seconds until next auto-refresh
+  const [autoActive,   setAutoActive]   = useState<boolean>(() => shouldAutoRefresh()); // đang trong khung giờ tự làm mới?
   const [nowStr,       setNowStr]       = useState('');
+
+  // Giữ onRefresh / loading mới nhất trong ref: bộ đếm không bị khởi động lại mỗi lần component cha render lại
+  const onRefreshRef = useRef(onRefresh);
+  const loadingRef   = useRef(loading);
+  useEffect(() => { onRefreshRef.current = onRefresh; loadingRef.current = loading; });
 
   // Tick every second — update market status, countdown, clock
   useEffect(() => {
     const tick = () => {
       setStatus(getMarketStatus());
+      setAutoActive(shouldAutoRefresh());
       setNowStr(new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }));
     };
     tick();
@@ -34,24 +43,25 @@ export default function MarketStatusBar({ loading, lastUpdated, onRefresh }: Pro
     return () => clearInterval(id);
   }, []);
 
-  // Auto-refresh countdown
+  // Tự làm mới. Đếm theo giờ thật (Date.now) nên không lệch khi tab nền bị trình duyệt làm chậm timer.
+  // Chỉ làm mới trong giờ giao dịch (cộng DATA_DELAY_MIN phút vì dữ liệu Yahoo trễ) và khi lần tải trước đã xong.
   useEffect(() => {
-    if (autoInterval === null) { setCountdown(0); return; }
-    setCountdown(autoInterval * 60);
+    if (autoInterval === null) return;
+    const periodMs = autoInterval * 60_000;
+    let nextAt = Date.now() + periodMs;
     const id = setInterval(() => {
-      setCountdown(prev => {
-        if (prev <= 1) {
-          onRefresh();
-          return autoInterval * 60;
-        }
-        return prev - 1;
-      });
+      if (Date.now() >= nextAt) {
+        nextAt = Date.now() + periodMs;
+        if (shouldAutoRefresh() && !loadingRef.current) onRefreshRef.current();
+      }
+      setCountdown(Math.max(0, Math.ceil((nextAt - Date.now()) / 1000)));
     }, 1000);
     return () => clearInterval(id);
-  }, [autoInterval, onRefresh]);
+  }, [autoInterval]);
 
   const toggleAuto = useCallback((mins: number) => {
     setAutoInterval(prev => prev === mins ? null : mins);
+    setCountdown(mins * 60);
   }, []);
 
   const fmtCountdown = (secs: number) => {
@@ -114,9 +124,11 @@ export default function MarketStatusBar({ loading, lastUpdated, onRefresh }: Pro
       <div className="ml-auto flex items-center gap-2">
         {/* Countdown badge */}
         {autoInterval !== null && (
-          <div className="flex items-center gap-1.5 px-2 py-1 bg-blue-500/10 border border-blue-500/20 rounded-md text-blue-300">
-            <Zap size={10} className="animate-pulse" />
-            <span className="font-mono text-[11px]">{fmtCountdown(countdown)}</span>
+          <div
+            title={`Tự làm mới mỗi ${autoInterval} phút trong giờ giao dịch (và ${DATA_DELAY_MIN} phút sau phiên vì dữ liệu Yahoo trễ ~15 phút)`}
+            className={`flex items-center gap-1.5 px-2 py-1 rounded-md border ${autoActive ? 'bg-blue-500/10 border-blue-500/20 text-blue-300' : 'bg-slate-700/40 border-slate-600/40 text-slate-500'}`}>
+            <Zap size={10} className={autoActive ? 'animate-pulse' : ''} />
+            <span className="font-mono text-[11px]">{autoActive ? fmtCountdown(countdown) : 'Nghỉ'}</span>
           </div>
         )}
 

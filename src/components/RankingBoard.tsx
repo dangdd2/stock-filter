@@ -20,6 +20,8 @@ interface Props {
   lastUpdated?: Date | null;
   /** Tin bất lợi cấp từ ngoài; nếu không truyền, bảng tự gọi /api/market-news. */
   adverse?: ReadonlyMap<string, AdverseHit>;
+  /** Chuông bấm một mã: điền mã vào ô tìm kiếm. `nonce` đổi mỗi lần bấm để bấm lại cùng mã vẫn có tác dụng. */
+  focus?: { ticker: string; nonce: number } | null;
 }
 
 type SortKey = 'rank' | 'delta' | 'score' | 'trend' | 'breakout' | 'moneyFlow' | 'ratio' | 'liquidity';
@@ -28,7 +30,7 @@ const PAGE = 50;
 const BOOKMARK_KEY = 'vn_stock_rank_bookmarks';
 const ADVERSE_TTL_MS = 5 * 60 * 1000;
 
-const SCORE_CLASS = { high: 'text-[#2fe07f]', mid: 'text-[#f5c518]', low: 'text-[#fb923c]' } as const;
+const SCORE_CLASS = { high: 'text-[color:var(--lc-green)]', mid: 'text-[color:var(--lc-yellow)]', low: 'text-[color:var(--lc-orange)]' } as const;
 
 const fmtDate = (d: string | null) => (d ? d.split('-').reverse().join('/') : '—');
 
@@ -94,9 +96,9 @@ function LiveStatus({ lastUpdated }: { lastUpdated: Date | null }) {
   const nowMs = useSyncExternalStore(subscribeClock, getClockSnapshot, getServerClockSnapshot);
   const trading = getMarketStatus().isTrading;
   return (
-    <span className="inline-flex items-center gap-2 text-xs font-semibold italic text-[#2fe07f]"
+    <span className="inline-flex items-center gap-2 text-xs font-semibold italic text-[color:var(--lc-green)]"
       title="Dữ liệu Yahoo Finance, có thể trễ khoảng 15 phút so với thị trường">
-      <span className={`h-2.5 w-2.5 rounded-full ${trading ? 'animate-pulse bg-[#2fe07f] ring-4 ring-[#2fe07f]/25' : 'bg-[#6f7f78]'}`} />
+      <span className={`h-2.5 w-2.5 rounded-full ${trading ? 'animate-pulse bg-[color:var(--lc-green)] ring-4 ring-[color:var(--lc-green)]/25' : 'bg-[color:var(--lc-faint)]'}`} />
       {lastUpdated
         ? <>Cập nhật {fmtClock(lastUpdated)} · {fmtAgo(nowMs - lastUpdated.getTime())}</>
         : 'Chưa tải dữ liệu'}
@@ -106,7 +108,7 @@ function LiveStatus({ lastUpdated }: { lastUpdated: Date | null }) {
 
 // ── Phần tử giao diện nhỏ ─────────────────────────────────────
 function RankSpark({ values, uid }: { values: number[]; uid: string }) {
-  if (values.length < 2) return <span className="text-[#33403a]">—</span>;
+  if (values.length < 2) return <span className="text-[color:var(--lc-faint-2)]">—</span>;
   const w = 96, h = 28, pad = 3;
   const min = Math.min(...values), max = Math.max(...values), range = max - min || 1;
   const pts = values.map((v, i) => ({
@@ -136,8 +138,8 @@ function RankSpark({ values, uid }: { values: number[]; uid: string }) {
 function NumBar({ value, barClass }: { value: number; barClass: string }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="w-8 text-right text-sm tabular-nums text-white">{Math.round(value)}</span>
-      <div className="h-[5px] w-10 overflow-hidden rounded-full bg-[#1a2420]">
+      <span className="w-8 text-right text-sm tabular-nums text-[color:var(--lc-fg)]">{Math.round(value)}</span>
+      <div className="h-[5px] w-10 overflow-hidden rounded-full bg-[color:var(--lc-track)]">
         <div className={`h-full rounded-full ${barClass}`} style={{ width: `${Math.max(6, Math.min(100, value))}%` }} />
       </div>
     </div>
@@ -146,13 +148,13 @@ function NumBar({ value, barClass }: { value: number; barClass: string }) {
 
 function NewPill() {
   return (
-    <span className="rounded-full border border-[#5b3b99] bg-[#2a1a4a] px-2 py-0.5 text-[10px] font-extrabold text-[#c4a1ff]">MỚI</span>
+    <span className="rounded-full border border-[color:var(--lc-pill-bd)] bg-[color:var(--lc-pill-bg)] px-2 py-0.5 text-[10px] font-extrabold text-[color:var(--lc-pill-fg)]">MỚI</span>
   );
 }
 
 function BangMark() {
   return (
-    <span className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[#ff5a5f]/60 bg-[#3b1214] text-[10px] font-extrabold leading-none text-[#ff5a5f]">!</span>
+    <span className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[color:var(--lc-red)]/60 bg-[color:var(--lc-bang-bg)] text-[10px] font-extrabold leading-none text-[color:var(--lc-red)]">!</span>
   );
 }
 
@@ -161,7 +163,7 @@ function Th({ k, label, align = 'left', accent = false, sortKey, sortAsc, onSort
   sortKey: SortKey; sortAsc: boolean; onSort: (k: SortKey) => void;
 }) {
   return (
-    <th className={`whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-wider ${align === 'right' ? 'text-right' : 'text-left'} ${accent ? 'text-[#2fe07f]' : 'text-[#7b8a83]'}`}>
+    <th className={`whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-wider ${align === 'right' ? 'text-right' : 'text-left'} ${accent ? 'text-[color:var(--lc-green)]' : 'text-[color:var(--lc-muted-2)]'}`}>
       <button onClick={() => onSort(k)} className="uppercase tracking-wider transition-opacity hover:opacity-80">
         {label}
         {sortKey === k && <span className="ml-1 text-[9px] opacity-70">{sortAsc ? '▲' : '▼'}</span>}
@@ -172,14 +174,14 @@ function Th({ k, label, align = 'left', accent = false, sortKey, sortAsc, onSort
 
 function PlainTh({ children, align = 'left' }: { children: ReactNode; align?: 'left' | 'right' | 'center' }) {
   return (
-    <th className={`whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-[#7b8a83] ${align === 'right' ? 'text-right' : align === 'center' ? 'text-center' : 'text-left'}`}>
+    <th className={`whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-[color:var(--lc-muted-2)] ${align === 'right' ? 'text-right' : align === 'center' ? 'text-center' : 'text-left'}`}>
       {children}
     </th>
   );
 }
 
 // ── Bảng xếp hạng ─────────────────────────────────────────────
-export default function RankingBoard({ data, watchlists, onTickerClick, lastUpdated = null, adverse: adverseProp }: Props) {
+export default function RankingBoard({ data, watchlists, onTickerClick, lastUpdated = null, adverse: adverseProp, focus = null }: Props) {
   const [chip, setChip] = useState<RankChip>('all');
   const [search, setSearch] = useState('');
   const [sortKey, setSortKey] = useState<SortKey>('rank');
@@ -187,6 +189,13 @@ export default function RankingBoard({ data, watchlists, onTickerClick, lastUpda
   const [limit, setLimit] = useState(PAGE);
   const [bookmarks, setBookmarks] = useState<Set<string>>(() => new Set(loadBookmarks()));
   const searchRef = useRef<HTMLInputElement>(null);
+
+  // Chuông bấm một mã → lọc đúng mã đó (chỉnh state ngay lúc render, không cần effect)
+  const [appliedFocus, setAppliedFocus] = useState<number | null>(null);
+  if (focus && focus.nonce !== appliedFocus) {
+    setAppliedFocus(focus.nonce);
+    setChip('all'); setSearch(focus.ticker); setSortKey('rank'); setSortAsc(true); setLimit(PAGE);
+  }
 
   const fetchedAdverse = useAdverseNews(adverseProp === undefined);
   const adverseMap = adverseProp ?? fetchedAdverse;
@@ -246,13 +255,13 @@ export default function RankingBoard({ data, watchlists, onTickerClick, lastUpda
   };
   const thProps = { sortKey, sortAsc, onSort: toggleSort };
 
-  const shell = 'rounded-2xl border border-[#16221d] bg-[#060a08] px-4 py-6 sm:px-7';
+  const shell = 'rounded-2xl border border-[color:var(--lc-line)] bg-[color:var(--lc-bg)] px-4 py-6 sm:px-7';
 
   if (rows.length === 0) {
     return (
       <div className={`${shell} py-14 text-center`}>
-        <p className="font-medium text-white">Chưa có dữ liệu để xếp hạng</p>
-        <p className="mt-1 text-sm text-[#7b8a83]">Vào ★ All Tickers → Sync, sau đó Refresh. Mỗi mã cần tối thiểu 50 phiên dữ liệu.</p>
+        <p className="font-medium text-[color:var(--lc-fg)]">Chưa có dữ liệu để xếp hạng</p>
+        <p className="mt-1 text-sm text-[color:var(--lc-muted-2)]">Vào ★ All Tickers → Sync, sau đó Refresh. Mỗi mã cần tối thiểu 50 phiên dữ liệu.</p>
       </div>
     );
   }
@@ -261,14 +270,14 @@ export default function RankingBoard({ data, watchlists, onTickerClick, lastUpda
     { id: 'all', label: 'Tất cả' },
     { id: 'strong', label: 'Biến động mạnh' },
     { id: 'watch', label: 'Đang theo dõi' },
-    { id: 'candidate', label: 'Ứng viên', icon: <span className="text-[#f5c518]">★</span> },
+    { id: 'candidate', label: 'Ứng viên', icon: <span className="text-[color:var(--lc-yellow)]">★</span> },
     { id: 'eligible', label: 'Đủ điều kiện' },
     { id: 'rising', label: 'Đang đi lên', icon: <span className="text-[10px]">▲</span> },
   ];
 
   const legendBtn = (id: RankChip, children: ReactNode) => (
     <button key={id} onClick={() => pickChip(id, true)}
-      className={`inline-flex items-center gap-1.5 text-xs transition-colors ${chip === id ? 'text-white underline decoration-[#2fe07f] underline-offset-4' : 'text-[#9aa8a1] hover:text-white'}`}>
+      className={`inline-flex items-center gap-1.5 text-xs transition-colors ${chip === id ? 'text-[color:var(--lc-fg)] underline decoration-[color:var(--lc-green)] underline-offset-4' : 'text-[color:var(--lc-muted)] hover:text-[color:var(--lc-fg)]'}`}>
       {children}
     </button>
   );
@@ -277,10 +286,10 @@ export default function RankingBoard({ data, watchlists, onTickerClick, lastUpda
     <div className={`${shell} space-y-5`}>
       {/* Tiêu đề */}
       <div>
-        <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#2fe07f]">
+        <p className="text-xs font-bold uppercase tracking-[0.22em] text-[color:var(--lc-green)]">
           Toàn rổ · {rows.length} mã · Phiên {fmtDate(sessionDate)}{prevSessionDate ? ` · so với ${fmtDate(prevSessionDate)}` : ''}
         </p>
-        <h2 className="mt-2 text-4xl font-extrabold tracking-tight text-white">Bảng xếp hạng cổ phiếu</h2>
+        <h2 className="mt-2 text-4xl font-extrabold tracking-tight text-[color:var(--lc-fg)]">Bảng xếp hạng cổ phiếu</h2>
       </div>
 
       {/* Chip lọc */}
@@ -289,9 +298,9 @@ export default function RankingBoard({ data, watchlists, onTickerClick, lastUpda
           const active = chip === c.id;
           return (
             <button key={c.id} onClick={() => pickChip(c.id)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm transition-colors ${active ? 'border-transparent bg-[#2fe07f] font-bold text-black' : 'border-[#27322d] text-white hover:bg-white/5'}`}>
+              className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm transition-colors ${active ? 'border-transparent bg-[color:var(--lc-green)] font-bold text-[color:var(--lc-on-accent)]' : 'border-[color:var(--lc-line-strong)] text-[color:var(--lc-fg)] hover:bg-[var(--lc-hover)]'}`}>
               {c.icon}{c.label}
-              <span className={active ? 'text-black/60' : 'text-[#6f7f78]'}>{counts[c.id]}</span>
+              <span className={active ? 'text-[color:var(--lc-on-accent)]/60' : 'text-[color:var(--lc-faint)]'}>{counts[c.id]}</span>
             </button>
           );
         })}
@@ -300,30 +309,30 @@ export default function RankingBoard({ data, watchlists, onTickerClick, lastUpda
       {/* Tìm kiếm + chú giải + trạng thái */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <input ref={searchRef} type="text" value={search} onChange={e => onSearch(e.target.value)} placeholder="Tìm mã, ngành… ( / )"
-          className="w-60 rounded-lg border border-[#27322d] bg-[#0a100d] px-3.5 py-2.5 text-sm text-white placeholder:text-[#6f7f78] focus:border-[#2fe07f]/60 focus:outline-none" />
+          className="w-60 rounded-lg border border-[color:var(--lc-line-strong)] bg-[color:var(--lc-input)] px-3.5 py-2.5 text-sm text-[color:var(--lc-fg)] placeholder:text-[color:var(--lc-faint)] focus:border-[color:var(--lc-green)]/60 focus:outline-none" />
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          {legendBtn('up', <><span className="text-[#2fe07f]">▲</span>Thăng hạng</>)}
-          {legendBtn('down', <><span className="text-[#ff5a5f]">▼</span>Tụt hạng</>)}
+          {legendBtn('up', <><span className="text-[color:var(--lc-green)]">▲</span>Thăng hạng</>)}
+          {legendBtn('down', <><span className="text-[color:var(--lc-red)]">▼</span>Tụt hạng</>)}
           {legendBtn('new', <><NewPill />Mới vào</>)}
-          <span className="inline-flex items-center gap-1.5 text-xs text-[#9aa8a1]"><span className="text-[#f5c518]">★</span>Ứng viên</span>
+          <span className="inline-flex items-center gap-1.5 text-xs text-[color:var(--lc-muted)]"><span className="text-[color:var(--lc-yellow)]">★</span>Ứng viên</span>
           {legendBtn('adverse', <><BangMark />Tin bất lợi</>)}
         </div>
         <div className="ml-auto"><LiveStatus lastUpdated={lastUpdated} /></div>
       </div>
 
       {!prevSessionDate && (
-        <p className="text-[11px] text-[#7b8a83]">Chưa đủ dữ liệu phiên trước để so sánh hạng (±Hạng và nhãn MỚI).</p>
+        <p className="text-[11px] text-[color:var(--lc-muted-2)]">Chưa đủ dữ liệu phiên trước để so sánh hạng (±Hạng và nhãn MỚI).</p>
       )}
       {rows.length < 30 && (
-        <p className="text-[11px] text-[#f5c518]/80">Đang xếp hạng {rows.length} mã. Vào ★ All Tickers → Sync để xếp hạng toàn bộ.</p>
+        <p className="text-[11px] text-[color:var(--lc-yellow)]/80">Đang xếp hạng {rows.length} mã. Vào ★ All Tickers → Sync để xếp hạng toàn bộ.</p>
       )}
 
       {/* Bảng */}
-      <div className="overflow-hidden rounded-xl border border-[#16221d]">
+      <div className="overflow-hidden rounded-xl border border-[color:var(--lc-line)]">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
             <thead>
-              <tr className="border-b border-[#16221d]">
+              <tr className="border-b border-[color:var(--lc-line)]">
                 <Th {...thProps} k="rank" label="#" />
                 <Th {...thProps} k="delta" label="±Hạng" />
                 <PlainTh>Mã</PlainTh>
@@ -348,31 +357,31 @@ export default function RankingBoard({ data, watchlists, onTickerClick, lastUpda
                 const liqTy = r.liquidityVnd != null ? (r.liquidityVnd / 1e9).toFixed(1) : null;
                 return (
                   <tr key={r.ticker} onClick={() => onTickerClick(r.ticker)}
-                    className={`cursor-pointer border-t border-l-2 border-t-[#141c18] transition-colors hover:bg-[#0c1511] ${r.isNew ? 'border-l-[#b46cf5] bg-[#0a130d]' : 'border-l-transparent'}`}>
+                    className={`cursor-pointer border-t border-l-2 border-t-[color:var(--lc-line-soft)] transition-colors hover:bg-[color:var(--lc-hover)] ${r.isNew ? 'border-l-[color:var(--lc-purple)] bg-[color:var(--lc-new-row)]' : 'border-l-transparent'}`}>
                     <td className="py-3 pl-3 pr-2">
                       <div className="flex items-center gap-2.5">
                         <button onClick={e => { e.stopPropagation(); toggleBookmark(r.ticker); }}
                           aria-label={bookmarked ? `Bỏ theo dõi ${r.ticker}` : `Theo dõi ${r.ticker}`}
                           title={bookmarked ? 'Bỏ theo dõi' : 'Theo dõi'}>
-                          <Bookmark size={13} className={bookmarked ? 'fill-[#2fe07f] text-[#2fe07f]' : 'text-[#33403a] hover:text-[#7b8a83]'} />
+                          <Bookmark size={13} className={bookmarked ? 'fill-[color:var(--lc-green)] text-[color:var(--lc-green)]' : 'text-[color:var(--lc-faint-2)] hover:text-[color:var(--lc-muted-2)]'} />
                         </button>
-                        <span className="w-5 font-mono text-sm tabular-nums text-[#b5c0ba]">{r.rank}</span>
+                        <span className="w-5 font-mono text-sm tabular-nums text-[color:var(--lc-fg-soft)]">{r.rank}</span>
                       </div>
                     </td>
                     <td className="px-3 py-3 text-sm font-bold tabular-nums">
                       <div className="flex items-center gap-2">
                         {r.rankDelta != null && r.rankDelta !== 0 ? (
                           r.rankDelta > 0
-                            ? <span className="text-[#2fe07f]">▲{r.rankDelta}</span>
-                            : <span className="text-[#ff5a5f]">▼{Math.abs(r.rankDelta)}</span>
-                        ) : !r.isNew ? <span className="font-normal text-[#4a5a53]">–</span> : null}
+                            ? <span className="text-[color:var(--lc-green)]">▲{r.rankDelta}</span>
+                            : <span className="text-[color:var(--lc-red)]">▼{Math.abs(r.rankDelta)}</span>
+                        ) : !r.isNew ? <span className="font-normal text-[color:var(--lc-faint-2)]">–</span> : null}
                         {r.isNew && <NewPill />}
                       </div>
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-2">
-                        <span className="border-b border-dotted border-[#4b5a53] font-bold text-white">{r.ticker}</span>
-                        {r.candidate && <span className="text-sm text-[#f5c518]" title={`Ứng viên: đủ điều kiện, đang đi lên, nằm trong top ${CANDIDATE_TOP} điểm`}>★</span>}
+                        <span className="border-b border-dotted border-[color:var(--lc-faint-2)] font-bold text-[color:var(--lc-fg)]">{r.ticker}</span>
+                        {r.candidate && <span className="text-sm text-[color:var(--lc-yellow)]" title={`Ứng viên: đủ điều kiện, đang đi lên, nằm trong top ${CANDIDATE_TOP} điểm`}>★</span>}
                         {hit && (
                           <a href={hit.url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}
                             title={`${hit.title}${hit.source ? ` — ${hit.source}` : ''}`} aria-label="Tin bất lợi">
@@ -381,20 +390,20 @@ export default function RankingBoard({ data, watchlists, onTickerClick, lastUpda
                         )}
                       </div>
                     </td>
-                    <td className="max-w-[150px] truncate px-3 py-3 text-[#c3cdc7]">{r.sector ?? '—'}</td>
+                    <td className="max-w-[150px] truncate px-3 py-3 text-[color:var(--lc-fg-soft)]">{r.sector ?? '—'}</td>
                     <td className={`px-3 py-3 text-right text-sm font-bold tabular-nums ${SCORE_CLASS[scoreTone(r.score)]}`}>{r.score.toFixed(1)}</td>
-                    <td className="px-3 py-3 text-right font-medium tabular-nums text-white">{fmtPriceK(r.item.price)}</td>
-                    <td className="px-3 py-3"><NumBar value={r.trend} barClass="bg-[#2fe07f]" /></td>
-                    <td className="px-3 py-3"><NumBar value={r.breakout} barClass="bg-[#b46cf5]" /></td>
+                    <td className="px-3 py-3 text-right font-medium tabular-nums text-[color:var(--lc-fg)]">{fmtPriceK(r.item.price)}</td>
+                    <td className="px-3 py-3"><NumBar value={r.trend} barClass="bg-[color:var(--lc-green)]" /></td>
+                    <td className="px-3 py-3"><NumBar value={r.breakout} barClass="bg-[color:var(--lc-purple)]" /></td>
                     <td className="px-3 py-3"><NumBar value={r.moneyFlow} barClass="bg-[#f5b301]" /></td>
-                    <td className={`px-3 py-3 text-right text-sm tabular-nums ${v == null || flat ? 'text-[#c3cdc7]' : v > 0 ? 'text-[#2fe07f]' : 'text-[#ff5a5f]'}`}>
+                    <td className={`px-3 py-3 text-right text-sm tabular-nums ${v == null || flat ? 'text-[color:var(--lc-fg-soft)]' : v > 0 ? 'text-[color:var(--lc-green)]' : 'text-[color:var(--lc-red)]'}`}>
                       {v == null ? '—' : flat ? '0' : v.toFixed(1)}
                     </td>
                     <td className="px-3 py-3 text-center text-sm">
-                      {r.aboveMa50 ? <span className="text-[#2fe07f]">✓</span> : <span className="text-[#ff5a5f]/70">✕</span>}
+                      {r.aboveMa50 ? <span className="text-[color:var(--lc-green)]">✓</span> : <span className="text-[color:var(--lc-red)]/70">✕</span>}
                     </td>
                     <td className="px-3 py-3"><RankSpark values={(r.item.closes6m ?? []).slice(-20)} uid={r.ticker} /></td>
-                    <td className="px-3 py-3 text-right text-sm tabular-nums text-[#c3cdc7]"
+                    <td className="px-3 py-3 text-right text-sm tabular-nums text-[color:var(--lc-fg-soft)]"
                       title={liqTy ? `Khối lượng TB 20 phiên. Giá trị giao dịch ≈ ${liqTy} tỷ VND/phiên` : undefined}>
                       {fmtVolume(r.item.avgVolume20d)}
                     </td>
@@ -402,19 +411,19 @@ export default function RankingBoard({ data, watchlists, onTickerClick, lastUpda
                 );
               })}
               {visible.length === 0 && (
-                <tr><td colSpan={13} className="px-6 py-10 text-center text-sm text-[#7b8a83]">Không có mã nào khớp bộ lọc.</td></tr>
+                <tr><td colSpan={13} className="px-6 py-10 text-center text-sm text-[color:var(--lc-muted-2)]">Không có mã nào khớp bộ lọc.</td></tr>
               )}
             </tbody>
           </table>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#141c18] px-4 py-3 text-xs text-[#7b8a83]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[color:var(--lc-line-soft)] px-4 py-3 text-xs text-[color:var(--lc-muted-2)]">
           <span>
             Hiện {Math.min(limit, visible.length)} / {visible.length} mã{visible.length !== rows.length ? ` (lọc từ ${rows.length})` : ''}
             {' · '}{counts.eligible} đủ điều kiện · {counts.up} thăng hạng · {counts.new} mới vào tập
           </span>
           {visible.length > limit && (
             <button onClick={() => setLimit(l => l + PAGE)}
-              className="rounded-full border border-[#27322d] px-4 py-1.5 text-white transition-colors hover:bg-white/5">
+              className="rounded-full border border-[color:var(--lc-line-strong)] px-4 py-1.5 text-[color:var(--lc-fg)] transition-colors hover:bg-[var(--lc-hover)]">
               Xem thêm {Math.min(PAGE, visible.length - limit)} mã
             </button>
           )}
@@ -422,27 +431,27 @@ export default function RankingBoard({ data, watchlists, onTickerClick, lastUpda
       </div>
 
       {/* Cách tính */}
-      <div className="space-y-1.5 text-[11px] leading-relaxed text-[#7b8a83]">
+      <div className="space-y-1.5 text-[11px] leading-relaxed text-[color:var(--lc-muted-2)]">
         <p>
-          <span className="font-semibold text-[#9aa8a1]">Cách tính:</span>{' '}
+          <span className="font-semibold text-[color:var(--lc-muted)]">Cách tính:</span>{' '}
           Điểm = {SCORE_WEIGHTS.trend * 100}% Xu hướng + {SCORE_WEIGHTS.breakout * 100}% Breakout + {SCORE_WEIGHTS.moneyFlow * 100}% Dòng tiền, mỗi nhóm 0–100.
           Xu hướng: giá so với MA20/MA50, MACD, tăng 1–3 tháng. Breakout: gần đỉnh 6 tháng, vị trí trong Bollinger, volume tương đối.
           Dòng tiền: MFI, OBV, volume khi giá tăng. LN/BĐ: lợi nhuận 1 tháng chia biến động. Thanh khoản: khối lượng TB 20 phiên.
         </p>
         <p>
-          <span className="font-semibold text-[#9aa8a1]">Đủ điều kiện:</span>{' '}
+          <span className="font-semibold text-[color:var(--lc-muted)]">Đủ điều kiện:</span>{' '}
           giá &gt; MA50, thanh khoản TB 20 phiên ≥ {MIN_LIQUIDITY_VND / 1e9} tỷ VND, RSI ≤ {MAX_RSI}.{' '}
-          <span className="font-semibold text-[#9aa8a1]">★ Ứng viên:</span> đủ điều kiện, đang đi lên (giá &gt; MA20 &gt; MA50, tuần dương), top {CANDIDATE_TOP} điểm.{' '}
-          <span className="font-semibold text-[#9aa8a1]">Biến động mạnh:</span> |% thay đổi trong ngày| ≥ {STRONG_MOVE_PCT}%.{' '}
+          <span className="font-semibold text-[color:var(--lc-muted)]">★ Ứng viên:</span> đủ điều kiện, đang đi lên (giá &gt; MA20 &gt; MA50, tuần dương), top {CANDIDATE_TOP} điểm.{' '}
+          <span className="font-semibold text-[color:var(--lc-muted)]">Biến động mạnh:</span> |% thay đổi trong ngày| ≥ {STRONG_MOVE_PCT}%.{' '}
           ▲▼ so với thứ hạng tính lại ở phiên giao dịch trước bằng cùng công thức; MỚI = vừa vào tập đủ điều kiện.
         </p>
         <p>
-          <span className="font-semibold text-[#9aa8a1]">! Tin bất lợi:</span>{' '}
+          <span className="font-semibold text-[color:var(--lc-muted)]">! Tin bất lợi:</span>{' '}
           tiêu đề tin RSS trong {ADVERSE_WINDOW_HOURS} giờ qua có từ khóa sự kiện xấu (vi phạm, đình chỉ, khởi tố, thua lỗ...), rê chuột để xem tiêu đề.
           Chỉ phủ các mã được nêu trong khoảng 100 tin mới nhất, không có dấu không đồng nghĩa với không có tin xấu.
           Đang theo dõi: bấm biểu tượng đánh dấu ở đầu dòng, lưu trên trình duyệt này.
         </p>
-        <p className="text-[#5f6f68]">Điểm là heuristic, chưa được backtest. Không phải khuyến nghị đầu tư.</p>
+        <p className="text-[color:var(--lc-faint)]">Điểm là heuristic, chưa được backtest. Không phải khuyến nghị đầu tư.</p>
       </div>
     </div>
   );

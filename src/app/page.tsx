@@ -8,11 +8,13 @@ import { useWatchlists } from '@/hooks/useWatchlists';
 import { useStockData }  from '@/hooks/useStockData';
 import { useAiAnalysis } from '@/hooks/useAiAnalysis';
 import { useTickerSignals } from '@/hooks/useTickerSignals';
+import { useBell } from '@/hooks/useBell';
 
 import { clearSignalHistory } from '@/lib/signalHistory';
 import { saveAlerts, clearAlerts } from '@/lib/smartAlerts';
 
 import Header, { type ActiveTab } from '@/components/layout/Header';
+import HeaderTools from '@/components/layout/HeaderTools';
 import WatchlistView from '@/components/watchlist/WatchlistView';
 import SignalHistoryPanel from '@/components/SignalHistoryPanel';
 import MarketHeatmap      from '@/components/MarketHeatmap';
@@ -50,6 +52,7 @@ export default function Home() {
   const [expandedTicker, setExpandedTicker] = useState<string | null>(null);
   const [modalInitialTab, setModalInitialTab] = useState<'chart' | 'analysis'>('chart');
   const [activeTab,    setActiveTab]    = useState<ActiveTab>('watchlist');
+  const [rankFocus,   setRankFocus]    = useState<{ ticker: string; nonce: number } | null>(null);
 
   // Close ticker detail / AI modal on Escape
   useEffect(() => {
@@ -119,6 +122,9 @@ export default function Home() {
   };
 
   const allData = sd.masterData.length > 0 ? sd.masterData : sd.data;
+  const bell = useBell(allData, sd.masterData.length > 0);
+  const changeTab = (tab: ActiveTab) => { setRankFocus(null); setActiveTab(tab); };
+  const onBellPick = (ticker: string) => { setRankFocus({ ticker, nonce: Date.now() }); setActiveTab('ranking'); };
   const unreadAlerts = (sd.smartAlerts ?? []).filter(a => !a.dismissed && !a.read).length;
   const needsMaster = MASTER_TABS.includes(activeTab);
   // Giờ 'Cập nhật' phải là của dữ liệu đang hiển thị (cả rổ hay watchlist), không phải của lần tải khác
@@ -130,14 +136,15 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-slate-900 text-slate-100 font-sans pb-10">
       <Header
-        activeTab={activeTab} setActiveTab={setActiveTab}
+        activeTab={activeTab} setActiveTab={changeTab}
         unreadAlerts={unreadAlerts} signalHistoryCount={sd.signalHistory.length}
+        tools={<HeaderTools bell={bell} onPickTicker={onBellPick} />}
       />
 
       <main className="w-full px-4 py-4 space-y-3">
         <MarketStatusBar loading={sd.loading || (needsMaster && sd.masterLoading)} lastUpdated={viewUpdated} onRefresh={handleRefresh}/>
 
-        {activeTab === 'ranking' && <RankingBoard data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} lastUpdated={viewUpdated} />}
+        {activeTab === 'ranking' && <RankingBoard data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} lastUpdated={viewUpdated} focus={rankFocus} />}
         {activeTab === 'sentiment' && <MarketSentimentPanel data={allData} />}
         {activeTab === 'news' && <MarketNewsPanel />}
         {activeTab === 'patterns' && <PatternRecognitionPanel data={allData} onTickerClick={onWatchlistTickerClick} />}

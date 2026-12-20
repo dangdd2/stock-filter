@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import {
   Activity, BarChart2, MessageSquare, PieChart, UserSearch, Columns2,
@@ -16,9 +16,11 @@ interface Props {
   setActiveTab: (tab: ActiveTab) => void;
   unreadAlerts: number;
   signalHistoryCount: number;
+  /** Góc phải header: chuông + đổi giao diện. */
+  tools?: ReactNode;
 }
 
-export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHistoryCount }: Props) {
+export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHistoryCount, tools }: Props) {
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const moreMenuRef = useRef<HTMLDivElement>(null);
 
@@ -64,7 +66,7 @@ export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHi
   const activeInMore = moreTabs.find(t => t.id === activeTab);
 
   return (
-    <header className="bg-slate-800 border-b border-slate-700 py-4 px-6 sticky top-0 z-10 flex justify-between items-center shadow-md">
+    <header className="bg-slate-800 border-b border-slate-700 py-4 px-6 sticky top-0 z-10 flex justify-between items-center gap-4 shadow-md">
       <div className="flex items-center gap-3">
         <div className="p-2 bg-blue-500/20 text-blue-400 rounded-lg"><Activity size={24}/></div>
         <div>
@@ -72,7 +74,7 @@ export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHi
           <p className="text-xs text-slate-400">Custom Watchlists & Technical Indicators</p>
         </div>
       </div>
-      <div className="flex items-center gap-1 flex-wrap">
+      <div className="flex items-center gap-1 flex-wrap flex-1 min-w-0 justify-end">
         {primaryTabs.map(tab => (
           <button key={tab.id} onClick={() => setActiveTab(tab.id)}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors whitespace-nowrap border ${
@@ -119,7 +121,9 @@ export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHi
         <Link href="/guide" className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-slate-500 hover:bg-slate-700 hover:text-slate-300 transition-colors border border-transparent whitespace-nowrap">
           <HelpCircle size={13}/> Guide
         </Link>
+
       </div>
+      {tools && <div className="shrink-0">{tools}</div>}
     </header>
   );
 }

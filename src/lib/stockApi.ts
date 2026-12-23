@@ -1,8 +1,28 @@
 import { RSI, MACD, StochasticRSI, BollingerBands, MFI, OBV } from 'technicalindicators';
+import { yahooSymbolCandidates, rememberSymbol } from '@/lib/yahooSymbol';
 import YahooFinance from 'yahoo-finance2';
 import type { PrevSessionMetrics } from '@/types';
 
 const yf = new YahooFinance({ suppressNotices: ['yahooSurvey'] });
+
+/** Lấy dữ liệu chart 6 tháng từ Yahoo; thử lần lượt các mã (.VN, và .HN cho nhóm HNX chuyển sàn). */
+export async function fetchYahooChart(ticker: string) {
+  let lastError: Error = new Error(`No data for ${ticker}`);
+  for (const symbol of yahooSymbolCandidates(ticker)) {
+    try {
+      const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1d&range=6mo`,
+        { headers: { 'User-Agent': 'Mozilla/5.0' }, cache: 'no-store' });
+      if (!res.ok) { lastError = new Error(`Failed to fetch chart for ${ticker}`); continue; }
+      const result = (await res.json()).chart?.result?.[0];
+      if (!result?.timestamp?.length) { lastError = new Error(`No data for ${ticker}`); continue; }
+      rememberSymbol(ticker, symbol);
+      return { symbol, result };
+    } catch (e) {
+      lastError = e instanceof Error ? e : new Error(String(e));
+    }
+  }
+  throw lastError;
+}
 
 export interface StockIndicatorResult {
   ticker: string;
@@ -216,16 +236,9 @@ function toPrevSession(m: SessionMetrics): PrevSessionMetrics {
 }
 
 export async function fetchStockData(ticker: string): Promise<StockIndicatorResult> {
-  const symbol = `${ticker}.VN`;
-  const chartUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1d&range=6mo`;
-
   try {
     // Fetch chart data (essential)
-    const chartRes = await fetch(chartUrl, { headers: { 'User-Agent': 'Mozilla/5.0' }, cache: 'no-store' });
-    if (!chartRes.ok) throw new Error(`Failed to fetch chart for ${ticker}`);
-    const chartData = await chartRes.json();
-    const result = chartData.chart?.result?.[0];
-    if (!result) throw new Error(`No data for ${ticker}`);
+    const { symbol, result } = await fetchYahooChart(ticker);
 
     // Fetch fundamental data (optional)
     let pe: number | null = null;
@@ -334,20 +347,8 @@ export interface StockChartData {
 }
 
 export async function fetchStockChartData(ticker: string): Promise<StockChartData[]> {
-  const symbol = `${ticker}.VN`;
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1d&range=6mo`;
-
   try {
-    const res = await fetch(url, {
-      headers: { 'User-Agent': 'Mozilla/5.0' },
-      cache: 'no-store'
-    });
-    
-    if (!res.ok) throw new Error(`Failed to fetch ${ticker}`);
-
-    const data = await res.json();
-    const result = data.chart?.result?.[0];
-    if (!result) throw new Error(`No data for ${ticker}`);
+    const { result } = await fetchYahooChart(ticker);
 
     const timestamps = result.timestamp || [];
     const quote = result.indicators.quote[0];

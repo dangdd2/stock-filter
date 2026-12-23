@@ -2,8 +2,20 @@
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { type Watchlist, MASTER_ID } from '@/types';
+import { HNX_TO_HOSE_TICKERS, HNX_TO_HOSE_WATCHLIST_ID, HNX_TO_HOSE_WATCHLIST_NAME } from '@/data/hnxToHose';
 
 const STORAGE_KEY = 'vn_stock_watchlists';
+// Đã đưa 299 mã HNX chuyển sang HOSE vào danh sách (chỉ làm một lần, xóa list đi thì không tự thêm lại)
+const HNX_MIGRATED_KEY = 'vn_stock_hnx_to_hose_v1';
+
+/** Thêm watchlist "HNX → HOSE" và gộp 299 mã vào All Tickers. Giữ nguyên mọi thứ khác. */
+export function addHnxToHose(lists: Watchlist[]): Watchlist[] {
+  const next = lists.map(w => (w.id === MASTER_ID
+    ? { ...w, tickers: Array.from(new Set([...w.tickers, ...HNX_TO_HOSE_TICKERS])) }
+    : w));
+  if (next.some(w => w.id === HNX_TO_HOSE_WATCHLIST_ID)) return next;
+  return [...next, { id: HNX_TO_HOSE_WATCHLIST_ID, name: HNX_TO_HOSE_WATCHLIST_NAME, tickers: [...HNX_TO_HOSE_TICKERS] }];
+}
 
 export function useWatchlists() {
   const [watchlists,        setWatchlists]        = useState<Watchlist[]>([]);
@@ -25,6 +37,10 @@ export function useWatchlists() {
       lists = [{ id: MASTER_ID, name: 'All Tickers', tickers: [] }, ...lists];
     if (lists.length === 1)
       lists = [...lists, { id: 'default', name: 'Main Watchlist', tickers: ['ACB','SHB','VCB','TCB','VPB','MBB','STB'] }];
+    if (!localStorage.getItem(HNX_MIGRATED_KEY)) {
+      lists = addHnxToHose(lists);
+      localStorage.setItem(HNX_MIGRATED_KEY, '1');
+    }
     setWatchlists(lists);
     setActiveWatchlistId(lists[0].id);
   }, []);

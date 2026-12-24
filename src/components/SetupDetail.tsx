@@ -38,7 +38,14 @@ function analyze(o: Opportunity, bars: Bar[]) {
 }
 
 function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<typeof analyze> }) {
-  const start = Math.max(0, bars.length - 110);
+  // đánh số đỉnh/đáy theo thứ tự thời gian cho các mẫu chưa có tên điểm
+  const count = { high: 0, low: 0 };
+  const points = [...o.points].sort((p, q) => p.index - q.index).map(p => ({
+    ...p, i: a.off + p.index,
+    name: p.label ?? (o.type === 'round' ? (p.type === 'high' ? 'Miệng cốc' : 'Đáy') : `${p.type === 'high' ? 'Đỉnh' : 'Đáy'} ${++count[p.type]}`),
+  }));
+  // mở rộng khung nhìn để thấy trọn mẫu hình
+  const start = Math.max(0, Math.min(bars.length - 110, points[0].i - 8));
   const view = bars.slice(start);
   const closes = bars.map(b => b.close);
   const all = [...view.flatMap(b => [b.high, b.low]), o.target, o.stop];
@@ -91,7 +98,16 @@ function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<type
       })}
       {MAS.map(([n, color]) => <polyline key={n} points={path(sma(closes, n), y)} fill="none" stroke={color} />)}
       <polyline points={path(sma(bars.map(b => b.volume), 20), vy)} fill="none" stroke="#eab308" />
-      {swings.slice(-7).map(s => (
+      {o.type === 'round' && points.length === 2
+        ? <path d={`M${x(points[0].i)},${y(points[0].price)} Q${x(points[0].i)},${y(points[1].price)} ${x(points[1].i)},${y(points[1].price)} T${x(bars.length - 1)},${y(closes[closes.length - 1])}`} fill="none" stroke="#60a5fa" strokeWidth="1.5" />
+        : <polyline points={points.map(p => `${x(p.i)},${y(p.price)}`).join(' ')} fill="none" stroke="#60a5fa" strokeWidth="1.5" />}
+      {points.map(p => (
+        <g key={p.i + p.name} fill="#60a5fa">
+          <circle cx={x(p.i)} cy={y(p.price)} r="3.5" />
+          <text x={Math.min(W - 25, Math.max(25, x(p.i)))} y={y(p.price) + (p.type === 'high' ? -7 : 14)} textAnchor="middle">{p.name}</text>
+        </g>
+      ))}
+      {(o.type === 'choch' || o.type === 'bos') && swings.slice(-7).filter(s => !points.some(p => p.i === s.index)).map(s => (
         <g key={s.index + s.type} fill={s.up ? '#22c55e' : '#ef4444'}>
           <circle cx={x(s.index)} cy={y(s.price)} r="3" />
           <text x={x(s.index)} y={y(s.price) + (s.type === 'high' ? -6 : 13)} textAnchor="middle">{s.label}</text>
@@ -139,7 +155,7 @@ export default function SetupDetail({ o }: { o: Opportunity }) {
   if (bars && a) {
     if (a.choch >= 0) events.push(['CHoCH tăng', a.choch, k(a.lh)]);
     if (a.zone) events.push(['Vùng mua', a.zoneAt, `${k(a.zone.low)} tới ${k(a.zone.high)}`]);
-    else o.points.forEach(p => events.push([p.type === 'high' ? 'Đỉnh' : 'Đáy', a.off + p.index, k(p.price)]));
+    else o.points.forEach(p => events.push([p.label ?? (p.type === 'high' ? 'Đỉnh' : 'Đáy'), a.off + p.index, k(p.price)]));
     if (a.touch >= 0) events.push(['Chạm vùng mua', a.touch, '']);
     if (a.hit >= 0) events.push(['Kích hoạt', a.hit, k(o.entry)]);
     events.sort((p, q) => p[1] - q[1]);

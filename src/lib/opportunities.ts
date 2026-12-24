@@ -17,7 +17,7 @@ export const STATUSES = { forming: 'Đang hình thành', near: 'Sát điểm kí
 export type SetupType = keyof typeof SETUPS;
 export type Status = keyof typeof STATUSES;
 
-interface Raw { type: SetupType; entry: number; stop: number; target: number; from: number; points: Pivot[] }
+interface Raw { type: SetupType; entry: number; stop: number; target: number; from: number; points: (Pivot & { label?: string })[] }
 export interface Opportunity extends Raw {
   ticker: string; item: StockIndicatorResult; status: Status; isNew: boolean;
   lossPct: number; gainPct: number; rr: number; remainPct: number;
@@ -52,7 +52,15 @@ function detect(c: number[], h: number[], l: number[]): Raw[] {
     if ((max - min) / min > 0.035 || b[n - 1].index - b[0].index < 10 * (n - 1)) return false;
     const neck = Math.max(...h.slice(b[0].index, b[n - 1].index + 1));
     if ((neck - min) / neck < 0.05) return false;
-    add(type, neck, min, 2 * neck - min, b[n - 1].index, b);
+    // Chân sóng → Đáy 1 → Đỉnh giữa → Đáy 2 (→ Đỉnh giữa → Đáy 3)
+    const highest = (a: number, z: number): Pivot => {
+      let i = a;
+      for (let j = a + 1; j <= z; j++) if (h[j] > h[i]) i = j;
+      return { index: i, price: h[i], type: 'high' };
+    };
+    const path = [{ ...highest(Math.max(0, b[0].index - 60), b[0].index), label: 'Chân sóng' },
+      ...b.flatMap((p, i) => [...(i ? [{ ...highest(b[i - 1].index, p.index), label: 'Đỉnh giữa' }] : []), { ...p, label: `Đáy ${i + 1}` }])];
+    add(type, neck, min, 2 * neck - min, b[n - 1].index, path);
     return true;
   };
   if (!bottoms('triple', 3)) bottoms('double', 2);

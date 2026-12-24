@@ -42,6 +42,22 @@ export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHi
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const moreMenuRef = useRef<HTMLDivElement>(null);
 
+  const [marketOpen, setMarketOpen] = useState(false);
+  const marketRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!marketOpen) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !marketRef.current?.contains(e.target as Node)) setMarketOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [marketOpen]);
+
   useEffect(() => {
     if (!moreMenuOpen) return;
     const onClickOutside = (e: MouseEvent) => {
@@ -58,10 +74,16 @@ export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHi
     };
   }, [moreMenuOpen]);
 
-  // Hàng ngoài: chỉ các tab dùng thường xuyên, để header vừa một dòng
-  const primaryTabs: TabDef[] = [
+  // Menu "Thị trường" đứng đầu
+  const marketTabs: TabDef[] = [
+      { id: 'moneyflow',   label: 'Dòng tiền', icon: <Activity size={13}/>,       tone: 'emerald' },
     { id: 'watchlist', label: 'Watchlist', icon: <BarChart2 size={13}/>,         tone: 'blue'    },
     { id: 'ranking',   label: 'Xếp hạng',  icon: <Trophy size={13}/>,            tone: 'emerald' },
+  ];
+  const activeInMarket = marketTabs.find(t => t.id === activeTab);
+
+  // Hàng ngoài: chỉ các tab dùng thường xuyên, để header vừa một dòng
+  const primaryTabs: TabDef[] = [
     { id: 'news',      label: 'Tin Tức',   icon: <Newspaper size={13}/>,         tone: 'blue'    },
     { id: 'aichat',    label: 'AI Chat',   icon: <MessageSquare size={13}/>,     tone: 'emerald' },
     { id: 'sector',    label: 'Ngành',     icon: <PieChart size={13}/>,          tone: 'orange'  },
@@ -81,7 +103,6 @@ export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHi
       { id: 'multicharts', label: 'Multi Chart',  icon: <LayoutGrid size={13}/>,        tone: 'cyan'   },
     ]},
     { title: 'Dòng tiền & sự kiện', tabs: [
-      { id: 'moneyflow',   label: 'Dòng tiền', icon: <Activity size={13}/>,       tone: 'emerald' },
       { id: 'smartmoney',  label: 'Smart Money',  icon: <Waves size={13}/>,             tone: 'cyan'   },
       { id: 'insider',     label: 'Insider',      icon: <UserSearch size={13}/>,        tone: 'rose'   },
       { id: 'earnings',    label: 'Earnings',     icon: <BarChart2 size={13}/>,         tone: 'teal'   },
@@ -104,6 +125,27 @@ export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHi
         </div>
       </div>
       <nav aria-label="Điều hướng chính" className="flex items-center gap-1 flex-wrap lg:flex-nowrap flex-1 min-w-0 justify-end">
+        <div className="relative" ref={marketRef}>
+          <button onClick={() => setMarketOpen(v => !v)} aria-haspopup="menu" aria-expanded={marketOpen}
+            className={`${tabBase} ${activeInMarket ? `${TONE[activeInMarket.tone].active} font-semibold` : 'text-slate-400 hover:bg-slate-700 border-transparent'}`}>
+            {activeInMarket?.icon ?? <BarChart2 size={13}/>}
+            {activeInMarket ? `Thị trường: ${activeInMarket.label}` : 'Thị trường'}
+            <ChevronDown size={11} className={`transition-transform ${marketOpen ? 'rotate-180' : ''}`} />
+          </button>
+          {marketOpen && (
+            <div role="menu" className="absolute left-0 top-full mt-1.5 w-48 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl z-50 py-1">
+              {marketTabs.map(tab => (
+                <button key={tab.id} role="menuitem" onClick={() => { setActiveTab(tab.id); setMarketOpen(false); }}
+                  className={`w-full flex items-center gap-2.5 px-3.5 py-2 text-xs transition-colors ${
+                    activeTab === tab.id ? `${TONE[tab.tone].active} font-semibold` : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                  }`}>
+                  {tab.icon} {tab.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
         {primaryTabs.map(tab => {
           const active = activeTab === tab.id;
           const tone = TONE[tab.tone];

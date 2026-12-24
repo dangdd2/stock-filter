@@ -1,0 +1,179 @@
+"use client";
+
+import { useEffect, useState } from 'react';
+import { findPivots } from '@/lib/patternRecognition';
+import { SETUPS, STATUSES, type Opportunity } from '@/lib/opportunities';
+import SetupIcon from '@/components/SetupIcon';
+import type { StockChartData as Bar } from '@/lib/stockApi';
+
+const k = (v: number) => (v / 1000).toFixed(2);
+const sign = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
+const day = (t: number) => new Date(t * 1000).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: '2-digit' });
+const MAS = [[10, '#f87171'], [20, '#4ade80'], [50, '#94a3b8'], [200, '#c084fc']] as const;
+const sma = (v: number[], n: number) => v.map((_, i) => i < n - 1 ? null : v.slice(i - n + 1, i + 1).reduce((a, b) => a + b, 0) / n);
+
+/** Các mốc của thiết lập, tính trên chuỗi nến đầy đủ. */
+function analyze(o: Opportunity, bars: Bar[]) {
+  // chỉ số trong o là theo closes6m → dò độ lệch khớp nhất với chuỗi nến 2 năm
+  const c6 = o.item.closes6m!;
+  const base = bars.length - c6.length;
+  const err = (s: number) => c6.slice(-20).reduce((a, v, i) => a + Math.abs((bars[base + s + c6.length - 20 + i]?.close ?? 0) - v), 0);
+  const off = base + [0, -1, 1, -2, 2].reduce((best, s) => err(s) < err(best) ? s : best, 0);
+  const find = (from: number, ok: (b: Bar) => boolean) => bars.findIndex((b, i) => i > from && ok(b));
+
+  const from = off + o.from;
+  const hit = find(from, b => b.close > o.entry);
+  const smc = o.type === 'choch' || o.type === 'bos';
+  const zoneAt = smc ? from : -1;
+  const zone = bars[zoneAt];
+  const touch = zone ? find(zoneAt + 3, b => b.low <= zone.high) : -1;
+  // CHoCH: phiên đầu tiên đóng cửa vượt đỉnh thấp dần sau đáy
+  let choch = -1, lh = 0;
+  if (o.type === 'choch') {
+    const low = off + o.points[0].index;
+    lh = findPivots(bars.map(b => b.high), bars.map(b => b.low), 4).filter(p => p.type === 'high' && p.index < low).pop()?.price ?? 0;
+    if (lh) choch = find(low, b => b.close > lh);
+  }
+  return { off, hit, zoneAt, zone, touch, choch, lh };
+}
+
+function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<typeof analyze> }) {
+  const start = Math.max(0, bars.length - 110);
+  const view = bars.slice(start);
+  const closes = bars.map(b => b.close);
+  const all = [...view.flatMap(b => [b.high, b.low]), o.target, o.stop];
+  const min = Math.min(...all), max = Math.max(...all);
+  const W = 330, step = (W - 40) / view.length;
+  const x = (i: number) => (i - start) * step + step / 2;
+  const y = (v: number) => 18 + (1 - (v - min) / (max - min || 1)) * 230;
+  const maxVol = Math.max(...view.map(b => b.volume), 1);
+  const vy = (v: number) => 320 - (v / maxVol) * 55;
+  const path = (vals: (number | null)[], fy: (v: number) => number) =>
+    vals.map((v, i) => v == null || i < start ? '' : `${x(i)},${fy(v)}`).filter(Boolean).join(' ');
+
+  const pivots = findPivots(view.map(b => b.high), view.map(b => b.low), 4);
+  const swings = pivots.flatMap((p, i) => {
+    const prev = pivots.slice(0, i).filter(q => q.type === p.type).pop();
+    if (!prev) return [];
+    const up = p.price > prev.price;
+    return [{ ...p, index: p.index + start, up, label: p.type === 'high' ? (up ? 'HH' : 'LH') : (up ? 'HL' : 'LL') }];
+  });
+  // FVG tăng gần nhất chưa bị lấp
+  let gap: { i: number; lo: number; hi: number } | null = null;
+  for (let i = bars.length - 1; i >= start + 2 && !gap; i--)
+    if (bars[i].low > bars[i - 2].high && bars.slice(i + 1).every(b => b.low > bars[i - 2].high)) gap = { i: i - 2, lo: bars[i - 2].high, hi: bars[i].low };
+
+  const levels = [[o.target, '#10b981'], [o.entry, '#eab308'], [o.stop, '#f43f5e'], [closes[closes.length - 1], '#14b8a6']] as const;
+  return (
+    <svg viewBox="0 0 380 325" className="w-full text-slate-400" fontSize="10">
+      {levels.map(([v, color], i) => (
+        <g key={i}>
+          <line x1="0" x2={W} y1={y(v)} y2={y(v)} stroke={color} strokeDasharray="3 3" opacity="0.7" />
+          <rect x={W + 3} y={y(v) - 7} width="42" height="14" rx="2" fill={color} />
+          <text x={W + 24} y={y(v) + 3.5} textAnchor="middle" fill="#fff">{k(v)}</text>
+        </g>
+      ))}
+      <rect x={x(bars.length - 1)} y={y(o.target)} width={W - x(bars.length - 1)} height={y(o.entry) - y(o.target)} fill="#10b98122" />
+      <text x={W - 2} y={y(o.target) - 4} textAnchor="end" fill="#10b981">Chốt lời mục tiêu</text>
+      {a.zone && a.zoneAt >= start && <g>
+        <rect x={x(a.zoneAt)} y={y(a.zone.high)} width={x(bars.length - 1) - x(a.zoneAt)} height={y(a.zone.low) - y(a.zone.high)} fill="#8b5cf62e" stroke="#8b5cf6" />
+        <text x={x(a.zoneAt) + 3} y={y(a.zone.low) - 3} fill="currentColor">OB</text>
+      </g>}
+      {gap && <g><rect x={x(gap.i)} y={y(gap.hi)} width={x(bars.length - 1) - x(gap.i)} height={y(gap.lo) - y(gap.hi)} fill="#94a3b833" />
+        <text x={x(gap.i) + 3} y={y(gap.hi) + 9} fill="currentColor">FVG</text></g>}
+      {view.map((b, j) => {
+        const i = start + j, color = b.close >= b.open ? '#10b981' : '#f43f5e';
+        return <g key={b.time} stroke={color} fill={color}>
+          <line x1={x(i)} x2={x(i)} y1={y(b.high)} y2={y(b.low)} />
+          <rect x={x(i) - step * 0.35} y={y(Math.max(b.open, b.close))} width={step * 0.7} height={Math.max(1, Math.abs(y(b.open) - y(b.close)))} stroke="none" />
+          <rect x={x(i) - step * 0.35} y={vy(b.volume)} width={step * 0.7} height={320 - vy(b.volume)} stroke="none" opacity="0.45" />
+        </g>;
+      })}
+      {MAS.map(([n, color]) => <polyline key={n} points={path(sma(closes, n), y)} fill="none" stroke={color} />)}
+      <polyline points={path(sma(bars.map(b => b.volume), 20), vy)} fill="none" stroke="#eab308" />
+      {swings.slice(-7).map(s => (
+        <g key={s.index + s.type} fill={s.up ? '#22c55e' : '#ef4444'}>
+          <circle cx={x(s.index)} cy={y(s.price)} r="3" />
+          <text x={x(s.index)} y={y(s.price) + (s.type === 'high' ? -6 : 13)} textAnchor="middle">{s.label}</text>
+        </g>
+      ))}
+      {a.choch >= start && <g stroke="#22c55e"><line x1={x(a.choch) - 40} x2={x(a.choch)} y1={y(a.lh)} y2={y(a.lh)} strokeDasharray="4 2" />
+        <text x={x(a.choch)} y={y(a.lh) - 3} fill="#22c55e" stroke="none">CHoCH</text></g>}
+      {a.hit >= start && <g><line x1={x(a.hit)} x2={x(a.hit)} y1="12" y2="320" stroke="#a78bfa" strokeDasharray="3 3" />
+        <text x={x(a.hit)} y="9" textAnchor="middle" fill="#a78bfa">Kích hoạt</text></g>}
+    </svg>
+  );
+}
+
+export default function SetupDetail({ o }: { o: Opportunity }) {
+  const [res, setRes] = useState<{ ticker: string; bars?: Bar[] }>();
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/chart/${o.ticker}?range=2y`)
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then((bars: Bar[]) => { if (live) setRes({ ticker: o.ticker, bars }); })
+      .catch(() => { if (live) setRes({ ticker: o.ticker }); });
+    return () => { live = false; };
+  }, [o.ticker]);
+
+  const current = res?.ticker === o.ticker ? res : undefined;
+  const bars = current?.bars;
+  const a = bars && analyze(o, bars);
+  const last = (n: number) => bars && sma(bars.map(b => b.close), n)[bars.length - 1];
+  const fired = o.status === 'fired' || o.status === 'retest' || o.status === 'ran';
+
+  const plan = [
+    [`Điểm mua ${fired ? '(đã kích hoạt)' : '(chờ kích hoạt)'}`, k(o.entry), 'text-amber-400'],
+    ['Điểm cắt lỗ (huỷ mẫu hình)', `${k(o.stop)} (${sign(o.lossPct)})`, 'text-rose-400'],
+    [`Điểm chốt lời${o.type === 'choch' || o.type === 'bos' ? ' (gấp 3 rủi ro)' : ''}`, `${k(o.target)} (${sign(o.gainPct)})`, 'text-emerald-400'],
+    ['Lợi nhuận còn lại', sign(o.remainPct), 'text-emerald-400'],
+    ['Tỷ lệ R:R', `1 : ${o.rr.toFixed(1)}`, 'text-emerald-400'],
+  ];
+  const events: [string, number, string][] = [];
+  if (bars && a) {
+    if (a.choch >= 0) events.push(['CHoCH tăng', a.choch, k(a.lh)]);
+    if (a.zone) events.push(['Vùng mua', a.zoneAt, `${k(a.zone.low)} tới ${k(a.zone.high)}`]);
+    else o.points.forEach(p => events.push([p.type === 'high' ? 'Đỉnh' : 'Đáy', a.off + p.index, k(p.price)]));
+    if (a.touch >= 0) events.push(['Chạm vùng mua', a.touch, '']);
+    if (a.hit >= 0) events.push(['Kích hoạt', a.hit, k(o.entry)]);
+    events.sort((p, q) => p[1] - q[1]);
+  }
+
+  return (
+    <>
+      <div className="flex items-center gap-2 text-sm">
+        <span className="flex items-center gap-2 border border-slate-700 rounded-lg px-2 py-1 font-semibold"><SetupIcon type={o.type} />{SETUPS[o.type]}</span>
+        <span className="rounded-lg bg-slate-800 px-2 py-1.5 font-semibold">{STATUSES[o.status]}</span>
+      </div>
+      <div className="rounded-lg border border-slate-700 p-2">
+        {bars && a ? <>
+          <div className="flex flex-wrap gap-x-2 text-xs">{MAS.map(([n, color]) => { const v = last(n); return v ? <span key={n} style={{ color }}>MA{n}: {k(v)}</span> : null; })}</div>
+          <Chart o={o} bars={bars} a={a} />
+        </> : <p className="py-16 text-center text-sm text-slate-500">{current ? 'Không tải được biểu đồ. Chọn lại mã để thử lại.' : 'Đang tải biểu đồ...'}</p>}
+      </div>
+
+      <div className="rounded-lg border border-slate-700 p-3">
+        <h3 className="font-bold text-sm mb-2">Kế hoạch giao dịch</h3>
+        <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 text-sm">
+          {plan.map(([label, value, color]) => <div key={label} className="contents"><dt className="text-slate-400">{label}</dt><dd className={`text-right font-semibold ${color}`}>{value}</dd></div>)}
+        </dl>
+      </div>
+
+      {events.length > 0 && bars && (
+        <div className="rounded-lg border border-slate-700 p-3">
+          <h3 className="font-bold text-sm mb-2">Cấu tạo thiết lập {SETUPS[o.type]}</h3>
+          <table className="w-full text-sm">
+            <thead className="text-xs text-slate-500"><tr><th className="text-left py-1">Điểm</th><th className="text-left">Ngày</th><th className="text-right">Giá</th></tr></thead>
+            <tbody>{events.map(([name, i, price], n) => bars[i] && (
+              <tr key={n} className="border-t border-slate-800">
+                <td className="py-1.5"><span className="text-blue-400">● </span>{name}</td>
+                <td className="font-semibold">{day(bars[i].time)}</td>
+                <td className="text-right font-semibold">{price}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}

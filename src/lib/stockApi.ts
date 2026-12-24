@@ -6,11 +6,11 @@ import type { PrevSessionMetrics } from '@/types';
 const yf = new YahooFinance({ suppressNotices: ['yahooSurvey'] });
 
 /** Lấy dữ liệu chart 6 tháng từ Yahoo; thử lần lượt các mã (.VN, và .HN cho nhóm HNX chuyển sàn). */
-export async function fetchYahooChart(ticker: string) {
+export async function fetchYahooChart(ticker: string, range: '6mo' | '2y' = '6mo') {
   let lastError: Error = new Error(`No data for ${ticker}`);
   for (const symbol of yahooSymbolCandidates(ticker)) {
     try {
-      const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1d&range=6mo`,
+      const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1d&range=${range}`,
         { headers: { 'User-Agent': 'Mozilla/5.0' }, cache: 'no-store' });
       if (!res.ok) { lastError = new Error(`Failed to fetch chart for ${ticker}`); continue; }
       const result = (await res.json()).chart?.result?.[0];
@@ -348,9 +348,9 @@ export interface StockChartData {
   obv: number | null;
 }
 
-export async function fetchStockChartData(ticker: string): Promise<StockChartData[]> {
+export async function fetchStockChartData(ticker: string, range: '6mo' | '2y' = '6mo'): Promise<StockChartData[]> {
   try {
-    const { result } = await fetchYahooChart(ticker);
+    const { result } = await fetchYahooChart(ticker, range);
 
     const timestamps = result.timestamp || [];
     const quote = result.indicators.quote[0];

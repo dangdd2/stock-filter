@@ -7,11 +7,13 @@ const cache = new Map<string, { data: unknown; expiresAt: number }>();
 const CACHE_TTL = 5 * 60 * 1000;
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ ticker: string }> },
 ) {
   const { ticker } = await params;
-  const key = ticker.toUpperCase();
+  const symbol = ticker.toUpperCase();
+  const range = req.nextUrl.searchParams.get('range') === '2y' ? '2y' : '6mo';
+  const key = `${symbol}:${range}`;
 
   const hit = cache.get(key);
   if (hit && hit.expiresAt > Date.now()) {
@@ -19,7 +21,7 @@ export async function GET(
   }
 
   try {
-    const data = await fetchStockChartData(key);
+    const data = await fetchStockChartData(symbol, range);
     cache.set(key, { data, expiresAt: Date.now() + CACHE_TTL });
     return NextResponse.json(data, { headers: { 'X-Cache': 'MISS' } });
   } catch (e) {

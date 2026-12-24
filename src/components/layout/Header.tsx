@@ -149,6 +149,12 @@ export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHi
                       {tab.badge ? <span className="ml-auto px-1.5 py-0.5 bg-slate-700 text-slate-300 rounded-full text-[10px] font-bold">{tab.badge}</span> : null}
                     </button>
                   ))}
+                  {group.title === 'Dòng tiền & sự kiện' && (
+                    <Link href="/money-flow" role="menuitem" onClick={() => setMoreMenuOpen(false)}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition-colors">
+                      <Activity size={13}/> Dòng tiền (mẫu)
+                    </Link>
+                  )}
                 </div>
               ))}
               <div className="mt-1 pt-1 border-t border-slate-800">

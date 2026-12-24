@@ -2,7 +2,7 @@
 import { findPivots, type Pivot } from '@/lib/patternRecognition';
 import type { StockIndicatorResult } from '@/types';
 
-export const SETUPS = { choch: 'CHoCH → HL', bos: 'BOS', double: 'Hai đáy', triple: 'Ba đáy', round: 'Đáy tròn', triangle: 'Tam giác giảm', wedge: 'Nêm giảm' };
+export const SETUPS = { choch: 'SMC CHoCH', bos: 'SMC BOS', double: 'Hai đáy', triple: 'Ba đáy', round: 'Đáy tròn', triangle: 'Tam giác giảm', wedge: 'Nêm giảm' };
 export const STATUSES = { forming: 'Đang hình thành', near: 'Sát điểm kích hoạt', fired: 'Vừa kích hoạt', retest: 'Kiểm tra lại', ran: 'Đã chạy xa' };
 export type SetupType = keyof typeof SETUPS;
 export type Status = keyof typeof STATUSES;

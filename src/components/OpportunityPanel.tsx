@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { findOpportunities, SETUPS, STATUSES, type Opportunity, type SetupType, type Status } from '@/lib/opportunities';
+import SetupIcon from '@/components/SetupIcon';
 import type { StockIndicatorResult } from '@/types';
 
 const KEY = 'opportunity-follow';
@@ -67,7 +68,7 @@ export default function OpportunityPanel({ data, onTickerClick }: { data: StockI
         <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Tìm mã..." className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs w-40" />
         <button onClick={() => setSetup(null)} className={chip(!setup)}>Tất cả thiết lập {base.length}</button>
         {(Object.keys(SETUPS) as SetupType[]).map(t => (
-          <button key={t} onClick={() => setSetup(t)} className={chip(setup === t)}>{SETUPS[t]} {base.filter(o => o.type === t).length}</button>
+          <button key={t} onClick={() => setSetup(t)} className={`${chip(setup === t)} flex items-center gap-1.5`}><SetupIcon type={t} />{SETUPS[t]} {base.filter(o => o.type === t).length}</button>
         ))}
       </div>
 
@@ -95,7 +96,7 @@ export default function OpportunityPanel({ data, onTickerClick }: { data: StockI
               {rows.map(o => (
                 <tr key={id(o)} onClick={() => setSelected(id(o))} className={`border-t border-slate-800 cursor-pointer ${cur && id(cur) === id(o) ? 'bg-slate-800' : 'hover:bg-slate-800/50'}`}>
                   <td className="px-3 py-2 font-bold">{o.ticker}</td>
-                  <td className="px-3">{SETUPS[o.type]}</td>
+                  <td className="px-3"><span className="flex items-center gap-2 font-medium"><SetupIcon type={o.type} />{SETUPS[o.type]}</span></td>
                   <td className="px-3"><span className={`text-xs px-2 py-1 rounded ${BADGE[o.status]}`}>{STATUSES[o.status]}</span></td>
                   <td className="px-3">{k(o.item.price)}<span className={`block text-xs ${(o.item.changePct ?? 0) < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>{sign(o.item.changePct ?? 0)}</span></td>
                   <td className="px-3 text-amber-400 font-semibold">{k(o.entry)}</td>
@@ -116,6 +117,7 @@ export default function OpportunityPanel({ data, onTickerClick }: { data: StockI
               <button onClick={() => onTickerClick(cur.ticker)} className="text-lg font-bold hover:underline">{cur.ticker} ↗</button>
               {followBtn(cur.ticker)}
             </div>
+            <p className="flex items-center gap-2 text-sm"><SetupIcon type={cur.type} />{SETUPS[cur.type]}</p>
             <Chart o={cur} />
             <h3 className="font-bold text-sm">Kế hoạch giao dịch</h3>
             <dl className="grid grid-cols-[1fr_auto] gap-y-1 text-sm">

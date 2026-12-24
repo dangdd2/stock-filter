@@ -22,18 +22,13 @@ function analyze(o: Opportunity, bars: Bar[]) {
   const find = (from: number, ok: (b: Bar) => boolean) => bars.findIndex((b, i) => i > from && ok(b));
 
   const from = off + o.from;
-  const hit = find(from, b => b.close > o.entry);
+  const hit = o.fired === undefined ? find(from, b => b.close > o.entry) : o.fired < 0 ? -1 : off + o.fired;
   const smc = o.type === 'choch' || o.type === 'bos';
-  const zoneAt = smc ? from : -1;
+  const zoneAt = o.type === 'choch' ? off + o.points[1].index : smc ? from : -1;
   const zone = bars[zoneAt];
-  const touch = zone ? find(zoneAt + 3, b => b.low <= zone.high) : -1;
-  // CHoCH: phiên đầu tiên đóng cửa vượt đỉnh thấp dần sau đáy
-  let choch = -1, lh = 0;
-  if (o.type === 'choch') {
-    const low = off + o.points[0].index;
-    lh = findPivots(bars.map(b => b.high), bars.map(b => b.low), 4).filter(p => p.type === 'high' && p.index < low).pop()?.price ?? 0;
-    if (lh) choch = find(low, b => b.close > lh);
-  }
+  const touch = zone ? find(o.type === 'choch' ? from : zoneAt + 3, b => b.low <= zone.high) : -1;
+  const choch = o.type === 'choch' ? from : -1;
+  const lh = o.type === 'choch' ? o.points[0].price : 0;
   return { off, hit, zoneAt, zone, touch, choch, lh };
 }
 
@@ -148,7 +143,7 @@ export default function SetupDetail({ o }: { o: Opportunity }) {
   const plan = [
     [`Điểm mua ${fired ? '(đã kích hoạt)' : '(chờ kích hoạt)'}`, k(o.entry), 'text-amber-400'],
     ['Điểm cắt lỗ (huỷ mẫu hình)', `${k(o.stop)} (${sign(o.lossPct)})`, 'text-rose-400'],
-    [`Điểm chốt lời${o.type === 'choch' || o.type === 'bos' ? ' (gấp 3 rủi ro)' : ''}`, `${k(o.target)} (${sign(o.gainPct)})`, 'text-emerald-400'],
+    [`Điểm chốt lời${o.type === 'bos' || (o.type === 'choch' && Math.abs(o.rr - 3) < 0.05) ? ' (gấp 3 rủi ro)' : o.type === 'choch' ? ' (kháng cự gần nhất)' : ''}`, `${k(o.target)} (${sign(o.gainPct)})`, 'text-emerald-400'],
     ['Lợi nhuận còn lại', sign(o.remainPct), 'text-emerald-400'],
     ['Tỷ lệ R:R', `1 : ${o.rr.toFixed(1)}`, 'text-emerald-400'],
   ];

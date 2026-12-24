@@ -5,7 +5,7 @@ import type { StockIndicatorResult } from '@/types';
 export const SETUPS = { choch: 'SMC CHoCH', bos: 'SMC BOS', double: 'Hai đáy', triple: 'Ba đáy', round: 'Đáy tròn', triangle: 'Tam giác giảm', wedge: 'Nêm giảm' };
 /** Chú thích hiển thị khi rê chuột: phải khớp với quy tắc trong detect(). */
 export const SETUP_INFO: Record<keyof typeof SETUPS, string> = {
-  choch: 'SMC Mua - CHoCH (Change of Character, đổi tính chất): đang giảm, giá vượt đỉnh thấp dần rồi lùi về tạo đáy cao hơn (HL). Đóng cửa vượt đỉnh ngay trước HL thì kích hoạt; cắt lỗ ở đáy HL, chốt lời gấp 3 lần rủi ro.',
+  choch: 'SMC Mua - CHoCH (Change of Character, đổi tính chất): giá đóng cửa phá đỉnh thấp dần. Trong 20 phiên, giá về chạm vùng mua (order block) rồi đóng cửa trên đỉnh vùng thì kích hoạt, mua ở giá đóng cửa; cắt lỗ ở đáy vùng, chốt lời ở kháng cự gần nhất (không có thì gấp 3 lần rủi ro).',
   bos: 'SMC Mua - BOS (Break of Structure, phá cấu trúc): xu hướng tăng với đỉnh và đáy cùng cao dần. Đóng cửa vượt đỉnh trước thì kích hoạt; cắt lỗ ở đáy gần nhất, chốt lời gấp 3 lần rủi ro.',
   double: 'Hai đáy (W): hai đáy lệch không quá 3,5%, cách nhau ít nhất 10 phiên. Đóng cửa vượt đỉnh giữa (neckline) thì kích hoạt; cắt lỗ dưới đáy, mục tiêu bằng neckline cộng chiều cao mẫu hình.',
   triple: 'Ba đáy: ba đáy lệch không quá 3,5%, trải dài ít nhất 20 phiên. Đóng cửa vượt neckline thì kích hoạt; cắt lỗ dưới đáy, mục tiêu bằng neckline cộng chiều cao mẫu hình.',
@@ -17,7 +17,7 @@ export const STATUSES = { forming: 'Đang hình thành', near: 'Sát điểm kí
 export type SetupType = keyof typeof SETUPS;
 export type Status = keyof typeof STATUSES;
 
-interface Raw { type: SetupType; entry: number; stop: number; target: number; from: number; points: (Pivot & { label?: string })[] }
+interface Raw { type: SetupType; entry: number; stop: number; target: number; from: number; points: (Pivot & { label?: string })[]; fired?: number /* phiên kích hoạt, -1 = chưa */ }
 export interface Opportunity extends Raw {
   ticker: string; item: StockIndicatorResult; status: Status; isNew: boolean;
   lossPct: number; gainPct: number; rr: number; remainPct: number;
@@ -36,12 +36,29 @@ function detect(c: number[], h: number[], l: number[]): Raw[] {
   if (h2 && l2 && h2.price > h1.price && l2.price > l1.price)
     add('bos', h1.price, l2.price, h1.price + 3 * (h1.price - l2.price), l2.index, [h1, l2]);
 
-  // CHoCH → HL: đang giảm, phá đỉnh thấp dần, rồi tạo đáy cao hơn
-  if (l2 && l2.price > l1.price) {
-    const before = H.filter(p => p.index < l1.index).slice(-2);
-    const top = H.filter(p => p.index > l1.index && p.index < l2.index).pop();
-    if (before.length === 2 && top && before[1].price < before[0].price && top.price > before[1].price)
-      add('choch', top.price, l2.price, top.price + 3 * (top.price - l2.price), l2.index, [l1, top, l2]);
+  // CHoCH: giá đóng cửa phá đỉnh thấp dần → vùng mua (order block) là nến đáy trước cú phá →
+  // trong 20 phiên giá về chạm vùng rồi đóng cửa trên đỉnh vùng thì kích hoạt
+  for (let i = H.length - 1; i > 0; i--) {
+    const lh = H[i];
+    if (lh.price >= H[i - 1].price) continue;
+    const brk = c.findIndex((v, j) => j > lh.index && v > lh.price);
+    if (brk < 0) continue;
+    let ob = lh.index + 1;
+    for (let j = ob + 1; j <= brk; j++) if (l[j] < l[ob]) ob = j;
+    const top = h[ob], stop = l[ob];
+    let touched = false, fired = -1;
+    for (let j = brk + 1; j < c.length && j <= brk + 20 && fired < 0; j++) {
+      touched ||= l[j] <= top;
+      if (touched && c[j] > top) fired = j;
+    }
+    if (fired < 0 && c.length - 1 > brk + 20) continue; // hết hạn, xét cú phá trước đó
+    const entry = fired < 0 ? top : c[fired];
+    // chốt lời ở kháng cự gần nhất, không có thì gấp 3 rủi ro
+    const res = H.map(p => p.price).filter(v => v >= entry + (entry - stop)); // bỏ kháng cự quá gần (R:R < 1)
+    const target = res.length ? Math.min(...res) : entry + 3 * (entry - stop);
+    if (stop < entry) out.push({ type: 'choch', entry, stop, target, from: brk, fired,
+      points: [{ ...lh, label: 'LH' }, { index: ob, price: stop, type: 'low', label: 'Vùng mua' }] });
+    break;
   }
 
   // Hai đáy / Ba đáy: các đáy ngang nhau, neckline là đỉnh cao nhất ở giữa
@@ -119,11 +136,11 @@ function evaluate(c: number[], h: number[], l: number[]) {
     const after = c.slice(s.from + 1);
     // thủng cắt lỗ hoặc đã đạt mục tiêu thì bỏ
     if (after.some(v => v < s.stop || v >= s.target)) return [];
-    const hit = after.findIndex(v => v > s.entry);
+    const hit = s.fired === undefined ? after.findIndex(v => v > s.entry) : s.fired < 0 ? -1 : s.fired - s.from - 1;
     const status: Status =
-      hit < 0 ? (price >= s.entry * 0.97 ? 'near' : 'forming')
+      hit < 0 ? (price >= s.entry * 0.97 && price <= s.entry * 1.03 ? 'near' : 'forming')
       : price > s.entry * 1.07 ? 'ran'
-      : after.length - hit <= 3 && price > s.entry ? 'fired'
+      : after.length - hit <= 3 && price >= s.entry ? 'fired'
       : price <= s.entry * 1.03 ? 'retest' : 'ran';
     return [{ ...s, status }];
   });

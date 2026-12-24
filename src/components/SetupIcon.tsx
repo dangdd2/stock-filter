@@ -7,7 +7,7 @@ const PATHS: Record<SetupType, [string, string?]> = {
   double:   ['M2 3l3 10 3-6 3 6 3-10'],
   triple:   ['M1.5 3l2 10 2.25-6L8 13l2.25-6 2.25 6 2-10'],
   round:    ['M2.5 3c0 13 11 13 11 0', 'M2.5 3h11'],
-  triangle: ['M2 3l3 9 3-6 3 6 3-9', 'M2 3l10 5M2 12.5h12'],
+  triangle: ['M2.5 4.5v8.5h11z', 'M7.5 8.5l6-6M9.5 2.5h4v4'],
   wedge:    ['M2 3l3 6 3-3 3 7 3-6', 'M2 2.5l12 6M2 9l10 5'],
 };
 

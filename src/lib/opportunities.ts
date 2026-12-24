@@ -102,3 +102,19 @@ export function findOpportunities(data: StockIndicatorResult[]): Opportunity[] {
     });
   });
 }
+
+/** Backtest trên chính mã này: các lần thiết lập từng kích hoạt đã chạm mục tiêu hay cắt lỗ trước (theo giá đóng cửa). */
+export function hitRate(type: SetupType, c: number[], h: number[], l: number[], window = 125) {
+  const seen = new Set<number>();
+  let win = 0, loss = 0;
+  for (let end = window; end < c.length; end++) {
+    const a = end - window;
+    for (const s of evaluate(c.slice(a, end), h.slice(a, end), l.slice(a, end))) {
+      if (s.type !== type || s.status !== 'fired' || seen.has(a + s.from)) continue;
+      seen.add(a + s.from);
+      const out = c.slice(end).find(v => v >= s.target || v <= s.stop);
+      if (out !== undefined) { if (out >= s.target) win++; else loss++; }
+    }
+  }
+  return { win, total: win + loss };
+}

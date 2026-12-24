@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { findPivots } from '@/lib/patternRecognition';
-import { SETUPS, STATUSES, type Opportunity } from '@/lib/opportunities';
+import { SETUPS, STATUSES, hitRate, type Opportunity } from '@/lib/opportunities';
 import SetupIcon from '@/components/SetupIcon';
 import type { StockChartData as Bar } from '@/lib/stockApi';
 
@@ -129,6 +129,12 @@ export default function SetupDetail({ o }: { o: Opportunity }) {
     ['Lợi nhuận còn lại', sign(o.remainPct), 'text-emerald-400'],
     ['Tỷ lệ R:R', `1 : ${o.rr.toFixed(1)}`, 'text-emerald-400'],
   ];
+  if (bars) {
+    const { win, total } = hitRate(o.type, bars.map(b => b.close), bars.map(b => b.high), bars.map(b => b.low));
+    // dưới 5 lệnh thì phần trăm dễ gây hiểu nhầm, chỉ ghi số lần
+    plan.push(['Tỷ lệ đạt mục tiêu (lịch sử mã này)',
+      total >= 5 ? `${Math.round(win / total * 100)}% (${win}/${total})` : total ? `${win}/${total} lần, mẫu quá ít` : 'Chưa có mẫu', 'text-slate-300']);
+  }
   const events: [string, number, string][] = [];
   if (bars && a) {
     if (a.choch >= 0) events.push(['CHoCH tăng', a.choch, k(a.lh)]);

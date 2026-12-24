@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { findOpportunities, SETUPS, STATUSES, type Opportunity, type SetupType, type Status } from '@/lib/opportunities';
+import { getSector } from '@/lib/sectors';
 import SetupDetail from '@/components/SetupDetail';
 import SetupIcon from '@/components/SetupIcon';
 import type { StockIndicatorResult } from '@/types';
@@ -17,6 +18,7 @@ const chip = (on: boolean) => `px-3 py-1.5 rounded-lg border text-xs font-semibo
 
 export default function OpportunityPanel({ data, onTickerClick }: { data: StockIndicatorResult[]; onTickerClick: (t: string) => void }) {
   const [query, setQuery] = useState('');
+  const [sector, setSector] = useState('');
   const [setup, setSetup] = useState<SetupType | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -31,7 +33,8 @@ export default function OpportunityPanel({ data, onTickerClick }: { data: StockI
   };
 
   const all = useMemo(() => findOpportunities(data), [data]);
-  const base = all.filter(o => o.ticker.includes(query.trim().toUpperCase()));
+  const sectors = [...new Set(all.map(o => getSector(o.ticker)))].sort((a, b) => a.localeCompare(b, 'vi'));
+  const base = all.filter(o => o.ticker.includes(query.trim().toUpperCase()) && (!sector || getSector(o.ticker) === sector));
   const bySetup = base.filter(o => !setup || o.type === setup);
   const rows = bySetup.filter(o => !status || o.status === status).sort((a, b) => b.gainPct - a.gainPct);
   const id = (o: Opportunity) => o.ticker + o.type;
@@ -44,6 +47,10 @@ export default function OpportunityPanel({ data, onTickerClick }: { data: StockI
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
         <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Tìm mã..." className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs w-40" />
+        <select value={sector} onChange={e => setSector(e.target.value)} aria-label="Lọc theo ngành" className="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs">
+          <option value="">Tất cả ngành</option>
+          {sectors.map(s => <option key={s}>{s}</option>)}
+        </select>
         <button onClick={() => setSetup(null)} className={chip(!setup)}>Tất cả thiết lập {base.length}</button>
         {(Object.keys(SETUPS) as SetupType[]).map(t => (
           <button key={t} onClick={() => setSetup(t)} className={`${chip(setup === t)} flex items-center gap-1.5`}><SetupIcon type={t} />{SETUPS[t]} {base.filter(o => o.type === t).length}</button>
@@ -73,7 +80,7 @@ export default function OpportunityPanel({ data, onTickerClick }: { data: StockI
             <tbody>
               {rows.map(o => (
                 <tr key={id(o)} onClick={() => setSelected(id(o))} className={`border-t border-slate-800 cursor-pointer ${cur && id(cur) === id(o) ? 'bg-slate-800' : 'hover:bg-slate-800/50'}`}>
-                  <td className="px-3 py-2 font-bold">{o.ticker}</td>
+                  <td className="px-3 py-2 font-bold">{o.ticker}<span className="block text-xs font-normal text-slate-500">{getSector(o.ticker)}</span></td>
                   <td className="px-3"><span className="flex items-center gap-2 font-medium"><SetupIcon type={o.type} />{SETUPS[o.type]}</span></td>
                   <td className="px-3"><span className={`text-xs px-2 py-1 rounded ${BADGE[o.status]}`}>{STATUSES[o.status]}</span></td>
                   <td className="px-3">{k(o.item.price)}<span className={`block text-xs ${(o.item.changePct ?? 0) < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>{sign(o.item.changePct ?? 0)}</span></td>
@@ -92,7 +99,7 @@ export default function OpportunityPanel({ data, onTickerClick }: { data: StockI
         {cur && (
           <aside className="rounded-xl border border-slate-700 p-3 space-y-3 xl:sticky xl:top-3 xl:max-h-[calc(100vh-1.5rem)] xl:overflow-y-auto">
             <div className="flex items-center justify-between">
-              <button onClick={() => onTickerClick(cur.ticker)} className="text-lg font-bold hover:underline">{cur.ticker} ↗</button>
+              <button onClick={() => onTickerClick(cur.ticker)} className="text-lg font-bold hover:underline">{cur.ticker} ↗ <span className="text-sm font-normal text-slate-400">{getSector(cur.ticker)}</span></button>
               {followBtn(cur.ticker)}
             </div>
             <SetupDetail o={cur} />

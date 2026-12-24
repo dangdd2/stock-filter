@@ -3,6 +3,16 @@ import { findPivots, type Pivot } from '@/lib/patternRecognition';
 import type { StockIndicatorResult } from '@/types';
 
 export const SETUPS = { choch: 'SMC CHoCH', bos: 'SMC BOS', double: 'Hai đáy', triple: 'Ba đáy', round: 'Đáy tròn', triangle: 'Tam giác giảm', wedge: 'Nêm giảm' };
+/** Chú thích hiển thị khi rê chuột: phải khớp với quy tắc trong detect(). */
+export const SETUP_INFO: Record<keyof typeof SETUPS, string> = {
+  choch: 'SMC Mua - CHoCH (Change of Character, đổi tính chất): đang giảm, giá vượt đỉnh thấp dần rồi lùi về tạo đáy cao hơn (HL). Đóng cửa vượt đỉnh ngay trước HL thì kích hoạt; cắt lỗ ở đáy HL, chốt lời gấp 3 lần rủi ro.',
+  bos: 'SMC Mua - BOS (Break of Structure, phá cấu trúc): xu hướng tăng với đỉnh và đáy cùng cao dần. Đóng cửa vượt đỉnh trước thì kích hoạt; cắt lỗ ở đáy gần nhất, chốt lời gấp 3 lần rủi ro.',
+  double: 'Hai đáy (W): hai đáy lệch không quá 3,5%, cách nhau ít nhất 10 phiên. Đóng cửa vượt đỉnh giữa (neckline) thì kích hoạt; cắt lỗ dưới đáy, mục tiêu bằng neckline cộng chiều cao mẫu hình.',
+  triple: 'Ba đáy: ba đáy lệch không quá 3,5%, trải dài ít nhất 20 phiên. Đóng cửa vượt neckline thì kích hoạt; cắt lỗ dưới đáy, mục tiêu bằng neckline cộng chiều cao mẫu hình.',
+  round: 'Đáy tròn: giá giảm 10–45%, tích lũy quanh đáy rồi hồi lại hơn nửa đoạn giảm. Đóng cửa vượt miệng trái thì kích hoạt; cắt lỗ ở đáy, mục tiêu bằng miệng cộng độ sâu.',
+  triangle: 'Tam giác giảm (mua khi phá lên): ba đỉnh thấp dần trên một nền đáy gần ngang. Đóng cửa vượt đỉnh gần nhất thì kích hoạt; cắt lỗ dưới nền đáy, mục tiêu tính theo chiều cao tam giác.',
+  wedge: 'Nêm giảm: đỉnh và đáy cùng thấp dần, biên độ co hẹp. Đóng cửa vượt đỉnh gần nhất thì kích hoạt; cắt lỗ ở đáy gần nhất, mục tiêu là đỉnh đầu của nêm.',
+};
 export const STATUSES = { forming: 'Đang hình thành', near: 'Sát điểm kích hoạt', fired: 'Vừa kích hoạt', retest: 'Kiểm tra lại', ran: 'Đã chạy xa' };
 export type SetupType = keyof typeof SETUPS;
 export type Status = keyof typeof STATUSES;

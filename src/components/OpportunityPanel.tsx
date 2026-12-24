@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from 'react';
-import { findOpportunities, SETUPS, STATUSES, type Opportunity, type SetupType, type Status } from '@/lib/opportunities';
+import { findOpportunities, SETUPS, SETUP_INFO, STATUSES, type Opportunity, type SetupType, type Status } from '@/lib/opportunities';
 import { getSector } from '@/lib/sectors';
 import SetupDetail from '@/components/SetupDetail';
 import SetupIcon from '@/components/SetupIcon';
@@ -52,8 +52,11 @@ export default function OpportunityPanel({ data, onTickerClick }: { data: StockI
           {sectors.map(s => <option key={s}>{s}</option>)}
         </select>
         <button onClick={() => setSetup(null)} className={chip(!setup)}>Tất cả thiết lập {base.length}</button>
-        {(Object.keys(SETUPS) as SetupType[]).map(t => (
-          <button key={t} onClick={() => setSetup(t)} className={`${chip(setup === t)} flex items-center gap-1.5`}><SetupIcon type={t} />{SETUPS[t]} {base.filter(o => o.type === t).length}</button>
+        {(Object.keys(SETUPS) as SetupType[]).map((t, i) => (
+          <span key={t} className="relative group">
+            <button onClick={() => setSetup(t)} aria-describedby={`tip-${t}`} className={`${chip(setup === t)} flex items-center gap-1.5`}><SetupIcon type={t} />{SETUPS[t]} {base.filter(o => o.type === t).length}</button>
+            <span id={`tip-${t}`} role="tooltip" className={`invisible group-hover:visible group-focus-within:visible absolute top-full mt-1 z-30 w-80 max-w-[80vw] rounded-lg border border-slate-700 bg-slate-800 p-3 text-xs leading-relaxed text-slate-200 shadow-xl ${i < 4 ? 'left-0' : 'right-0'}`}>{SETUP_INFO[t]}</span>
+          </span>
         ))}
       </div>
 

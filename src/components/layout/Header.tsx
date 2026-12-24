@@ -27,7 +27,7 @@ interface TabGroup { title: string; tabs: TabDef[] }
 export type ActiveTab =
   | 'watchlist' | 'history' | 'heatmap' | 'screener' | 'alerts' | 'multicharts'
   | 'patterns' | 'mtf' | 'correlation' | 'compare' | 'sector' | 'aichat'
-  | 'insider' | 'smartmoney' | 'earnings' | 'news' | 'sentiment' | 'ranking';
+  | 'insider' | 'smartmoney' | 'earnings' | 'news' | 'sentiment' | 'ranking' | 'moneyflow';
 
 interface Props {
   activeTab: ActiveTab;
@@ -81,6 +81,7 @@ export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHi
       { id: 'multicharts', label: 'Multi Chart',  icon: <LayoutGrid size={13}/>,        tone: 'cyan'   },
     ]},
     { title: 'Dòng tiền & sự kiện', tabs: [
+      { id: 'moneyflow',   label: 'Dòng tiền (mẫu)', icon: <Activity size={13}/>,       tone: 'emerald' },
       { id: 'smartmoney',  label: 'Smart Money',  icon: <Waves size={13}/>,             tone: 'cyan'   },
       { id: 'insider',     label: 'Insider',      icon: <UserSearch size={13}/>,        tone: 'rose'   },
       { id: 'earnings',    label: 'Earnings',     icon: <BarChart2 size={13}/>,         tone: 'teal'   },
@@ -149,12 +150,6 @@ export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHi
                       {tab.badge ? <span className="ml-auto px-1.5 py-0.5 bg-slate-700 text-slate-300 rounded-full text-[10px] font-bold">{tab.badge}</span> : null}
                     </button>
                   ))}
-                  {group.title === 'Dòng tiền & sự kiện' && (
-                    <Link href="/money-flow" role="menuitem" onClick={() => setMoreMenuOpen(false)}
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition-colors">
-                      <Activity size={13}/> Dòng tiền (mẫu)
-                    </Link>
-                  )}
                 </div>
               ))}
               <div className="mt-1 pt-1 border-t border-slate-800">

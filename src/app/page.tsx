@@ -35,6 +35,7 @@ import SmartMoneyFlow           from '@/components/SmartMoneyFlow';
 import MarketSentimentPanel       from '@/components/MarketSentimentPanel';
 import MarketNewsPanel           from '@/components/MarketNewsPanel';
 import EarningsCalendar         from '@/components/EarningsCalendar';
+import MoneyFlowDashboard       from '@/components/MoneyFlowDashboard';
 import RankingBoard              from '@/components/RankingBoard';
 import { BarChart2, X } from 'lucide-react';
 
@@ -145,6 +146,7 @@ export default function Home() {
         <MarketStatusBar loading={sd.loading || (needsMaster && sd.masterLoading)} lastUpdated={viewUpdated} onRefresh={handleRefresh}/>
 
         {activeTab === 'ranking' && <RankingBoard data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} lastUpdated={viewUpdated} focus={rankFocus} />}
+        {activeTab === 'moneyflow' && <div className="rounded-xl overflow-hidden border border-slate-700"><MoneyFlowDashboard /></div>}
         {activeTab === 'sentiment' && <MarketSentimentPanel data={allData} />}
         {activeTab === 'news' && <MarketNewsPanel />}
         {activeTab === 'patterns' && <PatternRecognitionPanel data={allData} onTickerClick={onWatchlistTickerClick} />}

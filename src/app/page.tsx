@@ -37,11 +37,12 @@ import MarketNewsPanel           from '@/components/MarketNewsPanel';
 import EarningsCalendar         from '@/components/EarningsCalendar';
 import MoneyFlowDashboard       from '@/components/MoneyFlowDashboard';
 import OverviewDashboard        from '@/components/OverviewDashboard';
+import OpportunityPanel          from '@/components/OpportunityPanel';
 import RankingBoard              from '@/components/RankingBoard';
 import { BarChart2, X } from 'lucide-react';
 
 // Các tab đọc dữ liệu cả rổ (allData): Refresh / tự làm mới phải tải lại cả rổ, không chỉ watchlist đang chọn
-const MASTER_TABS: ActiveTab[] = ['ranking', 'sentiment', 'patterns', 'multicharts', 'heatmap', 'screener', 'moneyflow', 'overview'];
+const MASTER_TABS: ActiveTab[] = ['ranking', 'sentiment', 'patterns', 'multicharts', 'heatmap', 'screener', 'moneyflow', 'overview', 'opportunity'];
 
 export default function Home() {
   const wl = useWatchlists();
@@ -147,6 +148,7 @@ export default function Home() {
         <MarketStatusBar loading={sd.loading || (needsMaster && sd.masterLoading)} lastUpdated={viewUpdated} onRefresh={handleRefresh}/>
 
         {activeTab === 'ranking' && <RankingBoard data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} lastUpdated={viewUpdated} focus={rankFocus} />}
+        {activeTab === 'opportunity' && <OpportunityPanel data={allData} onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'moneyflow' && <div className="rounded-xl overflow-hidden border border-slate-700"><MoneyFlowDashboard data={allData} /></div>}
         {activeTab === 'overview' && <OverviewDashboard data={allData} onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'sentiment' && <MarketSentimentPanel data={allData} />}

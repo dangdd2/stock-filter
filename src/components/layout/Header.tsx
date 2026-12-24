@@ -27,7 +27,7 @@ interface TabGroup { title: string; tabs: TabDef[] }
 export type ActiveTab =
   | 'watchlist' | 'history' | 'heatmap' | 'screener' | 'alerts' | 'multicharts'
   | 'patterns' | 'mtf' | 'correlation' | 'compare' | 'sector' | 'aichat'
-  | 'insider' | 'smartmoney' | 'earnings' | 'news' | 'sentiment' | 'ranking' | 'moneyflow' | 'overview';
+  | 'insider' | 'smartmoney' | 'earnings' | 'news' | 'sentiment' | 'ranking' | 'moneyflow' | 'overview' | 'opportunity';
 
 interface Props {
   activeTab: ActiveTab;
@@ -85,6 +85,7 @@ export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHi
 
   // Hàng ngoài: chỉ các tab dùng thường xuyên, để header vừa một dòng
   const primaryTabs: TabDef[] = [
+    { id: 'opportunity', label: 'Cơ hội',  icon: <Radar size={13}/>,             tone: 'violet'  },
     { id: 'news',      label: 'Tin Tức',   icon: <Newspaper size={13}/>,         tone: 'blue'    },
     { id: 'aichat',    label: 'AI Chat',   icon: <MessageSquare size={13}/>,     tone: 'emerald' },
     { id: 'sector',    label: 'Ngành',     icon: <PieChart size={13}/>,          tone: 'orange'  },

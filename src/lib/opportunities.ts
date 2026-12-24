@@ -1,0 +1,104 @@
+// Các thiết lập MUA (long) trên nến ngày: điểm kích hoạt, cắt lỗ, mục tiêu, trạng thái
+import { findPivots, type Pivot } from '@/lib/patternRecognition';
+import type { StockIndicatorResult } from '@/types';
+
+export const SETUPS = { choch: 'CHoCH → HL', bos: 'BOS', double: 'Hai đáy', triple: 'Ba đáy', round: 'Đáy tròn', triangle: 'Tam giác giảm', wedge: 'Nêm giảm' };
+export const STATUSES = { forming: 'Đang hình thành', near: 'Sát điểm kích hoạt', fired: 'Vừa kích hoạt', retest: 'Kiểm tra lại', ran: 'Đã chạy xa' };
+export type SetupType = keyof typeof SETUPS;
+export type Status = keyof typeof STATUSES;
+
+interface Raw { type: SetupType; entry: number; stop: number; target: number; from: number; points: Pivot[] }
+export interface Opportunity extends Raw {
+  ticker: string; item: StockIndicatorResult; status: Status; isNew: boolean;
+  lossPct: number; gainPct: number; rr: number; remainPct: number;
+}
+
+function detect(c: number[], h: number[], l: number[]): Raw[] {
+  const pv = findPivots(h, l, 4);
+  const H = pv.filter(p => p.type === 'high'), L = pv.filter(p => p.type === 'low');
+  const out: Raw[] = [];
+  const add = (type: SetupType, entry: number, stop: number, target: number, from: number, points: Pivot[]) => {
+    if (stop < entry && target > entry) out.push({ type, entry, stop, target, from, points });
+  };
+  const [h1, h2] = H.slice(-2), [l1, l2] = L.slice(-2);
+
+  // BOS: đỉnh và đáy cùng cao dần, giá phá đỉnh trước
+  if (h2 && l2 && h2.price > h1.price && l2.price > l1.price)
+    add('bos', h1.price, l2.price, h1.price + 3 * (h1.price - l2.price), l2.index, [h1, l2]);
+
+  // CHoCH → HL: đang giảm, phá đỉnh thấp dần, rồi tạo đáy cao hơn
+  if (l2 && l2.price > l1.price) {
+    const before = H.filter(p => p.index < l1.index).slice(-2);
+    const top = H.filter(p => p.index > l1.index && p.index < l2.index).pop();
+    if (before.length === 2 && top && before[1].price < before[0].price && top.price > before[1].price)
+      add('choch', top.price, l2.price, top.price + 3 * (top.price - l2.price), l2.index, [l1, top, l2]);
+  }
+
+  // Hai đáy / Ba đáy: các đáy ngang nhau, neckline là đỉnh cao nhất ở giữa
+  const bottoms = (type: 'double' | 'triple', n: number) => {
+    const b = L.slice(-n);
+    if (b.length < n) return false;
+    const min = Math.min(...b.map(p => p.price)), max = Math.max(...b.map(p => p.price));
+    if ((max - min) / min > 0.035 || b[n - 1].index - b[0].index < 10 * (n - 1)) return false;
+    const neck = Math.max(...h.slice(b[0].index, b[n - 1].index + 1));
+    if ((neck - min) / neck < 0.05) return false;
+    add(type, neck, min, 2 * neck - min, b[n - 1].index, b);
+    return true;
+  };
+  if (!bottoms('triple', 3)) bottoms('double', 2);
+
+  // Đáy tròn: miệng trái → đáy rộng ở giữa → hồi ít nhất nửa độ sâu
+  const n = c.length;
+  if (n >= 60) {
+    const rim = Math.max(...h.slice(0, Math.floor(n * 0.35)));
+    const rimAt = h.indexOf(rim);
+    const low = Math.min(...l.slice(rimAt));
+    const lowAt = l.indexOf(low, rimAt);
+    const depth = (rim - low) / rim, pos = (lowAt - rimAt) / (n - rimAt);
+    const nearLow = c.slice(rimAt).filter(v => v < low + (rim - low) * 0.3).length / (n - rimAt);
+    if (depth >= 0.1 && depth <= 0.45 && pos > 0.3 && pos < 0.75 && nearLow >= 0.25 && c[n - 1] > (rim + low) / 2)
+      add('round', rim, low, 2 * rim - low, lowAt, [{ index: rimAt, price: rim, type: 'high' }, { index: lowAt, price: low, type: 'low' }]);
+  }
+
+  const hs = H.slice(-3), ls = L.slice(-3);
+  if (hs.length === 3 && ls.length === 3 && hs[0].price > hs[1].price && hs[1].price > hs[2].price) {
+    const lows = ls.map(p => p.price), min = Math.min(...lows);
+    if ((Math.max(...lows) - min) / min <= 0.03)
+      add('triangle', hs[2].price, min, hs[2].price + (hs[0].price - min), hs[2].index, [...hs, ...ls]);
+    else {
+      const slope = (a: Pivot, b: Pivot) => (b.price - a.price) / (b.index - a.index);
+      if (lows[0] > lows[1] && lows[1] > lows[2] && slope(hs[0], hs[2]) < slope(ls[0], ls[2]))
+        add('wedge', hs[2].price, lows[2], hs[0].price, Math.max(hs[2].index, ls[2].index), [...hs, ...ls]);
+    }
+  }
+  return out;
+}
+
+function evaluate(c: number[], h: number[], l: number[]) {
+  const price = c[c.length - 1];
+  return detect(c, h, l).flatMap(s => {
+    const after = c.slice(s.from + 1);
+    // thủng cắt lỗ hoặc đã đạt mục tiêu thì bỏ
+    if (after.some(v => v < s.stop || v >= s.target)) return [];
+    const hit = after.findIndex(v => v > s.entry);
+    const status: Status =
+      hit < 0 ? (price >= s.entry * 0.97 ? 'near' : 'forming')
+      : price > s.entry * 1.07 ? 'ran'
+      : after.length - hit <= 3 && price > s.entry ? 'fired'
+      : price <= s.entry * 1.03 ? 'retest' : 'ran';
+    return [{ ...s, status }];
+  });
+}
+
+export function findOpportunities(data: StockIndicatorResult[]): Opportunity[] {
+  return data.flatMap(item => {
+    const { closes6m: c, highs6m: h, lows6m: l, price } = item;
+    if (item.error || !c || !h || !l || c.length < 40) return [];
+    // so với phiên trước để biết mã nào mới vào trạng thái này
+    const prev = new Set(evaluate(c.slice(0, -1), h.slice(0, -1), l.slice(0, -1)).map(s => s.type + s.status));
+    return evaluate(c, h, l).map(s => {
+      const lossPct = (s.stop / s.entry - 1) * 100, gainPct = (s.target / s.entry - 1) * 100;
+      return { ...s, ticker: item.ticker, item, isNew: !prev.has(s.type + s.status), lossPct, gainPct, rr: gainPct / -lossPct, remainPct: (s.target / price - 1) * 100 };
+    });
+  });
+}

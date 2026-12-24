@@ -75,6 +75,7 @@ export default function OpportunityPanel({ data, onTickerClick }: { data: StockI
       </div>
 
       <div className="grid xl:grid-cols-[1fr_420px] gap-3 items-start">
+        <div className="space-y-3 min-w-0">
         <div className="overflow-x-auto rounded-xl border border-slate-700">
           <table className="w-full text-sm whitespace-nowrap">
             <thead className="text-xs text-slate-400"><tr>
@@ -97,6 +98,19 @@ export default function OpportunityPanel({ data, onTickerClick }: { data: StockI
             </tbody>
           </table>
           {!rows.length && <p className="p-6 text-center text-sm text-slate-500">{data.length ? 'Không có mã nào khớp. Thử bỏ bớt bộ lọc.' : 'Đang chờ dữ liệu cả rổ...'}</p>}
+        </div>
+        <div className="rounded-xl border border-slate-700 p-3 text-xs text-slate-400 space-y-2">
+          <h3 className="font-bold text-sm text-slate-200">Chú thích trên biểu đồ</h3>
+          <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-1">
+            {[['HH', 'Higher High: đỉnh cao hơn đỉnh trước'], ['HL', 'Higher Low: đáy cao hơn đáy trước'],
+              ['LH', 'Lower High: đỉnh thấp hơn đỉnh trước'], ['LL', 'Lower Low: đáy thấp hơn đáy trước'],
+              ['CHoCH', 'Change of Character: dấu hiệu đầu tiên đảo chiều'], ['BOS', 'Break of Structure: phá đỉnh, tiếp diễn xu hướng'],
+              ['OB', 'Order Block: vùng mua'], ['FVG', 'Fair Value Gap: khoảng trống giá chưa lấp']].map(([term, text]) => (
+              <div key={term} className="flex gap-2"><dt className="w-12 shrink-0 font-bold text-slate-200">{term}</dt><dd>{text}</dd></div>
+            ))}
+          </dl>
+          <p>HH + HL là xu hướng tăng, LH + LL là xu hướng giảm.</p>
+        </div>
         </div>
 
         {cur && (

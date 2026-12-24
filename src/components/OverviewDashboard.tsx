@@ -1,4 +1,5 @@
 import { layout, tone } from '@/components/MoneyFlowDashboard';
+import MarketPulse from '@/components/MarketPulse';
 import { getSector } from '@/lib/sectors';
 import type { StockIndicatorResult } from '@/types';
 
@@ -19,16 +20,12 @@ export default function OverviewDashboard({ data, onTickerClick }: Props) {
   if (!rows.length) return <div className={`${card} text-slate-400`}>Đang chờ dữ liệu. Bấm Refresh nếu chưa thấy gì.</div>;
 
   const up = rows.filter(r => r.pct > 0).length, down = rows.filter(r => r.pct < 0).length;
-  const rsis = rows.flatMap(r => r.d.rsi ?? []);
-  const rsi = rsis.length ? rsis.reduce((s, v) => s + v, 0) / rsis.length : null;
   const sectors = Array.from(new Set(rows.map(r => r.sector))).map(name => {
     const items = rows.filter(r => r.sector === name);
     const value = items.reduce((s, r) => s + r.value, 0);
     return { name, items, value, pct: items.reduce((s, r) => s + r.pct * r.value, 0) / value };
   }).sort((a, b) => b.value - a.value);
   const picks = rows.filter(r => signalOf(r.d)).slice(0, 7);
-  const trend = up > down ? 'TĂNG' : down > up ? 'GIẢM' : 'ĐI NGANG';
-  const strong = [...sectors].sort((a, b) => b.pct - a.pct).slice(0, 3);
   const stats: [string, string, string][] = [
     ['Tăng', num(up), 'text-emerald-400'], ['Đứng giá', num(rows.length - up - down), 'text-amber-300'],
     ['Giảm', num(down), 'text-rose-400'], ['KL khớp', num(rows.reduce((s, r) => s + r.volume, 0)), 'text-slate-100'],
@@ -36,7 +33,7 @@ export default function OverviewDashboard({ data, onTickerClick }: Props) {
   ];
 
   return (
-    <div className="grid gap-3 xl:grid-cols-[1fr_320px]">
+    <div className="grid gap-3 xl:grid-cols-[1fr_380px]">
       <div className="space-y-3 min-w-0">
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           {stats.map(([label, v, color]) => (
@@ -65,13 +62,7 @@ export default function OverviewDashboard({ data, onTickerClick }: Props) {
       </div>
 
       <aside className="space-y-3">
-        <section className={card}>
-          <h2 className="font-bold mb-2">Tổng quan thị trường</h2>
-          <p className="flex justify-between text-sm">Xu hướng phiên<b style={{ color: tone(up - down) }}>{trend}</b></p>
-          <p className="flex justify-between text-sm mt-2">RSI trung bình<b>{rsi === null ? '—' : num(rsi, 1)}</b></p>
-          <div className="h-2 mt-1 rounded bg-slate-700"><div className="h-2 rounded bg-blue-400" style={{ width: `${rsi ?? 0}%` }} /></div>
-          <p className="text-sm text-slate-300 mt-3">Ngành mạnh nhất: {strong.map(s => `${s.name} (${pct(s.pct)})`).join(', ')}.</p>
-        </section>
+        <MarketPulse data={data} sectors={sectors} onTickerClick={onTickerClick} />
         <section className={card}>
           <h2 className="font-bold mb-2">Mã có tín hiệu kỹ thuật</h2>
           {picks.length === 0 && <p className="text-sm text-slate-400">Chưa có mã nào đạt tín hiệu.</p>}

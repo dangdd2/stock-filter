@@ -45,6 +45,7 @@ export interface StockIndicatorResult {
   bbLower?: number | null;
   closes7d?: number[];
   closes60d?: number[];
+  volumes60d?: number[];
   closes6m?: number[];
   highs6m?: number[];
   lows6m?: number[];

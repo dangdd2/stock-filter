@@ -183,6 +183,7 @@ function computeSessionMetrics(validData: SeriesPoint[]): SessionMetrics {
     bbLower: lastBb?.lower ?? null,
     closes7d: closePrices.slice(-7),
     closes60d: closePrices.slice(-60),
+    volumes60d: volSeries.slice(-60),
     closes6m: closePrices,
     highs6m: highPrices,
     lows6m:  lowPrices,

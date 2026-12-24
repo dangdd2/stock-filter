@@ -1,0 +1,95 @@
+import { tone } from '@/components/MoneyFlowDashboard';
+import type { StockIndicatorResult } from '@/types';
+
+type Sector = { name: string; pct: number };
+interface Props { data: StockIndicatorResult[]; sectors: Sector[]; onTickerClick: (t: string) => void }
+
+const COLORS = ['#19c964', '#8fbf4d', '#ffa53a', '#ff6a45', '#f0384a'];
+const num = (n: number, d = 0) => n.toLocaleString('vi-VN', { maximumFractionDigits: d });
+
+function Gauge({ title, ratio, value, note, color }: { title: string; ratio: number; value: string; note: string; color: string }) {
+  return (
+    <div className="text-center">
+      <p className="text-sm font-semibold">{title}</p>
+      <svg viewBox="0 0 100 58" className="w-full" aria-hidden="true">
+        {COLORS.map((c, i) => <path key={c} d="M8 52 A42 42 0 0 1 92 52" fill="none" stroke={c} strokeWidth="9" pathLength="100" strokeDasharray="19 100" strokeDashoffset={-i * 20} />)}
+        <path d="M17 52 L27 48 L27 56 Z" fill="#fff" transform={`rotate(${Math.min(1, Math.max(0, ratio)) * 180} 50 52)`} />
+        <text x="50" y="52" textAnchor="middle" fontSize="15" fontWeight="700" fill="currentColor">{value}</text>
+      </svg>
+      <p className="text-xs" style={{ color }}>{note}</p>
+    </div>
+  );
+}
+
+/** Ngày phân phối tính trên rổ theo dõi: giá giảm ≥ 0,2% (theo trọng số giá trị) và giá trị khớp cao hơn phiên trước. */
+function distributionDays(data: StockIndicatorResult[], sessions = 25): number | null {
+  const usable = data.filter(d => (d.closes60d?.length ?? 0) > sessions + 1 && (d.volumes60d?.length ?? 0) > sessions + 1);
+  if (!usable.length) return null;
+  let count = 0;
+  for (let back = 1; back <= sessions; back++) {
+    let now = 0, before = 0, weighted = 0;
+    for (const d of usable) {
+      const c = d.closes60d!, v = d.volumes60d!;
+      const close = c[c.length - back], prev = c[c.length - back - 1];
+      const value = close * v[v.length - back];
+      now += value;
+      before += prev * v[v.length - back - 1];
+      weighted += value * (close / prev - 1);
+    }
+    if (now > before && weighted / now <= -0.002) count++;
+  }
+  return count;
+}
+
+export default function MarketPulse({ data, sectors, onTickerClick }: Props) {
+  const rows = data.filter(d => !d.error && d.price > 0 && d.volume > 0);
+  if (!rows.length) return null;
+  const pctOf = (d: StockIndicatorResult) => d.changePct ?? 0;
+  const up = rows.filter(d => pctOf(d) > 0).length, down = rows.filter(d => pctOf(d) < 0).length;
+  const rsis = rows.flatMap(d => d.rsi ?? []);
+  const breadth = up + down ? (up / (up + down)) * 100 : 50;
+  const mood = Math.round(rsis.length ? (breadth + rsis.reduce((s, v) => s + v, 0) / rsis.length) / 2 : breadth);
+  const risk = rows.filter(d => pctOf(d) <= -3).length / rows.length;
+  const moodNote = mood < 25 ? 'Rất sợ hãi' : mood < 45 ? 'Sợ hãi' : mood <= 55 ? 'Trung tính' : mood <= 75 ? 'Hưng phấn' : 'Rất hưng phấn';
+  const riskNote = risk < 0.2 ? 'Rủi ro thấp' : risk < 0.4 ? 'Rủi ro vừa' : 'Rủi ro cao';
+  const days = distributionDays(rows);
+  const greens = sectors.filter(s => s.pct > 0).sort((a, b) => b.pct - a.pct).map(s => s.name);
+  const leaders = [...rows].sort((a, b) => b.price * b.volume - a.price * a.volume).slice(0, 12);
+
+  return (
+    <section className="bg-slate-800 border border-slate-700 rounded-xl p-3 divide-y divide-slate-700 space-y-3 [&>div]:pt-3">
+      <div className="!pt-0">
+        <h2 className="font-bold mb-2">Tổng quan thị trường</h2>
+        <div className="grid grid-cols-3 gap-2">
+          <div className="text-center">
+            <p className="text-sm font-semibold">Xu hướng</p>
+            <p className="text-4xl leading-relaxed" aria-hidden="true">{up > down ? '🐂' : down > up ? '🐻' : '⚖️'}</p>
+            <p className="font-bold" style={{ color: tone(up - down) }}>{up > down ? 'TĂNG' : down > up ? 'GIẢM' : 'ĐI NGANG'}</p>
+          </div>
+          <Gauge title="Tâm lý" ratio={mood / 100} value={String(mood)} note={moodNote} color={tone(mood - 50)} />
+          <Gauge title="Rủi ro" ratio={risk} value={num(risk, 2)} note={riskNote} color={risk < 0.2 ? '#19c964' : '#f0384a'} />
+        </div>
+      </div>
+      <div>
+        <h2 className="font-bold mb-2">Ngày phân phối</h2>
+        <div className="flex items-center gap-3">
+          <b className="shrink-0 w-14 h-14 rounded-full bg-rose-500/20 text-rose-400 text-2xl grid place-content-center">{days ?? '—'}</b>
+          <p className="text-sm text-slate-300">Số phiên trong 25 phiên gần nhất mà rổ theo dõi giảm từ 0,2% kèm giá trị khớp tăng.</p>
+        </div>
+      </div>
+      <div>
+        <h2 className="font-bold mb-2">Ngành nghề nổi bật</h2>
+        <p className="text-sm text-slate-300 mb-2">
+          {up} mã tăng, {down} mã giảm. {greens.length ? <>Ngành giữ sắc xanh: <b>{greens.join(', ')}</b>.</> : 'Chưa có ngành nào tăng.'}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {leaders.map(d => (
+            <button key={d.ticker} onClick={() => onTickerClick(d.ticker)} className="px-2.5 py-1 rounded-md bg-slate-700 text-sm hover:bg-slate-600">
+              <b className="text-indigo-300 mr-2">{d.ticker}</b><span style={{ color: tone(pctOf(d)) }}>{num(pctOf(d), 1)}%</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

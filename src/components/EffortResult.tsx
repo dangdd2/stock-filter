@@ -54,7 +54,7 @@ export default function EffortResult({ data }: { data: StockIndicatorResult[] })
         </select>
       </div>
       <p className="text-[11px] text-slate-500 mb-2">Thanh trên: giá trị khớp so với kỳ trước. Thanh dưới: thay đổi giá.</p>
-      {rows.length === 0 && <p className="text-sm text-slate-400">Chưa đủ dữ liệu khối lượng.</p>}
+      {rows.length === 0 && <p className="text-sm text-slate-400">{data.some(d => d.volumes60d?.length) ? 'Chưa đủ lịch sử cho kỳ này.' : 'Dữ liệu đang giữ chưa có khối lượng từng phiên. Bấm Refresh để tải lại.'}</p>}
       {rows.map(r => (
         <div key={r.name} className="grid grid-cols-[110px_1fr] gap-2 items-center py-1">
           <span className="text-xs text-right text-slate-400">{r.name}</span>

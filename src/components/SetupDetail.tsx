@@ -101,6 +101,13 @@ function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<type
       {o.type === 'round' && points.length === 2
         ? <path d={`M${x(points[0].i)},${y(points[0].price)} Q${x(points[0].i)},${y(points[1].price)} ${x(points[1].i)},${y(points[1].price)} T${x(bars.length - 1)},${y(closes[closes.length - 1])}`} fill="none" stroke="#60a5fa" strokeWidth="1.5" />
         : <polyline points={points.map(p => `${x(p.i)},${y(p.price)}`).join(' ')} fill="none" stroke="#60a5fa" strokeWidth="1.5" />}
+      {(o.type === 'triangle' || o.type === 'wedge') && (['high', 'low'] as const).map(type => {
+        const edge = points.filter(p => p.type === type && p.name !== 'Chân sóng');
+        const first = edge[0], lastPt = edge[edge.length - 1];
+        const end = x(bars.length - 1);
+        const slope = (y(lastPt.price) - y(first.price)) / (x(lastPt.i) - x(first.i));
+        return <line key={type} x1={x(first.i)} y1={y(first.price)} x2={end} y2={y(first.price) + slope * (end - x(first.i))} stroke="#60a5fa" strokeDasharray="3 3" />;
+      })}
       {points.map(p => (
         <g key={p.i + p.name} fill="#60a5fa">
           <circle cx={x(p.i)} cy={y(p.price)} r="3.5" />

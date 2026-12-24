@@ -10,7 +10,7 @@ export const SETUP_INFO: Record<keyof typeof SETUPS, string> = {
   double: 'Hai đáy (W): hai đáy lệch không quá 3,5%, cách nhau ít nhất 10 phiên. Đóng cửa vượt đỉnh giữa (neckline) thì kích hoạt; cắt lỗ dưới đáy, mục tiêu bằng neckline cộng chiều cao mẫu hình.',
   triple: 'Ba đáy: ba đáy lệch không quá 3,5%, trải dài ít nhất 20 phiên. Đóng cửa vượt neckline thì kích hoạt; cắt lỗ dưới đáy, mục tiêu bằng neckline cộng chiều cao mẫu hình.',
   round: 'Đáy tròn: giá giảm 10–45%, tích lũy quanh đáy rồi hồi lại hơn nửa đoạn giảm. Đóng cửa vượt miệng trái thì kích hoạt; cắt lỗ ở đáy, mục tiêu bằng miệng cộng độ sâu.',
-  triangle: 'Tam giác giảm (mua khi phá lên): ba đỉnh thấp dần trên một nền đáy gần ngang. Đóng cửa vượt đỉnh gần nhất thì kích hoạt; cắt lỗ dưới nền đáy, mục tiêu tính theo chiều cao tam giác.',
+  triangle: 'Tam giác giảm: cạnh trên đi xuống, ba đáy gần ngang, hai cạnh chụm lại. Đóng cửa vượt Đỉnh 2 thì kích hoạt (quá 10 phiên sau khi hai cạnh chụm mà chưa vượt thì loại); cắt lỗ ở đáy thấp nhất, mục tiêu bằng điểm mua cộng chiều cao tam giác (Đỉnh 1 trừ đáy).',
   wedge: 'Nêm giảm: đỉnh và đáy cùng thấp dần, biên độ co hẹp. Đóng cửa vượt đỉnh gần nhất thì kích hoạt; cắt lỗ ở đáy gần nhất, mục tiêu là đỉnh đầu của nêm.',
 };
 export const STATUSES = { forming: 'Đang hình thành', near: 'Sát điểm kích hoạt', fired: 'Vừa kích hoạt', retest: 'Kiểm tra lại', ran: 'Đã chạy xa' };
@@ -27,7 +27,7 @@ function detect(c: number[], h: number[], l: number[]): Raw[] {
   const pv = findPivots(h, l, 4);
   const H = pv.filter(p => p.type === 'high'), L = pv.filter(p => p.type === 'low');
   const out: Raw[] = [];
-  const add = (type: SetupType, entry: number, stop: number, target: number, from: number, points: Pivot[]) => {
+  const add = (type: SetupType, entry: number, stop: number, target: number, from: number, points: Raw['points']) => {
     if (stop < entry && target > entry) out.push({ type, entry, stop, target, from, points });
   };
   const [h1, h2] = H.slice(-2), [l1, l2] = L.slice(-2);
@@ -63,7 +63,30 @@ function detect(c: number[], h: number[], l: number[]): Raw[] {
     add(type, neck, min, 2 * neck - min, b[n - 1].index, path);
     return true;
   };
-  if (!bottoms('triple', 3)) bottoms('double', 2);
+  // Tam giác giảm: Chân sóng → Đáy 1 → Đỉnh 1 → Đáy 2 → Đỉnh 2 (thấp hơn) → Đáy 3, ba đáy gần ngang
+  const triangle = () => {
+    const b = L.slice(-3);
+    if (b.length < 3) return false;
+    const lows = b.map(p => p.price), min = Math.min(...lows);
+    if ((Math.max(...lows) - min) / min > 0.04) return false;
+    const top = (a: number, z: number): Pivot => {
+      let i = a;
+      for (let j = a + 1; j <= z; j++) if (h[j] > h[i]) i = j;
+      return { index: i, price: h[i], type: 'high' };
+    };
+    const t1 = top(b[0].index, b[1].index), t2 = top(b[1].index, b[2].index);
+    if (t2.price > t1.price * 0.98 || (t1.price - min) / t1.price < 0.05) return false;
+    // quá 10 phiên sau điểm hai cạnh gặp nhau mà giá chưa phá lên thì mẫu hết hiệu lực
+    const apex = t2.index + (t2.price - min) * (t2.index - t1.index) / (t1.price - t2.price);
+    if (c.length - 1 > apex + 10 && c[c.length - 1] <= t2.price) return false;
+    add('triangle', t2.price, min, t2.price + (t1.price - min), b[2].index, [
+      { ...top(Math.max(0, b[0].index - 60), b[0].index), label: 'Chân sóng' },
+      { ...b[0], label: 'Đáy 1' }, { ...t1, label: 'Đỉnh 1' }, { ...b[1], label: 'Đáy 2' },
+      { ...t2, label: 'Đỉnh 2' }, { ...b[2], label: 'Đáy 3' },
+    ]);
+    return true;
+  };
+  if (!triangle() && !bottoms('triple', 3)) bottoms('double', 2);
 
   // Đáy tròn: miệng trái → đáy rộng ở giữa → hồi ít nhất nửa độ sâu
   const n = c.length;
@@ -80,10 +103,8 @@ function detect(c: number[], h: number[], l: number[]): Raw[] {
 
   const hs = H.slice(-3), ls = L.slice(-3);
   if (hs.length === 3 && ls.length === 3 && hs[0].price > hs[1].price && hs[1].price > hs[2].price) {
-    const lows = ls.map(p => p.price), min = Math.min(...lows);
-    if ((Math.max(...lows) - min) / min <= 0.03)
-      add('triangle', hs[2].price, min, hs[2].price + (hs[0].price - min), hs[2].index, [...hs, ...ls]);
-    else {
+    const lows = ls.map(p => p.price);
+    {
       const slope = (a: Pivot, b: Pivot) => (b.price - a.price) / (b.index - a.index);
       if (lows[0] > lows[1] && lows[1] > lows[2] && slope(hs[0], hs[2]) < slope(ls[0], ls[2]))
         add('wedge', hs[2].price, lows[2], hs[0].price, Math.max(hs[2].index, ls[2].index), [...hs, ...ls]);

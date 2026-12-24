@@ -40,7 +40,7 @@ import RankingBoard              from '@/components/RankingBoard';
 import { BarChart2, X } from 'lucide-react';
 
 // Các tab đọc dữ liệu cả rổ (allData): Refresh / tự làm mới phải tải lại cả rổ, không chỉ watchlist đang chọn
-const MASTER_TABS: ActiveTab[] = ['ranking', 'sentiment', 'patterns', 'multicharts', 'heatmap', 'screener'];
+const MASTER_TABS: ActiveTab[] = ['ranking', 'sentiment', 'patterns', 'multicharts', 'heatmap', 'screener', 'moneyflow'];
 
 export default function Home() {
   const wl = useWatchlists();
@@ -146,7 +146,7 @@ export default function Home() {
         <MarketStatusBar loading={sd.loading || (needsMaster && sd.masterLoading)} lastUpdated={viewUpdated} onRefresh={handleRefresh}/>
 
         {activeTab === 'ranking' && <RankingBoard data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} lastUpdated={viewUpdated} focus={rankFocus} />}
-        {activeTab === 'moneyflow' && <div className="rounded-xl overflow-hidden border border-slate-700"><MoneyFlowDashboard /></div>}
+        {activeTab === 'moneyflow' && <div className="rounded-xl overflow-hidden border border-slate-700"><MoneyFlowDashboard data={allData} /></div>}
         {activeTab === 'sentiment' && <MarketSentimentPanel data={allData} />}
         {activeTab === 'news' && <MarketNewsPanel />}
         {activeTab === 'patterns' && <PatternRecognitionPanel data={allData} onTickerClick={onWatchlistTickerClick} />}

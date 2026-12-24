@@ -81,7 +81,7 @@ export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHi
       { id: 'multicharts', label: 'Multi Chart',  icon: <LayoutGrid size={13}/>,        tone: 'cyan'   },
     ]},
     { title: 'Dòng tiền & sự kiện', tabs: [
-      { id: 'moneyflow',   label: 'Dòng tiền (mẫu)', icon: <Activity size={13}/>,       tone: 'emerald' },
+      { id: 'moneyflow',   label: 'Dòng tiền', icon: <Activity size={13}/>,       tone: 'emerald' },
       { id: 'smartmoney',  label: 'Smart Money',  icon: <Waves size={13}/>,             tone: 'cyan'   },
       { id: 'insider',     label: 'Insider',      icon: <UserSearch size={13}/>,        tone: 'rose'   },
       { id: 'earnings',    label: 'Earnings',     icon: <BarChart2 size={13}/>,         tone: 'teal'   },

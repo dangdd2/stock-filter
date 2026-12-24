@@ -1,9 +1,9 @@
 "use client";
 import { CSSProperties, useEffect, useRef, useState } from "react";
+import { getSector } from "@/lib/sectors";
+import type { StockIndicatorResult } from "@/types";
 
-export type Stock = { symbol: string; sector: string; value: number; pct: number; buy: number; sell: number };
-export type Trade = { time: string; symbol: string; side: "B" | "S"; qty: number; value: number };
-type Props = { stocks?: Stock[]; trades?: Trade[]; index?: { value: number; change: number; pct: number } };
+type Stock = { symbol: string; sector: string; value: number; pct: number; price: number; change: number | null; volume: number; avg: number | null; rel: number | null };
 type Rect = { x: number; y: number; w: number; h: number };
 
 const UP = "#19c964", DOWN = "#f0384a", FLAT = "#e8c20c";
@@ -26,20 +26,6 @@ function layout(items: Stock[], r: Rect): (Rect & { s: Stock })[] {
   const b = wide ? { ...r, x: r.x + a.w, w: r.w - a.w } : { ...r, y: r.y + a.h, h: r.h - a.h };
   return [...layout(items.slice(0, i), a), ...layout(items.slice(i), b)];
 }
-
-// Dữ liệu mẫu để xem giao diện, không phải giá thật
-const DEMO: Stock[] = ("Ngân hàng:ACB,VCB,TCB,VPB,MBB,HDB,BID,SHB|Bất động sản:VHM,VIC,VPI,NVL,DXG|" +
-  "Chứng khoán:SSI,VIX,VCI,VND|Dầu khí:BSR,PVD,PLX,GAS|Thép:HPG,HSG,NKG|Thương mại:MWG,PNJ,FRT|" +
-  "Thực phẩm:MSN,VNM,DBC|Vận tải:VSC,PVT,GMD").split("|").flatMap((g, j) => {
-  const [sector, list] = g.split(":");
-  return list.split(",").map((symbol, i) => {
-    const value = Math.round((90 - j * 7) / (i * 0.6 + 1)) + 4;
-    return { symbol, sector, value, pct: ((i * 7 + j * 3) % 9 - 6) / 2, buy: value * 0.1, sell: value * (0.12 + (i % 3) * 0.04) };
-  });
-});
-const DEMO_TRADES: Trade[] = DEMO.slice(0, 12).map((s, i) => ({
-  time: `09:55:${String(34 - i * 2).padStart(2, "0")}`, symbol: s.symbol, side: i % 4 ? "S" : "B", qty: 8000 + i * 900, value: 0.2 + (i % 5) * 0.15,
-}));
 
 const panel: CSSProperties = { background: "rgba(14,16,48,.85)", border: "1px solid #2a2f6b", borderRadius: 10, padding: 12 };
 
@@ -73,17 +59,23 @@ function Flow({ targets }: { targets: { x: number; y: number; color: string }[] 
   return <canvas ref={ref} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />;
 }
 
-export default function MoneyFlowDashboard({ stocks = DEMO, trades = DEMO_TRADES, index = { value: 1589.99, change: -15.6, pct: -0.97 } }: Props) {
+export default function MoneyFlowDashboard({ data }: { data: StockIndicatorResult[] }) {
   const [top, setTop] = useState(100);
-  const [hover, setHover] = useState<Stock | null>(null);
-  const list = [...stocks].sort((a, b) => b.value - a.value).slice(0, top);
+  const [hover, setHover] = useState<{ symbol: string; x: number; y: number } | null>(null);
+  const list: Stock[] = data
+    .filter((d) => !d.error && d.price > 0 && d.volume > 0)
+    .map((d) => ({ symbol: d.ticker, sector: getSector(d.ticker), value: (d.price * d.volume) / 1e9, pct: d.changePct ?? 0,
+      price: d.price, change: d.change ?? null, volume: d.volume, avg: d.avgVolume20d ?? null, rel: d.relVolume ?? null }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, top);
+  const tip = list.find((s) => s.symbol === hover?.symbol); // đọc từ list để tooltip đổi theo lần làm mới
+  const avgPct = list.length ? sum(list, (s) => s.pct) / list.length : 0;
   const sectors = Array.from(new Set(list.map((s) => s.sector))).map((name) => {
     const items = list.filter((s) => s.sector === name);
     const value = sum(items, (s) => s.value);
-    return { name, items, value, pct: sum(items, (s) => s.pct * s.value) / value, net: sum(items, (s) => s.buy - s.sell) };
+    return { name, items, value, pct: sum(items, (s) => s.pct * s.value) / value };
   }).sort((a, b) => b.value - a.value);
   const shown = sectors.slice(0, SLOTS.length);
-  const maxSide = Math.max(1, ...sectors.map((s) => sum(s.items, (x) => x.buy + x.sell)));
 
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 12, padding: 12, background: "#080a24", color: "#e8eaff", font: "12px system-ui" }}>
@@ -94,10 +86,9 @@ export default function MoneyFlowDashboard({ stocks = DEMO, trades = DEMO_TRADES
             {[30, 50, 100].map((n) => <option key={n} value={n}>Top {n} thanh khoản</option>)}
           </select>
           <span>Tăng / giảm / đứng: <b style={{ color: UP }}>{list.filter((s) => s.pct > 0).length}</b> / <b style={{ color: DOWN }}>{list.filter((s) => s.pct < 0).length}</b> / <b style={{ color: FLAT }}>{list.filter((s) => s.pct === 0).length}</b></span>
-          {hover && <span><b>{hover.symbol}</b> {fmt(hover.pct)}% · GT {fmt(hover.value)} tỷ · Mua {fmt(hover.buy)} / Bán {fmt(hover.sell)}</span>}
         </div>
         <div style={{ position: "relative", minWidth: 700, height: 660 }}>
-          <Flow targets={shown.map((s, i) => ({ x: SLOTS[i][0] + SLOTS[i][2] / 2, y: SLOTS[i][1] + SLOTS[i][3] / 2, color: tone(s.net) }))} />
+          <Flow targets={shown.map((s, i) => ({ x: SLOTS[i][0] + SLOTS[i][2] / 2, y: SLOTS[i][1] + SLOTS[i][3] / 2, color: tone(s.pct) }))} />
           {shown.map((sec, i) => {
             const [l, t, w, h] = SLOTS[i], hue = `hsl(${HUES[i]} 80% 55%)`;
             return (
@@ -107,7 +98,8 @@ export default function MoneyFlowDashboard({ stocks = DEMO, trades = DEMO_TRADES
                 </header>
                 <div style={{ position: "relative", flex: 1 }}>
                   {layout(sec.items, { x: 0, y: 0, w: 100, h: 100 }).map(({ s, ...r }) => (
-                    <button key={s.symbol} onMouseEnter={() => setHover(s)} onFocus={() => setHover(s)} onMouseLeave={() => setHover(null)}
+                    <button key={s.symbol} onMouseMove={(e) => setHover({ symbol: s.symbol, x: e.clientX, y: e.clientY })} onMouseLeave={() => setHover(null)} onBlur={() => setHover(null)}
+                      onFocus={(e) => { const b = e.currentTarget.getBoundingClientRect(); setHover({ symbol: s.symbol, x: b.right, y: b.bottom }); }}
                       style={{ position: "absolute", left: `${r.x}%`, top: `${r.y}%`, width: `${r.w}%`, height: `${r.h}%`, background: tone(s.pct), border: "1px solid #080a24", color: "#fff", padding: 0, overflow: "hidden", fontSize: r.w * r.h > 800 ? 14 : 9, textShadow: "0 1px 2px #000" }}>
                       <b>{s.symbol}</b><br />{fmt(s.pct)}%
                     </button>
@@ -116,37 +108,39 @@ export default function MoneyFlowDashboard({ stocks = DEMO, trades = DEMO_TRADES
               </section>
             );
           })}
-          <div style={{ position: "absolute", left: "50%", top: "50%", translate: "-50% -50%", width: 120, height: 120, borderRadius: "50%", display: "grid", placeContent: "center", textAlign: "center", background: "#12143a", border: `3px solid ${tone(index.change)}`, boxShadow: `0 0 40px ${tone(index.change)}` }}>
-            VN-INDEX<b style={{ fontSize: 22 }}>{fmt(index.value, 2)}</b>
-            <span style={{ color: tone(index.change) }}>{fmt(index.change, 2)} ({fmt(index.pct, 2)}%)</span>
+          <div style={{ position: "absolute", left: "50%", top: "50%", translate: "-50% -50%", width: 120, height: 120, borderRadius: "50%", display: "grid", placeContent: "center", textAlign: "center", background: "#12143a", border: `3px solid ${tone(avgPct)}`, boxShadow: `0 0 40px ${tone(avgPct)}` }}>
+            TB {list.length} mã<b style={{ fontSize: 22, color: tone(avgPct) }}>{fmt(avgPct, 2)}%</b>
+            <span>GT {fmt(sum(list, (s) => s.value), 0)} tỷ</span>
           </div>
         </div>
       </div>
-      <aside style={{ flex: "1 0 260px", maxWidth: 340, display: "grid", gap: 12, alignContent: "start" }}>
-        <div style={panel}>
-          <b>Mua / bán chủ động theo ngành (tỷ)</b>
-          {[...sectors].sort((a, b) => b.net - a.net).map((s) => (
-            <div key={s.name} style={{ display: "grid", gridTemplateColumns: "90px 1fr 48px", gap: 8, alignItems: "center", marginTop: 8 }}>
-              <span>{s.name}</span>
-              <span style={{ display: "flex", height: 5 }}>
-                <i style={{ width: `${sum(s.items, (x) => x.buy) / maxSide * 100}%`, background: UP }} />
-                <i style={{ width: `${sum(s.items, (x) => x.sell) / maxSide * 100}%`, background: DOWN }} />
-              </span>
-              <span style={{ color: tone(s.net), textAlign: "right" }}>{fmt(s.net)}</span>
-            </div>
-          ))}
-        </div>
-        <div style={panel}>
-          <b>Lệnh khớp lớn (≥ 0,2 tỷ)</b>
-          {trades.filter((t) => t.value >= 0.2).slice(0, 15).map((t, i) => (
-            <div key={i} style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}>
-              <span>{t.time} <b>{t.symbol}</b></span>
-              <span style={{ color: t.side === "B" ? UP : DOWN }}>{t.side === "B" ? "Mua" : "Bán"} {fmt(t.qty, 0)}</span>
-              <span>{fmt(t.value, 2)} tỷ</span>
-            </div>
-          ))}
-        </div>
+      <aside style={{ ...panel, flex: "1 0 240px", maxWidth: 340, alignSelf: "start" }}>
+        <b>Giá trị khớp theo ngành (ước tính)</b>
+        {sectors.map((s) => (
+          <div key={s.name} style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 8 }}>
+            <span style={{ flex: 1 }}>{s.name}</span><span>{fmt(s.value, 0)} tỷ</span>
+            <span style={{ color: tone(s.pct), width: 56, textAlign: "right" }}>{fmt(s.pct, 2)}%</span>
+          </div>
+        ))}
       </aside>
+      {tip && hover && (
+        <div role="tooltip" style={{ ...panel, position: "fixed", zIndex: 50, pointerEvents: "none", width: 250, font: "13px system-ui",
+          left: Math.max(8, Math.min(hover.x + 14, window.innerWidth - 260)), top: hover.y > window.innerHeight - 260 ? hover.y - 240 : hover.y + 14 }}>
+          <div style={{ color: tone(tip.pct), fontSize: 15 }}>
+            <b>{tip.symbol}</b> {fmt(tip.price / 1000, 2)} {tip.change !== null && fmt(tip.change / 1000, 2)} ({fmt(tip.pct, 2)}%)
+          </div>
+          <div style={{ color: "#9aa0d0", marginBottom: 6 }}>{tip.sector}</div>
+          {[
+            ["KL khớp", fmt(tip.volume, 0)],
+            ["GT khớp (ước)", `${fmt(tip.value)} tỷ`],
+            ["KL TB 20 phiên", tip.avg === null ? "—" : fmt(tip.avg, 0)],
+            ["So với TB 20 phiên", tip.rel === null ? "—" : `${fmt(tip.rel, 2)} lần`],
+            ["Mua chủ động", "—"], ["Bán chủ động", "—"], ["Tỷ lệ mua", "—"],
+          ].map(([label, v]) => (
+            <div key={label} style={{ display: "flex", justifyContent: "space-between", marginTop: 3 }}><span style={{ color: "#9aa0d0" }}>{label}</span><span>{v}</span></div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

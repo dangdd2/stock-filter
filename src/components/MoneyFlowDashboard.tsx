@@ -7,7 +7,7 @@ type Stock = { symbol: string; sector: string; value: number; pct: number; price
 type Rect = { x: number; y: number; w: number; h: number };
 
 const UP = "#19c964", DOWN = "#f0384a", FLAT = "#e8c20c";
-const tone = (n: number) => (n > 0 ? UP : n < 0 ? DOWN : FLAT);
+export const tone = (n: number) => (n > 0 ? UP : n < 0 ? DOWN : FLAT);
 const fmt = (n: number, d = 1) => n.toLocaleString("vi-VN", { maximumFractionDigits: d });
 const sum = <T,>(a: T[], f: (x: T) => number) => a.reduce((s, x) => s + f(x), 0);
 const HUES = [205, 40, 140, 355, 265, 175, 300, 20, 230];
@@ -16,7 +16,7 @@ const SLOTS = [[2, 28, 29, 40], [65, 4, 33, 33], [33, 66, 29, 32], [68, 42, 28, 
   [2, 72, 26, 26], [66, 74, 30, 24], [5, 3, 24, 21], [42, 31, 0, 0]].slice(0, 8);
 
 // Treemap chia đôi theo giá trị, đơn vị %
-function layout(items: Stock[], r: Rect): (Rect & { s: Stock })[] {
+export function layout(items: Stock[], r: Rect): (Rect & { s: Stock })[] {
   if (items.length <= 1) return items.map((s) => ({ ...r, s }));
   const total = sum(items, (s) => s.value);
   let i = 1, acc = items[0].value;

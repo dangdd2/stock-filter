@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import EffortResult from '@/components/EffortResult';
 import HealthCharts from '@/components/HealthCharts';
 import { marketHealth } from '@/lib/marketHealth';
 import { tone } from '@/components/MoneyFlowDashboard';
@@ -45,7 +46,7 @@ function distributionDays(data: StockIndicatorResult[], sessions = 25): number |
 }
 
 export default function MarketPulse({ data, sectors, onTickerClick }: Props) {
-  const [tab, setTab] = useState<'pulse' | 'health'>('pulse');
+  const [tab, setTab] = useState<'pulse' | 'effort' | 'health'>('pulse');
   const rows = data.filter(d => !d.error && d.price > 0 && d.volume > 0);
   if (!rows.length) return null;
   const pctOf = (d: StockIndicatorResult) => d.changePct ?? 0;
@@ -63,12 +64,12 @@ export default function MarketPulse({ data, sectors, onTickerClick }: Props) {
   return (
     <section className="bg-slate-800 border border-slate-700 rounded-xl p-3">
       <div role="tablist" className="flex gap-1 mb-3 p-1 rounded-lg border border-slate-700">
-        {([['pulse', 'Nhịp đập TT'], ['health', 'Sức khỏe TT']] as const).map(([id, text]) => (
+        {([['pulse', 'Nhịp đập TT'], ['effort', 'Nỗ lực kết quả'], ['health', 'Sức khỏe TT']] as const).map(([id, text]) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
             className={`flex-1 py-1.5 rounded-md text-sm font-semibold ${tab === id ? 'bg-slate-700' : 'text-slate-400'}`}>{text}</button>
         ))}
       </div>
-      {tab === 'health' ? <HealthCharts points={health} /> : <div className="divide-y divide-slate-700 space-y-3 [&>div]:pt-3">
+      {tab === 'effort' ? <EffortResult data={rows} /> : tab === 'health' ? <HealthCharts points={health} /> : <div className="divide-y divide-slate-700 space-y-3 [&>div]:pt-3">
       <div className="!pt-0">
         <h2 className="font-bold mb-2">Tổng quan thị trường</h2>
         <div className="grid grid-cols-3 gap-2">

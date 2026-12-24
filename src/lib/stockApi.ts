@@ -48,6 +48,7 @@ export interface StockIndicatorResult {
   // Last 7 daily closes for sparkline
   closes7d?: number[];
   closes60d?: number[];
+  volumes60d?: number[];
   closes6m?: number[];
   highs6m?: number[];
   lows6m?: number[];

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import {
   Activity, BarChart2, MessageSquare, PieChart, UserSearch, Columns2,
   SlidersHorizontal, Map as MapIcon, Bell, Waves, Layers, GitFork,
-  LayoutGrid, History, MoreVertical, ChevronDown, HelpCircle, Newspaper, Radar, Trophy,
+  LayoutGrid, History, Coins, MoreVertical, ChevronDown, HelpCircle, Newspaper, Radar, Trophy,
 } from 'lucide-react';
 
 // Màu theo tab: viết đủ chuỗi class (Tailwind không sinh được class ghép động kiểu `bg-${cls}-500/20`)
@@ -27,7 +27,7 @@ interface TabGroup { title: string; tabs: TabDef[] }
 export type ActiveTab =
   | 'watchlist' | 'history' | 'heatmap' | 'screener' | 'alerts' | 'multicharts'
   | 'patterns' | 'mtf' | 'correlation' | 'compare' | 'sector' | 'aichat'
-  | 'insider' | 'smartmoney' | 'earnings' | 'news' | 'sentiment' | 'ranking' | 'moneyflow' | 'overview' | 'opportunity';
+  | 'insider' | 'smartmoney' | 'earnings' | 'news' | 'sentiment' | 'ranking' | 'moneyflow' | 'overview' | 'opportunity' | 'gold';
 
 interface Props {
   activeTab: ActiveTab;
@@ -80,6 +80,7 @@ export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHi
       { id: 'moneyflow',   label: 'Dòng tiền', icon: <Activity size={13}/>,       tone: 'emerald' },
     { id: 'watchlist', label: 'Watchlist', icon: <BarChart2 size={13}/>,         tone: 'blue'    },
     { id: 'ranking',   label: 'Xếp hạng',  icon: <Trophy size={13}/>,            tone: 'emerald' },
+    { id: 'gold',      label: 'Giá vàng',  icon: <Coins size={13}/>,             tone: 'amber'   },
   ];
   const activeInMarket = marketTabs.find(t => t.id === activeTab);
 

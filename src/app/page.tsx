@@ -38,6 +38,7 @@ import EarningsCalendar         from '@/components/EarningsCalendar';
 import MoneyFlowDashboard       from '@/components/MoneyFlowDashboard';
 import OverviewDashboard        from '@/components/OverviewDashboard';
 import OpportunityPanel          from '@/components/OpportunityPanel';
+import GoldBoard                 from '@/components/GoldBoard';
 import RankingBoard              from '@/components/RankingBoard';
 import { BarChart2, X } from 'lucide-react';
 
@@ -148,6 +149,7 @@ export default function Home() {
         <MarketStatusBar loading={sd.loading || (needsMaster && sd.masterLoading)} lastUpdated={viewUpdated} onRefresh={handleRefresh}/>
 
         {activeTab === 'ranking' && <RankingBoard data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} lastUpdated={viewUpdated} focus={rankFocus} />}
+        {activeTab === 'gold' && <GoldBoard />}
         {activeTab === 'opportunity' && <OpportunityPanel data={allData} onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'moneyflow' && <div className="rounded-xl overflow-hidden border border-slate-700"><MoneyFlowDashboard data={allData} /></div>}
         {activeTab === 'overview' && <OverviewDashboard data={allData} onTickerClick={onWatchlistTickerClick} />}

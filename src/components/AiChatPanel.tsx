@@ -257,7 +257,7 @@ export default function AiChatPanel({ watchlistTickers, activeTicker }: Props) {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-12rem)] min-h-[520px] max-h-[780px]">
+    <div className="flex flex-col h-full">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-slate-700/60 shrink-0">
         <div className="flex items-center gap-2.5">
@@ -276,7 +276,7 @@ export default function AiChatPanel({ watchlistTickers, activeTicker }: Props) {
             <span className="text-[10px] text-emerald-400 font-medium">LIVE DATA</span>
           </div>
           <button onClick={clearChat} className="p-1.5 text-slate-500 hover:text-slate-300 hover:bg-slate-700 rounded-lg transition-colors" title="Xóa chat">
-            <X size={13} />
+            <RefreshCw size={13} />
           </button>
         </div>
       </div>

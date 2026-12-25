@@ -24,9 +24,7 @@ import AiPanel            from '@/components/AiPanel';
 import SmartAlertsPanel         from '@/components/SmartAlertsPanel';
 import MultiChart               from '@/components/MultiChart';
 import PatternRecognitionPanel  from '@/components/PatternRecognitionPanel';
-import MultiTimeframePanel      from '@/components/MultiTimeframePanel';
 import SectorAnalysis            from '@/components/SectorAnalysis';
-import AiChatPanel               from '@/components/AiChatPanel';
 import MarketSentimentPanel       from '@/components/MarketSentimentPanel';
 import MarketNewsPanel           from '@/components/MarketNewsPanel';
 import MoneyFlowDashboard       from '@/components/MoneyFlowDashboard';
@@ -34,6 +32,7 @@ import OverviewDashboard        from '@/components/OverviewDashboard';
 import OpportunityPanel          from '@/components/OpportunityPanel';
 import MoneyStrength              from '@/components/MoneyStrength';
 import CompanyEventsPanel         from '@/components/CompanyEventsPanel';
+import ChatbotWidget              from '@/components/ChatbotWidget';
 import GoldBoard                 from '@/components/GoldBoard';
 import RankingBoard              from '@/components/RankingBoard';
 import { BarChart2, X } from 'lucide-react';
@@ -134,7 +133,7 @@ export default function Home() {
   const onWatchlistTickerClick = (t: string) => { setActiveTab('watchlist'); handleSignalTickerClick(t); };
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 font-sans pb-10">
+    <div className="min-h-screen bg-slate-900 text-slate-100 font-sans pb-24">
       <Header
         activeTab={activeTab} setActiveTab={changeTab}
         unreadAlerts={unreadAlerts} signalHistoryCount={sd.signalHistory.length}
@@ -154,9 +153,7 @@ export default function Home() {
         {activeTab === 'sentiment' && <MarketSentimentPanel data={allData} />}
         {activeTab === 'news' && <MarketNewsPanel />}
         {activeTab === 'patterns' && <PatternRecognitionPanel data={allData} onTickerClick={onWatchlistTickerClick} />}
-        {activeTab === 'mtf' && <MultiTimeframePanel tickers={wl.activeWatchlist?.tickers ?? []} onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'sector' && <SectorAnalysis onTickerClick={onWatchlistTickerClick} />}
-        {activeTab === 'aichat' && <AiChatPanel watchlistTickers={wl.activeWatchlist?.tickers ?? []} activeTicker={expandedTicker ?? undefined} />}
         {activeTab === 'multicharts' && <MultiChart data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'alerts' && (
           <SmartAlertsPanel
@@ -209,6 +206,8 @@ export default function Home() {
         handleModalDragStart={wl.handleModalDragStart} handleModalDragOver={wl.handleModalDragOver}
         handleModalDrop={wl.handleModalDrop} handleModalDragEnd={wl.handleModalDragEnd}
       />
+
+      <ChatbotWidget watchlistTickers={wl.activeWatchlist?.tickers ?? []} activeTicker={expandedTicker ?? undefined} />
 
       {/* Ticker Detail Modal — full-screen, tabs: Chart / AI Analysis / Entry-Exit / News */}
       {expandedTicker && (() => {

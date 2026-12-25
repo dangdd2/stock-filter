@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import {
-  Activity, BarChart2, MessageSquare, PieChart,
-  SlidersHorizontal, Bell, Waves, Layers,
+  Activity, BarChart2, PieChart,
+  SlidersHorizontal, Bell, Waves,
   LayoutGrid, History, Coins, CalendarDays, MoreVertical, ChevronDown, HelpCircle, Newspaper, Radar, Trophy,
 } from 'lucide-react';
 
@@ -26,7 +26,7 @@ interface TabGroup { title: string; tabs: TabDef[] }
 
 export type ActiveTab =
   | 'watchlist' | 'history' | 'screener' | 'alerts' | 'multicharts'
-  | 'patterns' | 'mtf' | 'sector' | 'aichat' | 'news' | 'sentiment' | 'ranking' | 'moneyflow' | 'overview' | 'opportunity' | 'gold' | 'strength' | 'events';
+  | 'patterns' | 'sector' | 'news' | 'sentiment' | 'ranking' | 'moneyflow' | 'overview' | 'opportunity' | 'gold' | 'strength' | 'events';
 
 interface Props {
   activeTab: ActiveTab;
@@ -89,7 +89,6 @@ export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHi
   const primaryTabs: TabDef[] = [
     { id: 'opportunity', label: 'Cơ hội',  icon: <Radar size={13}/>,             tone: 'violet'  },
     { id: 'news',      label: 'Tin Tức',   icon: <Newspaper size={13}/>,         tone: 'blue'    },
-    { id: 'aichat',    label: 'AI Chat',   icon: <MessageSquare size={13}/>,     tone: 'emerald' },
     { id: 'sector',    label: 'Ngành',     icon: <PieChart size={13}/>,          tone: 'orange'  },
     { id: 'screener',  label: 'Screener',  icon: <SlidersHorizontal size={13}/>, tone: 'amber'   },
     { id: 'alerts',    label: 'Alerts',    icon: <Bell size={13}/>,              tone: 'amber', badge: unreadAlerts || undefined },
@@ -100,7 +99,6 @@ export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHi
     { title: 'Phân tích', tabs: [
       { id: 'sentiment',   label: 'Cảm Biến TT',  icon: <Radar size={13}/>,             tone: 'amber'  },
       { id: 'patterns',    label: 'Patterns',     icon: <SlidersHorizontal size={13}/>, tone: 'violet' },
-      { id: 'mtf',         label: 'MTF',          icon: <Layers size={13}/>,            tone: 'indigo' },
       { id: 'multicharts', label: 'Multi Chart',  icon: <LayoutGrid size={13}/>,        tone: 'cyan'   },
     ]},
     { title: 'Khác', tabs: [

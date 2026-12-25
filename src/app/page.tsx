@@ -39,6 +39,7 @@ import MoneyFlowDashboard       from '@/components/MoneyFlowDashboard';
 import OverviewDashboard        from '@/components/OverviewDashboard';
 import OpportunityPanel          from '@/components/OpportunityPanel';
 import MoneyStrength              from '@/components/MoneyStrength';
+import CompanyEventsPanel         from '@/components/CompanyEventsPanel';
 import GoldBoard                 from '@/components/GoldBoard';
 import RankingBoard              from '@/components/RankingBoard';
 import { BarChart2, X } from 'lucide-react';
@@ -151,6 +152,7 @@ export default function Home() {
 
         {activeTab === 'ranking' && <RankingBoard data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} lastUpdated={viewUpdated} focus={rankFocus} />}
         {activeTab === 'gold' && <GoldBoard />}
+        {activeTab === 'events' && <CompanyEventsPanel />}
         {activeTab === 'opportunity' && <OpportunityPanel data={allData} onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'moneyflow' && <div className="rounded-xl overflow-hidden border border-slate-700"><MoneyFlowDashboard data={allData} /></div>}
         {activeTab === 'strength' && <MoneyStrength data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} />}

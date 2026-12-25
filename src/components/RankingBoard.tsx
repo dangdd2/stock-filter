@@ -214,7 +214,7 @@ export default function RankingBoard({ data, watchlists, onTickerClick, lastUpda
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Ngành = tên watchlist (cùng quy ước với Heatmap / Multi Chart)
+  // Ngành = tên watchlist (cùng quy ước với Multi Chart)
   const sectorOf = useMemo(() => {
     const map: Record<string, string> = {};
     watchlists.filter(w => w.id !== MASTER_ID).forEach(w => {

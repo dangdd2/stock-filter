@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import {
-  Activity, BarChart2, MessageSquare, PieChart, UserSearch, Columns2,
-  SlidersHorizontal, Map as MapIcon, Bell, Waves, Layers, GitFork,
+  Activity, BarChart2, MessageSquare, PieChart,
+  SlidersHorizontal, Bell, Waves, Layers,
   LayoutGrid, History, Coins, CalendarDays, MoreVertical, ChevronDown, HelpCircle, Newspaper, Radar, Trophy,
 } from 'lucide-react';
 
@@ -25,9 +25,8 @@ interface TabDef { id: ActiveTab; label: string; icon: ReactNode; tone: Tone; ba
 interface TabGroup { title: string; tabs: TabDef[] }
 
 export type ActiveTab =
-  | 'watchlist' | 'history' | 'heatmap' | 'screener' | 'alerts' | 'multicharts'
-  | 'patterns' | 'mtf' | 'correlation' | 'compare' | 'sector' | 'aichat'
-  | 'insider' | 'smartmoney' | 'earnings' | 'news' | 'sentiment' | 'ranking' | 'moneyflow' | 'overview' | 'opportunity' | 'gold' | 'strength' | 'events';
+  | 'watchlist' | 'history' | 'screener' | 'alerts' | 'multicharts'
+  | 'patterns' | 'mtf' | 'sector' | 'aichat' | 'news' | 'sentiment' | 'ranking' | 'moneyflow' | 'overview' | 'opportunity' | 'gold' | 'strength' | 'events';
 
 interface Props {
   activeTab: ActiveTab;
@@ -93,24 +92,16 @@ export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHi
     { id: 'aichat',    label: 'AI Chat',   icon: <MessageSquare size={13}/>,     tone: 'emerald' },
     { id: 'sector',    label: 'Ngành',     icon: <PieChart size={13}/>,          tone: 'orange'  },
     { id: 'screener',  label: 'Screener',  icon: <SlidersHorizontal size={13}/>, tone: 'amber'   },
-    { id: 'heatmap',   label: 'Heatmap',   icon: <MapIcon size={13}/>,           tone: 'emerald' },
     { id: 'alerts',    label: 'Alerts',    icon: <Bell size={13}/>,              tone: 'amber', badge: unreadAlerts || undefined },
   ];
 
   // Menu "Thêm": gom theo nhóm
   const moreGroups: TabGroup[] = [
     { title: 'Phân tích', tabs: [
-      { id: 'compare',     label: 'So sánh',      icon: <Columns2 size={13}/>,          tone: 'sky'    },
       { id: 'sentiment',   label: 'Cảm Biến TT',  icon: <Radar size={13}/>,             tone: 'amber'  },
       { id: 'patterns',    label: 'Patterns',     icon: <SlidersHorizontal size={13}/>, tone: 'violet' },
       { id: 'mtf',         label: 'MTF',          icon: <Layers size={13}/>,            tone: 'indigo' },
-      { id: 'correlation', label: 'Correlation',  icon: <GitFork size={13}/>,           tone: 'teal'   },
       { id: 'multicharts', label: 'Multi Chart',  icon: <LayoutGrid size={13}/>,        tone: 'cyan'   },
-    ]},
-    { title: 'Dòng tiền & sự kiện', tabs: [
-      { id: 'smartmoney',  label: 'Smart Money',  icon: <Waves size={13}/>,             tone: 'cyan'   },
-      { id: 'insider',     label: 'Insider',      icon: <UserSearch size={13}/>,        tone: 'rose'   },
-      { id: 'earnings',    label: 'Earnings',     icon: <BarChart2 size={13}/>,         tone: 'teal'   },
     ]},
     { title: 'Khác', tabs: [
       { id: 'history',     label: 'Lịch sử',      icon: <History size={13}/>,           tone: 'violet', badge: signalHistoryCount || undefined },

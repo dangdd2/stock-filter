@@ -17,7 +17,6 @@ import Header, { type ActiveTab } from '@/components/layout/Header';
 import HeaderTools from '@/components/layout/HeaderTools';
 import WatchlistView from '@/components/watchlist/WatchlistView';
 import SignalHistoryPanel from '@/components/SignalHistoryPanel';
-import MarketHeatmap      from '@/components/MarketHeatmap';
 import MarketStatusBar    from '@/components/MarketStatusBar';
 import AdvancedScreener   from '@/components/AdvancedScreener';
 import ManageModal        from '@/components/watchlist/ManageModal';
@@ -26,15 +25,10 @@ import SmartAlertsPanel         from '@/components/SmartAlertsPanel';
 import MultiChart               from '@/components/MultiChart';
 import PatternRecognitionPanel  from '@/components/PatternRecognitionPanel';
 import MultiTimeframePanel      from '@/components/MultiTimeframePanel';
-import CorrelationMatrix         from '@/components/CorrelationMatrix';
-import ComparisonTool            from '@/components/ComparisonTool';
 import SectorAnalysis            from '@/components/SectorAnalysis';
 import AiChatPanel               from '@/components/AiChatPanel';
-import InsiderTracker            from '@/components/InsiderTracker';
-import SmartMoneyFlow           from '@/components/SmartMoneyFlow';
 import MarketSentimentPanel       from '@/components/MarketSentimentPanel';
 import MarketNewsPanel           from '@/components/MarketNewsPanel';
-import EarningsCalendar         from '@/components/EarningsCalendar';
 import MoneyFlowDashboard       from '@/components/MoneyFlowDashboard';
 import OverviewDashboard        from '@/components/OverviewDashboard';
 import OpportunityPanel          from '@/components/OpportunityPanel';
@@ -45,7 +39,7 @@ import RankingBoard              from '@/components/RankingBoard';
 import { BarChart2, X } from 'lucide-react';
 
 // Các tab đọc dữ liệu cả rổ (allData): Refresh / tự làm mới phải tải lại cả rổ, không chỉ watchlist đang chọn
-const MASTER_TABS: ActiveTab[] = ['ranking', 'sentiment', 'patterns', 'multicharts', 'heatmap', 'screener', 'moneyflow', 'overview', 'opportunity', 'strength'];
+const MASTER_TABS: ActiveTab[] = ['ranking', 'sentiment', 'patterns', 'multicharts', 'screener', 'moneyflow', 'overview', 'opportunity', 'strength'];
 
 export default function Home() {
   const wl = useWatchlists();
@@ -161,13 +155,8 @@ export default function Home() {
         {activeTab === 'news' && <MarketNewsPanel />}
         {activeTab === 'patterns' && <PatternRecognitionPanel data={allData} onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'mtf' && <MultiTimeframePanel tickers={wl.activeWatchlist?.tickers ?? []} onTickerClick={onWatchlistTickerClick} />}
-        {activeTab === 'correlation' && <CorrelationMatrix tickers={wl.activeWatchlist?.tickers ?? []} onTickerClick={onWatchlistTickerClick} />}
-        {activeTab === 'compare' && <ComparisonTool tickers={wl.activeWatchlist?.tickers ?? []} onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'sector' && <SectorAnalysis onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'aichat' && <AiChatPanel watchlistTickers={wl.activeWatchlist?.tickers ?? []} activeTicker={expandedTicker ?? undefined} />}
-        {activeTab === 'insider' && <InsiderTracker watchlistTickers={wl.activeWatchlist?.tickers ?? []} onTickerClick={onWatchlistTickerClick} />}
-        {activeTab === 'earnings' && <EarningsCalendar watchlistTickers={wl.activeWatchlist?.tickers ?? []} onTickerClick={onWatchlistTickerClick} />}
-        {activeTab === 'smartmoney' && <SmartMoneyFlow watchlistTickers={wl.activeWatchlist?.tickers ?? []} onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'multicharts' && <MultiChart data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'alerts' && (
           <SmartAlertsPanel
@@ -179,7 +168,6 @@ export default function Home() {
           />
         )}
         {activeTab === 'history' && <SignalHistoryPanel logs={sd.signalHistory} onClear={() => { clearSignalHistory(); sd.setSignalHistory([]); }}/>}
-        {activeTab === 'heatmap' && <MarketHeatmap data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'screener' && <AdvancedScreener data={allData} onTickerClick={onWatchlistTickerClick} />}
 
         {activeTab === 'watchlist' && (

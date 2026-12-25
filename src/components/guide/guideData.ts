@@ -54,7 +54,6 @@ export const GUIDE_SECTIONS: GuideSection[] = [
               { icon: '📊', title: 'Chỉ báo realtime', desc: 'RSI, MACD, Stochastic, Bollinger Bands tính từ dữ liệu Yahoo Finance' },
               { icon: '🤖', title: 'AI Analysis', desc: 'Phân tích kỹ thuật chuyên sâu, kịch bản giao dịch cụ thể bằng tiếng Việt' },
               { icon: '🔥', title: 'Screener nâng cao', desc: '24 điều kiện lọc, 9 preset sẵn có, lưu preset cá nhân' },
-              { icon: '🗺️', title: 'Market Heatmap', desc: 'Bản đồ nhiệt toàn thị trường, group theo danh mục của bạn' },
               { icon: '📈', title: 'Signal History', desc: 'Lưu lịch sử tín hiệu, tự động kiểm tra kết quả sau 3/7/14 ngày' },
             ],
           },
@@ -119,7 +118,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           {
             type: 'tip',
             variant: 'pro',
-            text: 'Đặt tên watchlist theo tên ngành (VD: "Ngân hàng", "BĐS", "Thép") — Market Heatmap sẽ tự động group cổ phiếu theo đúng sector đó.',
+            text: 'Đặt tên watchlist theo tên ngành (VD: "Ngân hàng", "BĐS", "Thép") — bảng Xếp hạng và Multi Chart sẽ nhóm cổ phiếu theo đúng ngành đó.',
           },
         ],
       },
@@ -129,7 +128,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         content: [
           {
             type: 'paragraph',
-            text: '"★ All Tickers" tổng hợp tất cả mã cổ phiếu từ mọi watchlist (không trùng lặp). Dùng để xem tổng quan thị trường, chạy Screener, hoặc xem Heatmap toàn diện nhất.',
+            text: '"★ All Tickers" tổng hợp tất cả mã cổ phiếu từ mọi watchlist (không trùng lặp). Dùng để xem tổng quan thị trường, hoặc chạy Screener trên toàn bộ mã.',
           },
           {
             type: 'steps',
@@ -381,60 +380,6 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             type: 'tip',
             variant: 'pro',
             text: 'Conviction 3/3 thường có win rate cao hơn 1/3. Theo dõi tab Lịch Sử 1–2 tháng để tìm loại tín hiệu có độ tin cậy cao nhất với danh mục của bạn.',
-          },
-        ],
-      },
-    ],
-  },
-
-  // ─────────────────────────────────────────────────────────
-  {
-    id: 'heatmap',
-    title: 'Market Heatmap',
-    emoji: '🗺️',
-    subsections: [
-      {
-        id: 'heatmap-reading',
-        title: 'Đọc bản đồ nhiệt',
-        content: [
-          {
-            type: 'paragraph',
-            text: 'Heatmap hiển thị toàn bộ cổ phiếu trong All Tickers dưới dạng treemap. Màu sắc thể hiện % thay đổi giá trong ngày, kích thước ô phụ thuộc vào chế độ Size được chọn.',
-          },
-          {
-            type: 'table',
-            headers: ['Màu', '% Thay đổi', 'Ý nghĩa'],
-            rows: [
-              ['🟩🟩 Xanh đậm', '> +4%', 'Tăng mạnh'],
-              ['🟩 Xanh', '+2% → +4%', 'Tăng tốt'],
-              ['🟢 Xanh nhạt', '0 → +2%', 'Tăng nhẹ'],
-              ['⬜ Xám', '~ 0%', 'Đứng giá'],
-              ['🔴 Đỏ nhạt', '0 → -2%', 'Giảm nhẹ'],
-              ['🔴 Đỏ', '-2% → -4%', 'Giảm mạnh'],
-              ['🔴🔴 Đỏ đậm', '< -4%', 'Giảm rất mạnh'],
-            ],
-          },
-          {
-            type: 'tip',
-            variant: 'pro',
-            text: 'Chế độ "Danh mục": ô được nhóm theo tên watchlist của bạn — dễ nhìn thấy sector nào đang dẫn dắt thị trường. Đặt tên watchlist theo ngành để heatmap chính xác nhất.',
-          },
-        ],
-      },
-      {
-        id: 'heatmap-modes',
-        title: 'Các chế độ hiển thị',
-        content: [
-          {
-            type: 'table',
-            headers: ['Chế độ', 'Kích thước ô', 'Dùng khi nào'],
-            rows: [
-              ['Đều', 'Bằng nhau', 'Xem tổng quan đều nhau, không bị bias vốn hoá'],
-              ['Vốn hóa', 'Theo market cap', 'Xem bluechip chiếm bao nhiêu thị trường'],
-              ['Volume', 'Theo volume hôm nay', 'Xem dòng tiền đang tập trung vào đâu'],
-              ['Danh mục', 'Group theo watchlist', 'Xem performance theo sector'],
-              ['Flat', 'Tất cả một level', 'Xem nhanh toàn bộ không phân nhóm'],
-            ],
           },
         ],
       },

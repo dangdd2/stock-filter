@@ -5,6 +5,7 @@ import { findOpportunities, SETUPS, SETUP_INFO, STATUSES, type Opportunity, type
 import { getSector } from '@/lib/sectors';
 import SetupDetail from '@/components/SetupDetail';
 import SetupIcon from '@/components/SetupIcon';
+import AiTradePanel from '@/components/AiTradePanel';
 import type { StockIndicatorResult } from '@/types';
 
 const KEY = 'opportunity-follow';
@@ -21,7 +22,7 @@ const Count = ({ n, on }: { n: number; on: boolean }) => (
 );
 const chip = (on: boolean) => `px-3 py-1.5 rounded-lg border text-xs font-semibold ${on ? 'border-violet-500 bg-violet-500/15 text-violet-300' : 'border-slate-700 text-slate-300 hover:bg-slate-800'}`;
 
-export default function OpportunityPanel({ data, onTickerClick }: { data: StockIndicatorResult[]; onTickerClick: (t: string) => void }) {
+function SetupsView({ data, onTickerClick }: { data: StockIndicatorResult[]; onTickerClick: (t: string) => void }) {
   const [query, setQuery] = useState('');
   const [sector, setSector] = useState('');
   const [setup, setSetup] = useState<SetupType | null>(null);
@@ -129,6 +130,19 @@ export default function OpportunityPanel({ data, onTickerClick }: { data: StockI
           </aside>
         )}
       </div>
+    </div>
+  );
+}
+
+export default function OpportunityPanel(props: { data: StockIndicatorResult[]; onTickerClick: (t: string) => void }) {
+  const [view, setView] = useState<'setup' | 'ai'>('setup');
+  return (
+    <div className="space-y-3">
+      <div className="inline-flex gap-1 rounded-xl border border-slate-700 p-1">
+        <button aria-pressed={view === 'setup'} onClick={() => setView('setup')} className={chip(view === 'setup')}>Thiết lập</button>
+        <button aria-pressed={view === 'ai'} onClick={() => setView('ai')} className={chip(view === 'ai')}>AI Mua/Bán</button>
+      </div>
+      {view === 'setup' ? <SetupsView {...props} /> : <AiTradePanel {...props} />}
     </div>
   );
 }

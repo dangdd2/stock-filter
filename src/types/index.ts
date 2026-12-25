@@ -49,6 +49,8 @@ export interface StockIndicatorResult {
   closes6m?: number[];
   highs6m?: number[];
   lows6m?: number[];
+  volumes6m?: number[];
+  times6m?: number[];
   change?: number | null;
   changePct?: number | null;
   change1w?: number | null;

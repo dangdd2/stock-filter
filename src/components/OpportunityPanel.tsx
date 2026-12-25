@@ -14,6 +14,11 @@ const BADGE: Record<Status, string> = {
   forming: 'bg-blue-500/15 text-blue-400', near: 'bg-amber-500/15 text-amber-400', fired: 'bg-emerald-500/15 text-emerald-400',
   retest: 'bg-violet-500/15 text-violet-400', ran: 'bg-rose-500/15 text-rose-400',
 };
+// ô số trên thẻ trạng thái: nền đặc, chữ trắng (dùng style để theme sáng không đổi màu)
+const COUNT_BG: Record<Status | 'all', string> = { all: '#5b616e', forming: '#3a6394', near: '#54431f', fired: '#11602f', retest: '#73668f', ran: '#935f5f' };
+const Count = ({ n, on }: { n: number; on: boolean }) => (
+  <span className={`min-w-7 px-1.5 py-0.5 rounded-md text-center text-xs font-bold tabular-nums ${on ? 'bg-violet-500/30' : 'bg-slate-700/70'}`}>{n}</span>
+);
 const chip = (on: boolean) => `px-3 py-1.5 rounded-lg border text-xs font-semibold ${on ? 'border-violet-500 bg-violet-500/15 text-violet-300' : 'border-slate-700 text-slate-300 hover:bg-slate-800'}`;
 
 export default function OpportunityPanel({ data, onTickerClick }: { data: StockIndicatorResult[]; onTickerClick: (t: string) => void }) {
@@ -51,10 +56,10 @@ export default function OpportunityPanel({ data, onTickerClick }: { data: StockI
           <option value="">Tất cả ngành</option>
           {sectors.map(s => <option key={s}>{s}</option>)}
         </select>
-        <button onClick={() => setSetup(null)} className={chip(!setup)}>Tất cả thiết lập {base.length}</button>
+        <button onClick={() => setSetup(null)} className={`${chip(!setup)} flex items-center gap-2`}>Tất cả thiết lập <Count n={base.length} on={!setup} /></button>
         {(Object.keys(SETUPS) as SetupType[]).map((t, i) => (
           <span key={t} className="relative group">
-            <button onClick={() => setSetup(t)} aria-describedby={`tip-${t}`} className={`${chip(setup === t)} flex items-center gap-1.5`}><SetupIcon type={t} />{SETUPS[t]} {base.filter(o => o.type === t).length}</button>
+            <button onClick={() => setSetup(t)} aria-describedby={`tip-${t}`} className={`${chip(setup === t)} flex items-center gap-1.5`}><SetupIcon type={t} />{SETUPS[t]}<Count n={base.filter(o => o.type === t).length} on={setup === t} /></button>
             <span id={`tip-${t}`} role="tooltip" className={`invisible group-hover:visible group-focus-within:visible absolute top-full mt-1 z-30 w-80 max-w-[80vw] rounded-lg border border-slate-700 bg-slate-800 p-3 text-xs leading-relaxed text-slate-200 shadow-xl ${i < 4 ? 'left-0' : 'right-0'}`}>{SETUP_INFO[t]}</span>
           </span>
         ))}
@@ -65,10 +70,10 @@ export default function OpportunityPanel({ data, onTickerClick }: { data: StockI
           const list = bySetup.filter(o => !s || o.status === s);
           const fresh = list.filter(o => o.isNew).length;
           return (
-            <button key={s ?? 'all'} onClick={() => setStatus(s)} className={`flex items-center justify-between text-left rounded-xl border p-3 ${status === s ? 'border-slate-300 bg-slate-800' : 'border-slate-700'}`}>
+            <button key={s ?? 'all'} onClick={() => setStatus(s)} className={`flex items-center justify-between gap-2 text-left rounded-xl border px-4 py-3 ${status === s ? 'border-2 border-slate-400 bg-slate-700/60' : 'border-slate-700'} ${list.length ? '' : 'opacity-45'}`}>
               <span><span className="block text-sm font-bold">{s ? STATUSES[s] : 'Tất cả trạng thái'}</span>
                 <span className="text-xs text-slate-500">{fresh ? `${fresh} mã mới` : 'không có mã mới'}</span></span>
-              <span className={`text-xl font-bold rounded-lg px-2.5 py-1 ${s ? BADGE[s] : 'bg-slate-700'}`}>{list.length}</span>
+              <span className="min-w-11 rounded-lg px-2.5 py-1 text-center text-2xl font-extrabold leading-8 tabular-nums" style={{ background: COUNT_BG[s ?? 'all'], color: list.length ? '#fff' : '#cbb58a' }}>{list.length}</span>
             </button>
           );
         })}

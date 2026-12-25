@@ -23,7 +23,7 @@ function analyze(o: Opportunity, bars: Bar[]) {
 
   const from = off + o.from;
   const hit = o.fired === undefined ? find(from, b => b.close > o.entry) : o.fired < 0 ? -1 : off + o.fired;
-  const smc = o.type === 'choch' || o.type === 'bos';
+  const smc = o.type === 'choch' || o.type === 'bos' || o.type === 'hl';
   const zoneAt = o.type === 'choch' ? off + o.points[1].index : smc ? from : -1;
   const zone = bars[zoneAt];
   const touch = zone ? find(o.type === 'choch' ? from : zoneAt + 3, b => b.low <= zone.high) : -1;
@@ -109,7 +109,7 @@ function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<type
           <text x={Math.min(W - 25, Math.max(25, x(p.i)))} y={y(p.price) + (p.type === 'high' ? -7 : 14)} textAnchor="middle">{p.name}</text>
         </g>
       ))}
-      {(o.type === 'choch' || o.type === 'bos') && swings.slice(-7).filter(s => !points.some(p => p.i === s.index)).map(s => (
+      {(o.type === 'choch' || o.type === 'bos' || o.type === 'hl') && swings.slice(-7).filter(s => !points.some(p => p.i === s.index)).map(s => (
         <g key={s.index + s.type} fill={s.up ? '#22c55e' : '#ef4444'}>
           <circle cx={x(s.index)} cy={y(s.price)} r="3" />
           <text x={x(s.index)} y={y(s.price) + (s.type === 'high' ? -6 : 13)} textAnchor="middle">{s.label}</text>
@@ -143,7 +143,7 @@ export default function SetupDetail({ o }: { o: Opportunity }) {
   const plan = [
     [`Điểm mua ${fired ? '(đã kích hoạt)' : '(chờ kích hoạt)'}`, k(o.entry), 'text-amber-400'],
     ['Điểm cắt lỗ (huỷ mẫu hình)', `${k(o.stop)} (${sign(o.lossPct)})`, 'text-rose-400'],
-    [`Điểm chốt lời${o.type === 'bos' || (o.type === 'choch' && Math.abs(o.rr - 3) < 0.05) ? ' (gấp 3 rủi ro)' : o.type === 'choch' ? ' (kháng cự gần nhất)' : ''}`, `${k(o.target)} (${sign(o.gainPct)})`, 'text-emerald-400'],
+    [`Điểm chốt lời${o.type === 'bos' || o.type === 'hl' || (o.type === 'choch' && Math.abs(o.rr - 3) < 0.05) ? ' (gấp 3 rủi ro)' : o.type === 'choch' ? ' (kháng cự gần nhất)' : ''}`, `${k(o.target)} (${sign(o.gainPct)})`, 'text-emerald-400'],
     ['Lợi nhuận còn lại', sign(o.remainPct), 'text-emerald-400'],
     ['Tỷ lệ R:R', `1 : ${o.rr.toFixed(1)}`, 'text-emerald-400'],
   ];

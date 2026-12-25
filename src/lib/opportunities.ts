@@ -2,10 +2,11 @@
 import { findPivots, type Pivot } from '@/lib/patternRecognition';
 import type { StockIndicatorResult } from '@/types';
 
-export const SETUPS = { choch: 'SMC CHoCH', bos: 'SMC BOS', double: 'Hai đáy', triple: 'Ba đáy', round: 'Đáy tròn', triangle: 'Tam giác giảm', wedge: 'Nêm giảm' };
+export const SETUPS = { choch: 'SMC CHoCH', hl: 'CHoCH → HL', bos: 'SMC BOS', double: 'Hai đáy', triple: 'Ba đáy', round: 'Đáy tròn', triangle: 'Tam giác giảm', wedge: 'Nêm giảm' };
 /** Chú thích hiển thị khi rê chuột: phải khớp với quy tắc trong detect(). */
 export const SETUP_INFO: Record<keyof typeof SETUPS, string> = {
   choch: 'SMC Mua - CHoCH (Change of Character, đổi tính chất): giá đóng cửa phá đỉnh thấp dần. Trong 20 phiên, giá về chạm vùng mua (order block) rồi đóng cửa trên đỉnh vùng thì kích hoạt, mua ở giá đóng cửa; cắt lỗ ở đáy vùng, chốt lời ở kháng cự gần nhất (không có thì gấp 3 lần rủi ro).',
+  hl: 'CHoCH → HL: đang giảm, giá vượt đỉnh thấp dần rồi lùi về tạo đáy cao hơn (HL). Đóng cửa vượt đỉnh ngay trước HL thì kích hoạt; cắt lỗ ở đáy HL, chốt lời gấp 3 lần rủi ro.',
   bos: 'SMC Mua - BOS (Break of Structure, phá cấu trúc): xu hướng tăng với đỉnh và đáy cùng cao dần. Đóng cửa vượt đỉnh trước thì kích hoạt; cắt lỗ ở đáy gần nhất, chốt lời gấp 3 lần rủi ro.',
   double: 'Hai đáy (W): hai đáy lệch không quá 3,5%, cách nhau ít nhất 10 phiên. Đóng cửa vượt đỉnh giữa (neckline) thì kích hoạt; cắt lỗ dưới đáy, mục tiêu bằng neckline cộng chiều cao mẫu hình.',
   triple: 'Ba đáy: ba đáy lệch không quá 3,5%, trải dài ít nhất 20 phiên. Đóng cửa vượt neckline thì kích hoạt; cắt lỗ dưới đáy, mục tiêu bằng neckline cộng chiều cao mẫu hình.',
@@ -59,6 +60,15 @@ function detect(c: number[], h: number[], l: number[]): Raw[] {
     if (stop < entry) out.push({ type: 'choch', entry, stop, target, from: brk, fired,
       points: [{ ...lh, label: 'LH' }, { index: ob, price: stop, type: 'low', label: 'Vùng mua' }] });
     break;
+  }
+
+  // CHoCH → HL: phá đỉnh thấp dần rồi tạo đáy cao hơn
+  if (l2 && l2.price > l1.price) {
+    const before = H.filter(p => p.index < l1.index).slice(-2);
+    const top = H.filter(p => p.index > l1.index && p.index < l2.index).pop();
+    if (before.length === 2 && top && before[1].price < before[0].price && top.price > before[1].price)
+      add('hl', top.price, l2.price, top.price + 3 * (top.price - l2.price), l2.index,
+        [{ ...l1, label: 'Đáy' }, { ...top, label: 'Đỉnh CHoCH' }, { ...l2, label: 'HL' }]);
   }
 
   // Hai đáy / Ba đáy: các đáy ngang nhau, neckline là đỉnh cao nhất ở giữa

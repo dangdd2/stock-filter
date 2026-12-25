@@ -12,14 +12,13 @@ const pct = (d: StockIndicatorResult) => d.changePct ?? 0;
 /** Dải tóm tắt thị trường, cùng cách tính với "Nhịp đập TT". */
 export default function MarketBar({ data, children }: { data: StockIndicatorResult[]; children: ReactNode }) {
   const m = useMemo(() => {
-    const rows = data.filter(d => !d.error && d.price > 0 && d.volume > 0);
+    const rows = data.filter(d => !d.error && d.price > 0);
     if (!rows.length) return null;
     const health = marketHealth(rows, 1)[0];
-    const sectors = SECTORS.flatMap(name => {
+    const sectors = SECTORS.map(name => {
       const list = rows.filter(d => getSector(d.ticker) === name);
-      if (!list.length) return [];
       const up = list.filter(d => pct(d) > 0).length, down = list.filter(d => pct(d) < 0).length;
-      return [{ name, up, down, flat: list.length - up - down, avg: list.reduce((s, d) => s + pct(d), 0) / list.length }];
+      return { name, up, down, flat: list.length - up - down, avg: list.length ? list.reduce((s, d) => s + pct(d), 0) / list.length : null };
     });
     return {
       trend: rows.filter(d => pct(d) > 0).length - rows.filter(d => pct(d) < 0).length,
@@ -33,16 +32,16 @@ export default function MarketBar({ data, children }: { data: StockIndicatorResu
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-700 bg-slate-800/40 px-3 py-2 text-sm text-slate-400">
       {children}
-      {m && trend && <>
+      {!m || !trend ? <span role="status">Đang tải dữ liệu thị trường...</span> : <>
         <span className="flex items-center gap-2"><span className={`w-2.5 h-2.5 rounded-full ${trend[2]}`} />Xu hướng: <b className={trend[1]}>{trend[0]}</b></span>
         <span>Tâm lý <b className="text-slate-100">{m.mood < 25 ? 'Rất sợ hãi' : m.mood < 45 ? 'Sợ hãi' : m.mood <= 55 ? 'Trung tính' : m.mood <= 75 ? 'Hưng phấn' : 'Rất hưng phấn'}</b></span>
         <span>Rủi ro <b className="text-slate-100">{m.risk < 0.3 ? 'Rủi ro thấp' : m.risk < 0.7 ? 'Rủi ro vừa' : 'Rủi ro cao'}</b></span>
         <span>Ngày phân phối <b className="text-rose-500">{m.days ?? '—'}</b></span>
-        {m.sectors.length > 0 && <span className="flex flex-wrap items-center gap-2 border-l border-slate-700 pl-5">
+        <span className="flex flex-wrap items-center gap-2 border-l border-slate-700 pl-5">
           <b className="text-slate-100">Ngành</b>
           {m.sectors.map(s => (
             <span key={s.name} title={`${s.up} tăng, ${s.flat} đứng, ${s.down} giảm`} className="flex items-center gap-2 rounded-md border border-slate-700 px-2 py-1 text-xs font-semibold text-slate-100">
-              {s.name} <span className={s.avg < 0 ? 'text-rose-500' : 'text-emerald-400'}>{s.avg > 0 ? '+' : ''}{s.avg.toFixed(2)}%</span>
+              {s.name} <span className={(s.avg ?? 0) < 0 ? 'text-rose-500' : 'text-emerald-400'}>{s.avg == null ? '—' : `${s.avg > 0 ? '+' : ''}${s.avg.toFixed(2)}%`}</span>
               <span aria-hidden="true" className="flex w-10 h-1.5 overflow-hidden rounded-full">
                 <span className="bg-emerald-500" style={{ flexGrow: s.up }} />
                 <span className="bg-amber-400" style={{ flexGrow: s.flat }} />
@@ -50,7 +49,7 @@ export default function MarketBar({ data, children }: { data: StockIndicatorResu
               </span>
             </span>
           ))}
-        </span>}
+        </span>
       </>}
     </div>
   );

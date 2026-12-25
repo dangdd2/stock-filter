@@ -191,7 +191,10 @@ export default function AiChatPanel({ watchlistTickers, activeTicker }: Props) {
         signal: abortRef.current.signal,
       });
 
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error ?? `HTTP ${res.status}`);
+      }
 
       const reader = res.body!.getReader();
       const decoder = new TextDecoder();
@@ -227,7 +230,7 @@ export default function AiChatPanel({ watchlistTickers, activeTicker }: Props) {
       if ((e as Error).name === 'AbortError') return;
       setMessages(prev => prev.map(m =>
         m.id === assistantId
-          ? { ...m, content: '⚠ Lỗi kết nối. Vui lòng thử lại.', loading: false }
+          ? { ...m, content: `⚠ Lỗi: ${(e as Error).message.slice(0, 300)}`, loading: false }
           : m
       ));
     } finally {

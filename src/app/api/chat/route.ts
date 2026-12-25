@@ -305,12 +305,15 @@ export async function POST(req: NextRequest) {
 
     // Stream response
     const stream = await groq.chat.completions.create({
-      model: 'llama-3.3-70b-versatile',
+      // llama-3.3-70b-versatile đã bị Groq tắt từ 16/08/2026 (gói free/developer)
+      model: 'openai/gpt-oss-120b',
       messages: [
         { role: 'system', content: systemWithContext },
         ...messages.slice(-12), // keep last 12 turns for context window
       ],
-      max_tokens: 1800,
+      // model có suy luận: token suy luận cũng tính vào giới hạn này
+      max_completion_tokens: 3000,
+      reasoning_effort: 'low',
       temperature: 0.4,
       stream: true,
     });

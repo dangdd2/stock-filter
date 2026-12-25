@@ -110,7 +110,8 @@ export default function OpportunityPanel({ data, onTickerClick }: { data: StockI
             {[['HH', 'Higher High: đỉnh cao hơn đỉnh trước'], ['HL', 'Higher Low: đáy cao hơn đáy trước'],
               ['LH', 'Lower High: đỉnh thấp hơn đỉnh trước'], ['LL', 'Lower Low: đáy thấp hơn đáy trước'],
               ['CHoCH', 'Change of Character: dấu hiệu đầu tiên đảo chiều'], ['BOS', 'Break of Structure: phá đỉnh, tiếp diễn xu hướng'],
-              ['OB', 'Order Block: vùng mua'], ['FVG', 'Fair Value Gap: khoảng trống giá chưa lấp']].map(([term, text]) => (
+              ['OB', 'Order Block: vùng mua'], ['FVG', 'Fair Value Gap: khoảng trống giá chưa lấp'],
+              ['SMC', 'Smart Money Concepts: phân tích cấu trúc đỉnh đáy để đọc dấu vết dòng tiền lớn']].map(([term, text]) => (
               <div key={term} className="flex gap-2"><dt className="w-12 shrink-0 font-bold text-slate-200">{term}</dt><dd>{text}</dd></div>
             ))}
           </dl>

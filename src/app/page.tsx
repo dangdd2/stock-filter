@@ -23,7 +23,6 @@ import ManageModal        from '@/components/watchlist/ManageModal';
 import AiPanel            from '@/components/AiPanel';
 import SmartAlertsPanel         from '@/components/SmartAlertsPanel';
 import MultiChart               from '@/components/MultiChart';
-import PatternRecognitionPanel  from '@/components/PatternRecognitionPanel';
 import SectorAnalysis            from '@/components/SectorAnalysis';
 import MarketSentimentPanel       from '@/components/MarketSentimentPanel';
 import MarketNewsPanel           from '@/components/MarketNewsPanel';
@@ -38,7 +37,7 @@ import RankingBoard              from '@/components/RankingBoard';
 import { BarChart2, X } from 'lucide-react';
 
 // Các tab đọc dữ liệu cả rổ (allData): Refresh / tự làm mới phải tải lại cả rổ, không chỉ watchlist đang chọn
-const MASTER_TABS: ActiveTab[] = ['ranking', 'sentiment', 'patterns', 'multicharts', 'screener', 'moneyflow', 'overview', 'opportunity', 'strength'];
+const MASTER_TABS: ActiveTab[] = ['ranking', 'sentiment', 'multicharts', 'screener', 'moneyflow', 'overview', 'opportunity', 'strength'];
 
 export default function Home() {
   const wl = useWatchlists();
@@ -152,7 +151,6 @@ export default function Home() {
         {activeTab === 'overview' && <OverviewDashboard data={allData} onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'sentiment' && <MarketSentimentPanel data={allData} />}
         {activeTab === 'news' && <MarketNewsPanel />}
-        {activeTab === 'patterns' && <PatternRecognitionPanel data={allData} onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'sector' && <SectorAnalysis onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'multicharts' && <MultiChart data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'alerts' && (

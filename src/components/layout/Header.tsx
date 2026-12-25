@@ -26,7 +26,7 @@ interface TabGroup { title: string; tabs: TabDef[] }
 
 export type ActiveTab =
   | 'watchlist' | 'history' | 'screener' | 'alerts' | 'multicharts'
-  | 'patterns' | 'sector' | 'news' | 'sentiment' | 'ranking' | 'moneyflow' | 'overview' | 'opportunity' | 'gold' | 'strength' | 'events';
+  | 'sector' | 'news' | 'sentiment' | 'ranking' | 'moneyflow' | 'overview' | 'opportunity' | 'gold' | 'strength' | 'events';
 
 interface Props {
   activeTab: ActiveTab;
@@ -98,7 +98,6 @@ export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHi
   const moreGroups: TabGroup[] = [
     { title: 'Phân tích', tabs: [
       { id: 'sentiment',   label: 'Cảm Biến TT',  icon: <Radar size={13}/>,             tone: 'amber'  },
-      { id: 'patterns',    label: 'Patterns',     icon: <SlidersHorizontal size={13}/>, tone: 'violet' },
       { id: 'multicharts', label: 'Multi Chart',  icon: <LayoutGrid size={13}/>,        tone: 'cyan'   },
     ]},
     { title: 'Khác', tabs: [

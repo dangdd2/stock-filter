@@ -5,6 +5,7 @@ import { findOpportunities, SETUPS, SETUP_INFO, STATUSES, type Opportunity, type
 import { getSector } from '@/lib/sectors';
 import SetupDetail from '@/components/SetupDetail';
 import SetupIcon from '@/components/SetupIcon';
+import MarketBar from '@/components/MarketBar';
 import AiTradePanel from '@/components/AiTradePanel';
 import type { StockIndicatorResult } from '@/types';
 
@@ -138,10 +139,14 @@ export default function OpportunityPanel(props: { data: StockIndicatorResult[]; 
   const [view, setView] = useState<'setup' | 'ai'>('setup');
   return (
     <div className="space-y-3">
-      <div className="inline-flex gap-1 rounded-xl border border-slate-700 p-1">
-        <button aria-pressed={view === 'setup'} onClick={() => setView('setup')} className={chip(view === 'setup')}>Thiết lập</button>
-        <button aria-pressed={view === 'ai'} onClick={() => setView('ai')} className={chip(view === 'ai')}>AI Mua/Bán</button>
-      </div>
+      <MarketBar data={props.data}>
+        <div className="inline-flex gap-1 rounded-xl border border-slate-700 bg-slate-800 p-1">
+          {([['setup', 'Thiết lập'], ['ai', 'AI Mua/Bán']] as const).map(([id, label]) => (
+            <button key={id} aria-pressed={view === id} onClick={() => setView(id)}
+              className={`rounded-lg border px-3 py-1 text-sm font-semibold ${view === id ? 'border-violet-500 text-violet-300' : 'border-transparent text-slate-400 hover:text-slate-200'}`}>{label}</button>
+          ))}
+        </div>
+      </MarketBar>
       {view === 'setup' ? <SetupsView {...props} /> : <AiTradePanel {...props} />}
     </div>
   );

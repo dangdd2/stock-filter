@@ -26,7 +26,7 @@ function Gauge({ title, ratio, value, note, color }: { title: string; ratio: num
 }
 
 /** Ngày phân phối tính trên rổ theo dõi: giá giảm ≥ 0,2% (theo trọng số giá trị) và giá trị khớp cao hơn phiên trước. */
-function distributionDays(data: StockIndicatorResult[], sessions = 25): number | null {
+export function distributionDays(data: StockIndicatorResult[], sessions = 25): number | null {
   const usable = data.filter(d => (d.closes60d?.length ?? 0) > sessions + 1 && (d.volumes60d?.length ?? 0) > sessions + 1);
   if (!usable.length) return null;
   let count = 0;

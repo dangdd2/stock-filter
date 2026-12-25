@@ -119,6 +119,9 @@ function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<type
         <text x={x(a.choch)} y={y(a.lh) - 3} fill="#22c55e" stroke="none">CHoCH</text></g>}
       {a.hit >= start && <g><line x1={x(a.hit)} x2={x(a.hit)} y1="12" y2="320" stroke="#a78bfa" strokeDasharray="3 3" />
         <text x={x(a.hit)} y="9" textAnchor="middle" fill="#a78bfa">Kích hoạt</text></g>}
+      {a.hit >= start && bars[a.hit] &&
+        // mũi tên xanh chỉ lên, ngay dưới đáy nến kích hoạt
+        <path d={`M${x(a.hit)},${y(bars[a.hit].low) + 4}l5,7h-3v7h-4v-7h-3z`} fill="#22c55e" />}
     </svg>
   );
 }

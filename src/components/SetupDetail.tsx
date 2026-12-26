@@ -43,7 +43,7 @@ function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<type
   const start = Math.max(0, Math.min(bars.length - 110, points[0].i - 8));
   const view = bars.slice(start);
   const closes = bars.map(b => b.close);
-  const all = [...view.flatMap(b => [b.high, b.low]), o.target, o.stop];
+  const all = [...view.flatMap(b => [b.high, b.low]), o.target, o.stop, ...(o.box ? [o.box.hi, o.box.lo] : [])];
   const min = Math.min(...all), max = Math.max(...all);
   const W = 330, step = (W - 40) / view.length;
   const x = (i: number) => (i - start) * step + step / 2;
@@ -77,6 +77,10 @@ function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<type
       ))}
       <rect x={x(bars.length - 1)} y={y(o.target)} width={W - x(bars.length - 1)} height={y(o.entry) - y(o.target)} fill="#10b98122" />
       <text x={W - 2} y={y(o.target) - 4} textAnchor="end" fill="#10b981">Chốt lời mục tiêu</text>
+      {o.box && <g>
+        <rect x={Math.max(0, x(a.off + o.box.from))} y={y(o.box.hi)} width={Math.max(0, x(a.off + o.box.to) - Math.max(0, x(a.off + o.box.from)))} height={y(o.box.lo) - y(o.box.hi)} fill="#3b82f61f" stroke="#3b82f6" strokeDasharray="4 3" />
+        <text x={Math.max(0, x(a.off + o.box.from)) + 3} y={y(o.box.hi) - 3} fill="#60a5fa">{o.box.label}</text>
+      </g>}
       {a.zone && a.zoneAt >= start && <g>
         <rect x={x(a.zoneAt)} y={y(a.zone.high)} width={x(bars.length - 1) - x(a.zoneAt)} height={y(a.zone.low) - y(a.zone.high)} fill="#8b5cf62e" stroke="#8b5cf6" />
         <text x={x(a.zoneAt) + 3} y={y(a.zone.low) - 3} fill="currentColor">OB</text>
@@ -95,6 +99,7 @@ function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<type
       <polyline points={path(sma(bars.map(b => b.volume), 20), vy)} fill="none" stroke="#eab308" />
       {o.type === 'round' && points.length === 2
         ? <path d={`M${x(points[0].i)},${y(points[0].price)} Q${x(points[0].i)},${y(points[1].price)} ${x(points[1].i)},${y(points[1].price)} T${x(bars.length - 1)},${y(closes[closes.length - 1])}`} fill="none" stroke="#60a5fa" strokeWidth="1.5" />
+        : o.type === 'base' || o.type === 'ai' ? null
         : <polyline points={points.map(p => `${x(p.i)},${y(p.price)}`).join(' ')} fill="none" stroke="#60a5fa" strokeWidth="1.5" />}
       {(o.type === 'triangle' || o.type === 'wedge') && (['high', 'low'] as const).map(type => {
         const edge = points.filter(p => p.type === type && p.name !== 'Chân sóng');
@@ -144,14 +149,15 @@ export default function SetupDetail({ o }: { o: Opportunity }) {
   const fired = o.status === 'fired' || o.status === 'retest' || o.status === 'ran';
 
   const plan = [
-    [`Điểm mua ${fired ? '(đã kích hoạt)' : '(chờ kích hoạt)'}`, k(o.entry), 'text-amber-400'],
+    [`${o.type === 'wyckoff' ? 'LPS thăm dò' : o.type === 'ai' ? 'Giá vốn' : 'Điểm mua'} ${fired ? '(đã kích hoạt)' : '(chờ kích hoạt)'}`, k(o.entry), 'text-amber-400'],
     ['Điểm cắt lỗ (huỷ mẫu hình)', `${k(o.stop)} (${sign(o.lossPct)})`, 'text-rose-400'],
-    [`Điểm chốt lời${o.type === 'bos' || o.type === 'hl' || (o.type === 'choch' && Math.abs(o.rr - 3) < 0.05) ? ' (gấp 3 rủi ro)' : o.type === 'choch' ? ' (kháng cự gần nhất)' : ''}`, `${k(o.target)} (${sign(o.gainPct)})`, 'text-emerald-400'],
+    [`Điểm chốt lời${o.type === 'bos' || o.type === 'hl' || (o.type === 'choch' && Math.abs(o.rr - 3) < 0.05) ? ' (gấp 3 rủi ro)' : o.type === 'choch' ? ' (kháng cự gần nhất)' : o.type === 'wyckoff' ? ' (đỉnh chân sóng)' : o.type === 'base' ? ' (chiều cao nền)' : ''}`, `${k(o.target)} (${sign(o.gainPct)})`, 'text-emerald-400'],
+    ...(o.type === 'wyckoff' && o.box ? [['SOS (vượt đỉnh nền)', k(o.box.hi), 'text-blue-400']] : []),
     ['Lợi nhuận còn lại', sign(o.remainPct), 'text-emerald-400'],
     ['Tỷ lệ R:R', `1 : ${o.rr.toFixed(1)}`, 'text-emerald-400'],
   ];
   if (bars) {
-    const { win, total } = hitRate(o.type, bars.map(b => b.close), bars.map(b => b.high), bars.map(b => b.low));
+    const { win, total } = hitRate(o.type, bars.map(b => b.close), bars.map(b => b.high), bars.map(b => b.low), bars.map(b => b.volume));
     // dưới 5 lệnh thì phần trăm dễ gây hiểu nhầm, chỉ ghi số lần
     plan.push(['Tỷ lệ đạt mục tiêu (lịch sử mã này)',
       total >= 5 ? `${Math.round(win / total * 100)}% (${win}/${total})` : total ? `${win}/${total} lần, mẫu quá ít` : 'Chưa có mẫu', 'text-slate-300']);
@@ -162,7 +168,7 @@ export default function SetupDetail({ o }: { o: Opportunity }) {
     if (a.zone) events.push(['Vùng mua', a.zoneAt, `${k(a.zone.low)} tới ${k(a.zone.high)}`]);
     else o.points.forEach(p => events.push([p.label ?? (p.type === 'high' ? 'Đỉnh' : 'Đáy'), a.off + p.index, k(p.price)]));
     if (a.touch >= 0) events.push(['Chạm vùng mua', a.touch, '']);
-    if (a.hit >= 0) events.push(['Kích hoạt', a.hit, k(o.entry)]);
+    if (a.hit >= 0 && o.type !== 'ai') events.push(['Kích hoạt', a.hit, k(o.entry)]);
     events.sort((p, q) => p[1] - q[1]);
   }
 

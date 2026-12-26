@@ -1,10 +1,14 @@
 // Các thiết lập MUA (long) trên nến ngày: điểm kích hoạt, cắt lỗ, mục tiêu, trạng thái
 import { findPivots, type Pivot } from '@/lib/patternRecognition';
+import { runAiTrades } from '@/lib/aiTrades';
 import type { StockIndicatorResult } from '@/types';
 
-export const SETUPS = { choch: 'SMC CHoCH', hl: 'CHoCH → HL', bos: 'SMC BOS', double: 'Hai đáy', triple: 'Ba đáy', round: 'Đáy tròn', triangle: 'Tam giác giảm', wedge: 'Nêm giảm' };
+export const SETUPS = { base: 'Bứt phá nền giá', ai: 'AI Mua/Bán', wyckoff: 'Wyckoff ngày', choch: 'SMC CHoCH', hl: 'CHoCH → HL', bos: 'SMC BOS', double: 'Hai đáy', triple: 'Ba đáy', round: 'Đáy tròn', triangle: 'Tam giác giảm', wedge: 'Nêm giảm' };
 /** Chú thích hiển thị khi rê chuột: phải khớp với quy tắc trong detect(). */
 export const SETUP_INFO: Record<keyof typeof SETUPS, string> = {
+  base: 'Bứt phá nền giá: giá đi ngang 25–60 phiên, biên độ giá đóng cửa 8–25%. Đóng cửa vượt đỉnh nền với khối lượng từ 1,5 lần trung bình 20 phiên thì kích hoạt; cắt lỗ 7%, mục tiêu bằng đỉnh nền cộng chiều cao nền.',
+  ai: 'AI Mua/Bán: vị thế đang mở theo bộ quy tắc ở tab AI Mua/Bán (vượt đỉnh 20 phiên, trên MA50, khối lượng lớn). Điểm mua là giá vốn; cắt lỗ 7%, mục tiêu 15%. Vị thế đã bán thì không còn hiện.',
+  wyckoff: 'Wyckoff ngày (tích lũy): sau đợt giảm có đáy bán tháo (SC) và nhịp hồi tự nhiên (AR), tìm đáy LPS cao hơn SC với khối lượng cạn. Đóng cửa vượt đỉnh nến LPS thì mua thăm dò; giá vượt đỉnh nền (AR) là SOS. Cắt lỗ ở đáy LPS, mục tiêu là đỉnh chân sóng.',
   choch: 'SMC Mua - CHoCH (Change of Character, đổi tính chất): giá đóng cửa phá đỉnh thấp dần. Trong 20 phiên, giá về chạm vùng mua (order block) rồi đóng cửa trên đỉnh vùng thì kích hoạt, mua ở giá đóng cửa; cắt lỗ ở đáy vùng, chốt lời ở kháng cự gần nhất (không có thì gấp 3 lần rủi ro).',
   hl: 'CHoCH → HL: đang giảm, giá vượt đỉnh thấp dần rồi lùi về tạo đáy cao hơn (HL). Đóng cửa vượt đỉnh ngay trước HL thì kích hoạt; cắt lỗ ở đáy HL, chốt lời gấp 3 lần rủi ro.',
   bos: 'SMC Mua - BOS (Break of Structure, phá cấu trúc): xu hướng tăng với đỉnh và đáy cùng cao dần. Đóng cửa vượt đỉnh trước thì kích hoạt; cắt lỗ ở đáy gần nhất, chốt lời gấp 3 lần rủi ro.',
@@ -18,13 +22,78 @@ export const STATUSES = { forming: 'Đang hình thành', near: 'Sát điểm kí
 export type SetupType = keyof typeof SETUPS;
 export type Status = keyof typeof STATUSES;
 
-interface Raw { type: SetupType; entry: number; stop: number; target: number; from: number; points: (Pivot & { label?: string })[]; fired?: number /* phiên kích hoạt, -1 = chưa */ }
+interface Raw { type: SetupType; entry: number; stop: number; target: number; from: number; points: (Pivot & { label?: string })[]; fired?: number /* phiên kích hoạt, -1 = chưa */; box?: { from: number; to: number; hi: number; lo: number; label: string } }
 export interface Opportunity extends Raw {
   ticker: string; item: StockIndicatorResult; status: Status; isNew: boolean;
   lossPct: number; gainPct: number; rr: number; remainPct: number;
 }
 
-function detect(c: number[], h: number[], l: number[]): Raw[] {
+const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / (v.length || 1);
+
+/** Nền giá kết thúc ngay trước phiên `end`: lấy đoạn dài nhất còn đủ hẹp. */
+function baseBefore(c: number[], end: number) {
+  for (let len = Math.min(60, end); len >= 25; len--) {
+    const part = c.slice(end - len, end);
+    const hi = Math.max(...part), lo = Math.min(...part), depth = (hi - lo) / lo;
+    // đi ngang: trung bình hai nửa nền lệch không quá 5% (loại đoạn đang dốc lên/xuống)
+    const flat = Math.abs(mean(part.slice(len >> 1)) / mean(part.slice(0, len >> 1)) - 1) <= 0.05;
+    if (depth >= 0.08 && depth <= 0.25 && flat) return { from: end - len, to: end - 1, hi, lo, label: 'Nền giá' };
+  }
+  return null;
+}
+
+function breakout(c: number[], h: number[], l: number[], v: number[]): Raw | null {
+  const n = c.length;
+  const make = (box: NonNullable<Raw['box']>, from: number, fired: number): Raw => ({
+    type: 'base', entry: box.hi, stop: box.hi * 0.93, target: 2 * box.hi - box.lo, from, fired, box,
+    points: [{ index: box.from + c.slice(box.from, box.to + 1).indexOf(box.lo), price: box.lo, type: 'low', label: 'Đáy nền' },
+      { index: box.from + c.slice(box.from, box.to + 1).indexOf(box.hi), price: box.hi, type: 'high', label: 'Đỉnh nền' }],
+  });
+  for (let j = n - 1; j >= Math.max(25, n - 20); j--) {
+    const box = baseBefore(c, j);
+    if (box && c[j] > box.hi && c[j - 1] <= box.hi && v[j] >= 1.5 * mean(v.slice(Math.max(0, j - 20), j)))
+      return make(box, j - 1, j);
+  }
+  const box = baseBefore(c, n);
+  return box ? make(box, n - 1, -1) : null;
+}
+
+function aiSetup(c: number[], h: number[], v: number[]): Raw | null {
+  const open = runAiTrades(c, h, v, c.map((_, i) => i)).find(t => !t.exit);
+  if (!open) return null;
+  const last = open.buys[open.buys.length - 1].i;
+  return { type: 'ai', entry: open.cost, stop: open.cost * 0.93, target: open.cost * 1.15, from: last - 1, fired: last,
+    points: open.buys.map((b, n) => ({ index: b.i, price: b.price, type: 'low', label: n ? 'Mua thêm' : 'Mua mới' })) };
+}
+
+/** Tích lũy Wyckoff: SC → AR → LPS (mua thăm dò) → SOS. */
+function wyckoff(c: number[], h: number[], l: number[], v: number[]): Raw | null {
+  const n = c.length;
+  const sc = l.indexOf(Math.min(...l));
+  if (sc < 10 || n - sc < 30) return null; // chưa có đoạn giảm trước đó hoặc nền còn quá ngắn
+  const before = h.slice(Math.max(0, sc - 60), sc);
+  const peak = Math.max(...before), peakAt = Math.max(0, sc - 60) + before.indexOf(peak);
+  if (peak < l[sc] * 1.15) return null;
+  const climax = Math.max(...v.slice(sc - 3, sc + 2));
+  if (climax < 1.5 * mean(v.slice(Math.max(0, sc - 23), sc - 3))) return null;
+  const rally = h.slice(sc + 1, sc + 26);
+  const top = Math.max(...rally), ar = sc + 1 + rally.indexOf(top);
+  if (top < l[sc] * 1.08) return null;
+  const lows = findPivots(h, l, 4).filter(p => p.type === 'low' && p.index > ar);
+  // LPS: đáy gần nhất, cao hơn SC, khối lượng cạn so với lúc bán tháo
+  const lps = lows.filter(p => p.price > l[sc] && p.price < top && mean(v.slice(p.index - 2, p.index + 3)) < climax * 0.6).pop();
+  if (!lps) return null;
+  const hit = c.findIndex((x, i) => i > lps.index && x > h[lps.index]);
+  const entry = hit < 0 ? h[lps.index] : c[hit];
+  const target = peak >= entry * 1.1 ? peak : entry + (top - l[sc]);
+  const st = lows.filter(p => p.index < lps.index && p.price < (top + l[sc]) / 2).slice(-2);
+  return { type: 'wyckoff', entry, stop: lps.price * 0.99, target, from: lps.index, fired: hit,
+    box: { from: sc, to: n - 1, hi: top, lo: l[sc], label: 'SOS khi vượt đỉnh nền' },
+    points: [{ index: peakAt, price: peak, type: 'high', label: 'Chân sóng' }, { index: sc, price: l[sc], type: 'low', label: 'SC' },
+      { index: ar, price: top, type: 'high', label: 'AR' }, ...st.map(p => ({ ...p, label: 'ST' })), { ...lps, label: 'LPS' }] };
+}
+
+function detect(c: number[], h: number[], l: number[], v: number[]): Raw[] {
   const pv = findPivots(h, l, 4);
   const H = pv.filter(p => p.type === 'high'), L = pv.filter(p => p.type === 'low');
   const out: Raw[] = [];
@@ -32,6 +101,9 @@ function detect(c: number[], h: number[], l: number[]): Raw[] {
     if (stop < entry && target > entry) out.push({ type, entry, stop, target, from, points });
   };
   const [h1, h2] = H.slice(-2), [l1, l2] = L.slice(-2);
+
+  for (const s of [breakout(c, h, l, v), aiSetup(c, h, v), wyckoff(c, h, l, v)])
+    if (s && s.stop < s.entry && s.target > s.entry) out.push(s);
 
   // BOS: đỉnh và đáy cùng cao dần, giá phá đỉnh trước
   if (h2 && l2 && h2.price > h1.price && l2.price > l1.price)
@@ -140,9 +212,9 @@ function detect(c: number[], h: number[], l: number[]): Raw[] {
   return out;
 }
 
-function evaluate(c: number[], h: number[], l: number[]) {
+function evaluate(c: number[], h: number[], l: number[], v: number[]) {
   const price = c[c.length - 1];
-  return detect(c, h, l).flatMap(s => {
+  return detect(c, h, l, v).flatMap(s => {
     const after = c.slice(s.from + 1);
     // thủng cắt lỗ hoặc đã đạt mục tiêu thì bỏ
     if (after.some(v => v < s.stop || v >= s.target)) return [];
@@ -158,11 +230,11 @@ function evaluate(c: number[], h: number[], l: number[]) {
 
 export function findOpportunities(data: StockIndicatorResult[]): Opportunity[] {
   return data.flatMap(item => {
-    const { closes6m: c, highs6m: h, lows6m: l, price } = item;
-    if (item.error || !c || !h || !l || c.length < 40) return [];
+    const { closes6m: c, highs6m: h, lows6m: l, volumes6m: v, price } = item;
+    if (item.error || !c || !h || !l || !v || c.length < 40) return [];
     // so với phiên trước để biết mã nào mới vào trạng thái này
-    const prev = new Set(evaluate(c.slice(0, -1), h.slice(0, -1), l.slice(0, -1)).map(s => s.type + s.status));
-    return evaluate(c, h, l).map(s => {
+    const prev = new Set(evaluate(c.slice(0, -1), h.slice(0, -1), l.slice(0, -1), v.slice(0, -1)).map(s => s.type + s.status));
+    return evaluate(c, h, l, v).map(s => {
       const lossPct = (s.stop / s.entry - 1) * 100, gainPct = (s.target / s.entry - 1) * 100;
       return { ...s, ticker: item.ticker, item, isNew: !prev.has(s.type + s.status), lossPct, gainPct, rr: gainPct / -lossPct, remainPct: (s.target / price - 1) * 100 };
     });
@@ -170,12 +242,12 @@ export function findOpportunities(data: StockIndicatorResult[]): Opportunity[] {
 }
 
 /** Backtest trên chính mã này: các lần thiết lập từng kích hoạt đã chạm mục tiêu hay cắt lỗ trước (theo giá đóng cửa). */
-export function hitRate(type: SetupType, c: number[], h: number[], l: number[], window = 125) {
+export function hitRate(type: SetupType, c: number[], h: number[], l: number[], v: number[], window = 125) {
   const seen = new Set<number>();
   let win = 0, loss = 0;
   for (let end = window; end < c.length; end++) {
     const a = end - window;
-    for (const s of evaluate(c.slice(a, end), h.slice(a, end), l.slice(a, end))) {
+    for (const s of evaluate(c.slice(a, end), h.slice(a, end), l.slice(a, end), v.slice(a, end))) {
       if (s.type !== type || s.status !== 'fired' || seen.has(a + s.from)) continue;
       seen.add(a + s.from);
       const out = c.slice(end).find(v => v >= s.target || v <= s.stop);

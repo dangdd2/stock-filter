@@ -2,6 +2,9 @@ import type { SetupType } from '@/lib/opportunities';
 
 // Mỗi icon là hình dạng thu nhỏ của mẫu giá: [nét chính (đậm), nét phụ (nhạt)]
 const PATHS: Record<SetupType, [string, string?]> = {
+  base:     ['M2 12l2-3 2 3 2-3 2 2 4-8', 'M1.5 7h9'],
+  ai:       ['M3 6h10l-3-3M13 10H3l3 3'],
+  wyckoff:  ['M1.5 3l2.5 10 2-7 2 6 2-6 1.5 3 3-6'],
   choch:    ['M2 4l3 8 3-6 2 4 4-7', 'M8 6h6'],
   hl:       ['M2 4l3 9 4-8 2 5 3-6', 'M5 6h8'],
   bos:      ['M2 13l4-5 3 2 5-7', 'M2 8h9'],

@@ -5,6 +5,8 @@ import { Bell, Moon, Sun } from 'lucide-react';
 import { getTheme, getServerTheme, setTheme, subscribeTheme } from '@/lib/theme';
 import { BELL_MIN_JUMP, BELL_MAX_PER_SIDE, type BellEvent } from '@/lib/bell';
 import type { BellApi } from '@/hooks/useBell';
+import type { NoticesApi } from '@/hooks/useStockNotices';
+import NoticeList from './NoticeList';
 
 const circle = 'relative flex h-9 w-9 items-center justify-center rounded-full transition-colors';
 
@@ -46,8 +48,11 @@ function EventRow({ e, onPick }: { e: BellEvent; onPick: (e: BellEvent) => void 
   );
 }
 
-function BellMenu({ bell, onPickTicker }: { bell: BellApi; onPickTicker: (e: BellEvent) => void }) {
+function BellMenu({ bell, notices, onPickTicker }: { bell: BellApi; notices: NoticesApi; onPickTicker: (e: BellEvent) => void }) {
   const { events, unread, hasToday, markSeen } = bell;
+  const [tab, setTab] = useState<'moves' | 'notices'>('moves');
+  const { unread: noticeUnread, markSeen: markNoticesSeen } = notices;
+  const total = unread + noticeUnread;
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -61,10 +66,16 @@ function BellMenu({ bell, onPickTicker }: { bell: BellApi; onPickTicker: (e: Bel
   }, [open]);
 
   // Đang mở mà có thông báo mới thì coi như đã xem
-  useEffect(() => { if (open && unread > 0) markSeen(); }, [open, unread, markSeen]);
+  useEffect(() => { if (open && tab === 'moves' && unread > 0) markSeen(); }, [open, tab, unread, markSeen]);
 
-  const status = !hasToday ? 'chưa có hạng hôm nay' : events.length ? `${events.length} thông báo` : 'chưa có biến động';
-  const label = unread > 0 ? `Chuông hôm nay, ${unread} thông báo mới` : 'Chuông hôm nay';
+  // Tin sự kiện chỉ tính là đã xem khi đóng chuông hoặc rời tab, để còn thấy tin nào mới
+  useEffect(() => {
+    if (!open || tab !== 'notices') return;
+    return () => markNoticesSeen();
+  }, [open, tab, markNoticesSeen]);
+
+  const status = tab === 'notices' ? `${notices.items.length} sự kiện` : !hasToday ? 'chưa có hạng hôm nay' : events.length ? `${events.length} thông báo` : 'chưa có biến động';
+  const label = total > 0 ? `Thông báo, ${total} tin mới` : 'Thông báo';
 
   return (
     <div ref={ref}>
@@ -74,23 +85,34 @@ function BellMenu({ bell, onPickTicker }: { bell: BellApi; onPickTicker: (e: Bel
           ? 'bg-[var(--lc-hover)] text-[color:var(--lc-green)] ring-1 ring-[color:var(--lc-line-strong)]'
           : 'text-[color:var(--lc-muted)] hover:bg-[var(--lc-hover)] hover:text-[color:var(--lc-fg)]'}`}>
         <Bell size={16} />
-        {unread > 0 && (
+        {total > 0 && (
           <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--lc-green)] px-1 text-[10px] font-extrabold leading-none text-[color:var(--lc-on-accent)]">
-            {unread}
+            {total > 99 ? '99+' : total}
           </span>
         )}
       </button>
 
       {open && (
-        <div role="dialog" aria-label="Chuông hôm nay"
+        <div role="dialog" aria-label="Thông báo"
           className="absolute right-0 top-full z-50 mt-3 w-[min(26rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[color:var(--lc-line-strong)] bg-[var(--lc-bg)] text-[color:var(--lc-fg)] shadow-2xl">
           <div className="flex items-baseline justify-between gap-3 border-b border-[color:var(--lc-line)] px-5 py-4">
-            <h2 className="text-sm font-extrabold uppercase tracking-wide">Chuông hôm nay</h2>
+            <h2 className="text-sm font-extrabold uppercase tracking-wide">Thông báo</h2>
             <span className="text-xs text-[color:var(--lc-muted-2)]">{status}</span>
           </div>
 
-          <div className="max-h-72 overflow-y-auto px-2 py-2">
-            {events.length > 0 ? (
+          <div className="flex gap-2 px-5 pt-3">
+            {([['moves', 'Biến động', unread], ['notices', 'Sự kiện', noticeUnread]] as const).map(([id, name, count]) => (
+              <button key={id} type="button" onClick={() => setTab(id)} aria-pressed={tab === id}
+                className={`rounded-lg border px-3 py-1 text-xs font-bold ${tab === id
+                  ? 'border-[color:var(--lc-pill-bd)] bg-[var(--lc-pill-bg)] text-[color:var(--lc-pill-fg)]'
+                  : 'border-[color:var(--lc-line)] text-[color:var(--lc-muted)] hover:bg-[var(--lc-hover)]'}`}>
+                {name}{count > 0 ? ` ${count}` : ''}
+              </button>
+            ))}
+          </div>
+
+          <div className="max-h-96 overflow-y-auto px-2 py-2">
+            {tab === 'notices' ? <NoticeList notices={notices} /> : events.length > 0 ? (
               <ul>{events.map(e => <EventRow key={e.id} e={e} onPick={ev => { setOpen(false); onPickTicker(ev); }} />)}</ul>
             ) : (
               <p className="px-3 py-4 text-sm text-[color:var(--lc-muted)]">
@@ -101,10 +123,10 @@ function BellMenu({ bell, onPickTicker }: { bell: BellApi; onPickTicker: (e: Bel
             )}
           </div>
 
-          <p className="border-t border-[color:var(--lc-line)] px-5 py-4 text-xs leading-relaxed text-[color:var(--lc-muted-2)]">
+          {tab === 'moves' && <p className="border-t border-[color:var(--lc-line)] px-5 py-4 text-xs leading-relaxed text-[color:var(--lc-muted-2)]">
             Kêu khi mã bạn theo dõi ở tab Cơ hội chuyển sang Đã kích hoạt, khi một mã đủ điều kiện đổi từ {BELL_MIN_JUMP} bậc trở lên so với phiên trước (tối đa {BELL_MAX_PER_SIDE}▲ + {BELL_MAX_PER_SIDE}▼ mỗi ngày),
             hoặc vừa ra KQKD hôm nay. Bấm một mã để xem chi tiết.
-          </p>
+          </p>}
         </div>
       )}
     </div>
@@ -112,10 +134,10 @@ function BellMenu({ bell, onPickTicker }: { bell: BellApi; onPickTicker: (e: Bel
 }
 
 /** Viên thuốc chứa chuông + nút đổi giao diện sáng/tối (góc phải header). */
-export default function HeaderTools({ bell, onPickTicker }: { bell: BellApi; onPickTicker: (e: BellEvent) => void }) {
+export default function HeaderTools({ bell, notices, onPickTicker }: { bell: BellApi; notices: NoticesApi; onPickTicker: (e: BellEvent) => void }) {
   return (
     <div className="relative flex items-center gap-1 rounded-full border border-[color:var(--lc-line-strong)] bg-[var(--lc-bg)] p-1">
-      <BellMenu bell={bell} onPickTicker={onPickTicker} />
+      <BellMenu bell={bell} notices={notices} onPickTicker={onPickTicker} />
       <ThemeToggle />
     </div>
   );

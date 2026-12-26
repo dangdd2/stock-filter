@@ -9,6 +9,7 @@ import { useStockData }  from '@/hooks/useStockData';
 import { useAiAnalysis } from '@/hooks/useAiAnalysis';
 import { useTickerSignals } from '@/hooks/useTickerSignals';
 import { useBell } from '@/hooks/useBell';
+import { useStockNotices } from '@/hooks/useStockNotices';
 
 import { clearSignalHistory } from '@/lib/signalHistory';
 import { saveAlerts, clearAlerts } from '@/lib/smartAlerts';
@@ -122,6 +123,7 @@ export default function Home() {
 
   const allData = sd.masterData.length > 0 ? sd.masterData : sd.data;
   const bell = useBell(allData, sd.masterData.length > 0);
+  const notices = useStockNotices(wl.watchlists);
   const changeTab = (tab: ActiveTab) => { setRankFocus(null); setActiveTab(tab); };
   const [oppFocus, setOppFocus] = useState<{ ticker: string; nonce: number } | null>(null);
   // thông báo kích hoạt mở tab Cơ hội, các thông báo khác mở Bảng xếp hạng
@@ -143,7 +145,7 @@ export default function Home() {
       <Header
         activeTab={activeTab} setActiveTab={t => { setOppFocus(null); changeTab(t); }}
         unreadAlerts={unreadAlerts} signalHistoryCount={sd.signalHistory.length}
-        tools={<HeaderTools bell={bell} onPickTicker={onBellPick} />}
+        tools={<HeaderTools bell={bell} notices={notices} onPickTicker={onBellPick} />}
       />
 
       <main className="w-full px-4 py-4 space-y-3">

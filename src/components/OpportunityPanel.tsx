@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from 'react';
-import { findOpportunities, SETUPS, SETUP_INFO, STATUSES, type Opportunity, type SetupType, type Status } from '@/lib/opportunities';
+import { BADGE, findOpportunities, SETUPS, SETUP_INFO, STATUSES, type Opportunity, type SetupType, type Status } from '@/lib/opportunities';
 import { getSector } from '@/lib/sectors';
 import SetupDetail from '@/components/SetupDetail';
 import SetupIcon from '@/components/SetupIcon';
@@ -12,10 +12,6 @@ import type { StockIndicatorResult } from '@/types';
 const KEY = 'opportunity-follow';
 const k = (v: number) => (v / 1000).toFixed(2);
 const sign = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
-const BADGE: Record<Status, string> = {
-  forming: 'bg-blue-500/15 text-blue-400', near: 'bg-amber-500/15 text-amber-400', fired: 'bg-emerald-500/15 text-emerald-400',
-  retest: 'bg-violet-500/15 text-violet-400', ran: 'bg-rose-500/15 text-rose-400',
-};
 // ô số trên thẻ trạng thái: nền đặc, chữ trắng (dùng style để theme sáng không đổi màu)
 const COUNT_BG: Record<Status | 'all', string> = { all: '#5b616e', forming: '#3a6394', near: '#54431f', fired: '#11602f', retest: '#73668f', ran: '#935f5f' };
 const Count = ({ n, on }: { n: number; on: boolean }) => (
@@ -174,10 +170,23 @@ function SetupsView({ data, onTickerClick }: { data: StockIndicatorResult[]; onT
 
         {cur && (
           <aside className="rounded-xl border border-slate-700 p-3 space-y-3 xl:sticky xl:top-3 xl:max-h-[calc(100vh-1.5rem)] xl:overflow-y-auto">
-            <div className="flex items-center justify-between">
-              <button onClick={() => onTickerClick(cur.ticker)} className="text-lg font-bold hover:underline">{cur.ticker} ↗ <span className="text-sm font-normal text-slate-400">{getSector(cur.ticker)}</span></button>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <button onClick={() => onTickerClick(cur.ticker)} title="Mở chi tiết mã" className="text-xl font-extrabold hover:underline">{cur.ticker} ↗</button>
+                {cur.isNew && <span className="rounded bg-violet-500/20 px-1.5 py-0.5 text-xs font-bold text-violet-300">Mới</span>}
+                <span className="text-sm text-slate-400">{getSector(cur.ticker)}</span>
+              </div>
               {followBtn(cur.ticker)}
             </div>
+            {all.some(o => o.ticker === cur.ticker && o.type !== cur.type) && (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                Chiến lược khác của mã:
+                {all.filter(o => o.ticker === cur.ticker && o.type !== cur.type).map(o => (
+                  // bỏ lọc chiến lược/trạng thái để dòng được chọn chắc chắn hiện trong bảng
+                  <button key={o.type} onClick={() => { setSetup(null); setStatus(null); setSelected(id(o)); }} className={`${chip(false)} flex items-center gap-1.5`}><SetupIcon type={o.type} />{SETUPS[o.type]}</button>
+                ))}
+              </div>
+            )}
             <SetupDetail o={cur} />
           </aside>
         )}

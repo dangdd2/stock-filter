@@ -19,6 +19,10 @@ export const SETUP_INFO: Record<keyof typeof SETUPS, string> = {
   wedge: 'Nêm giảm: đỉnh và đáy cùng thấp dần, biên độ co hẹp. Đóng cửa vượt đỉnh gần nhất thì kích hoạt; cắt lỗ ở đáy gần nhất, mục tiêu là đỉnh đầu của nêm.',
 };
 export const STATUSES = { forming: 'Đang hình thành', near: 'Sát điểm kích hoạt', fired: 'Vừa kích hoạt', retest: 'Kiểm tra lại', ran: 'Đã chạy xa' };
+export const BADGE: Record<Status, string> = {
+  forming: 'bg-blue-500/15 text-blue-400', near: 'bg-amber-500/15 text-amber-400', fired: 'bg-emerald-500/15 text-emerald-400',
+  retest: 'bg-violet-500/15 text-violet-400', ran: 'bg-rose-500/15 text-rose-400',
+};
 export type SetupType = keyof typeof SETUPS;
 export type Status = keyof typeof STATUSES;
 

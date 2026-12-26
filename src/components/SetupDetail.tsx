@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { findPivots } from '@/lib/patternRecognition';
-import { SETUPS, STATUSES, hitRate, type Opportunity } from '@/lib/opportunities';
+import { BADGE, SETUPS, STATUSES, hitRate, type Opportunity } from '@/lib/opportunities';
 import SetupIcon from '@/components/SetupIcon';
 import type { StockChartData as Bar } from '@/lib/stockApi';
 
@@ -32,6 +32,13 @@ function analyze(o: Opportunity, bars: Bar[]) {
   return { off, hit, zoneAt, zone, touch, choch, lh };
 }
 
+/** Nhãn chữ trắng trên nền màu, canh phải tại x. */
+function Label({ x, y, color, text }: { x: number; y: number; color: string; text: string }) {
+  const w = text.length * 5.3 + 10;
+  return <g><rect x={x - w} y={y - 7} width={w} height="14" rx="3" fill={color} />
+    <text x={x - w / 2} y={y + 3.5} textAnchor="middle" fill="#fff" fontWeight="bold">{text}</text></g>;
+}
+
 function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<typeof analyze> }) {
   // đánh số đỉnh/đáy theo thứ tự thời gian cho các mẫu chưa có tên điểm
   const count = { high: 0, low: 0 };
@@ -45,7 +52,7 @@ function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<type
   const closes = bars.map(b => b.close);
   const all = [...view.flatMap(b => [b.high, b.low]), o.target, o.stop, ...(o.box ? [o.box.hi, o.box.lo] : [])];
   const min = Math.min(...all), max = Math.max(...all);
-  const W = 330, step = (W - 40) / view.length;
+  const W = 330, step = (W - 100) / view.length; // chừa chỗ bên phải cho vùng R:R
   const x = (i: number) => (i - start) * step + step / 2;
   const y = (v: number) => 18 + (1 - (v - min) / (max - min || 1)) * 230;
   const maxVol = Math.max(...view.map(b => b.volume), 1);
@@ -65,18 +72,24 @@ function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<type
   for (let i = bars.length - 1; i >= start + 2 && !gap; i--)
     if (bars[i].low > bars[i - 2].high && bars.slice(i + 1).every(b => b.low > bars[i - 2].high)) gap = { i: i - 2, lo: bars[i - 2].high, hi: bars[i].low };
 
-  const levels = [[o.target, '#10b981'], [o.entry, '#eab308'], [o.stop, '#f43f5e'], [closes[closes.length - 1], '#14b8a6']] as const;
+  const last = bars.length - 1, price = closes[last];
+  const fired = a.hit >= start && !!bars[a.hit];
+  const zoneX = x(fired ? a.hit : last);
+  const pnl = (price / o.entry - 1) * 100;
+  // nhãn giá trên trục: xếp từ trên xuống, đẩy xuống nếu đè nhau
+  const tags = [[o.target, '#059669'], [price, '#0f766e'], [o.entry, '#2563eb'], [o.stop, '#e11d48']]
+    .map(([v, color]) => ({ v: v as number, color: color as string, at: y(v as number) }))
+    .sort((p, q) => p.at - q.at);
+  tags.forEach((t, i) => { if (i) t.at = Math.max(t.at, tags[i - 1].at + 15); });
+
   return (
     <svg viewBox="0 0 380 325" className="w-full text-slate-400" fontSize="10">
-      {levels.map(([v, color], i) => (
-        <g key={i}>
-          <line x1="0" x2={W} y1={y(v)} y2={y(v)} stroke={color} strokeDasharray="3 3" opacity="0.7" />
-          <rect x={W + 3} y={y(v) - 7} width="42" height="14" rx="2" fill={color} />
-          <text x={W + 24} y={y(v) + 3.5} textAnchor="middle" fill="#fff">{k(v)}</text>
-        </g>
+      <rect x={zoneX} y={y(o.target)} width={W - zoneX} height={y(o.entry) - y(o.target)} fill="#10b98126" />
+      <rect x={zoneX} y={y(o.entry)} width={W - zoneX} height={y(o.stop) - y(o.entry)} fill="#f43f5e26" />
+      {([[o.target, '#10b981'], [o.entry, '#3b82f6'], [o.stop, '#f43f5e']] as const).map(([v, color]) => (
+        <line key={color} x1={zoneX} x2={W} y1={y(v)} y2={y(v)} stroke={color} strokeDasharray="4 3" />
       ))}
-      <rect x={x(bars.length - 1)} y={y(o.target)} width={W - x(bars.length - 1)} height={y(o.entry) - y(o.target)} fill="#10b98122" />
-      <text x={W - 2} y={y(o.target) - 4} textAnchor="end" fill="#10b981">Chốt lời mục tiêu</text>
+      <line x1="0" x2={W} y1={y(price)} y2={y(price)} stroke="#14b8a6" strokeDasharray="1 3" />
       {o.box && <g>
         <rect x={Math.max(0, x(a.off + o.box.from))} y={y(o.box.hi)} width={Math.max(0, x(a.off + o.box.to) - Math.max(0, x(a.off + o.box.from)))} height={y(o.box.lo) - y(o.box.hi)} fill="#3b82f61f" stroke="#3b82f6" strokeDasharray="4 3" />
         <text x={Math.max(0, x(a.off + o.box.from)) + 3} y={y(o.box.hi) - 3} fill="#60a5fa">{o.box.label}</text>
@@ -123,10 +136,24 @@ function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<type
       {a.choch >= start && <g stroke="#22c55e"><line x1={x(a.choch) - 40} x2={x(a.choch)} y1={y(a.lh)} y2={y(a.lh)} strokeDasharray="4 2" />
         <text x={x(a.choch)} y={y(a.lh) - 3} fill="#22c55e" stroke="none">CHoCH</text></g>}
       {a.hit >= start && <g><line x1={x(a.hit)} x2={x(a.hit)} y1="12" y2="320" stroke="#a78bfa" strokeDasharray="3 3" />
-        <text x={x(a.hit)} y="9" textAnchor="middle" fill="#a78bfa">Kích hoạt</text></g>}
-      {a.hit >= start && bars[a.hit] &&
-        // mũi tên xanh chỉ lên, ngay dưới đáy nến kích hoạt
-        <path d={`M${x(a.hit)},${y(bars[a.hit].low) + 4}l5,7h-3v7h-4v-7h-3z`} fill="#22c55e" />}
+</g>}
+      {fired && <>
+        {/* mũi tên chỉ lên, ngay dưới đáy nến kích hoạt */}
+        <path d={`M${x(a.hit)},${y(bars[a.hit].low) + 4}l6,7h-3v7h-6v-7h-3z`} fill="#fff" stroke="#2563eb" strokeWidth="1.5" />
+        <line x1={x(a.hit)} y1={y(o.entry)} x2={x(last)} y2={y(price)} stroke={pnl < 0 ? '#f43f5e' : '#10b981'} strokeWidth="2" strokeDasharray="4 2" />
+        <circle cx={x(a.hit)} cy={y(o.entry)} r="3.5" fill="#fff" stroke="#2563eb" strokeWidth="1.5" />
+        <circle cx={x(last)} cy={y(price)} r="4" fill="#fff" stroke={pnl < 0 ? '#f43f5e' : '#10b981'} strokeWidth="2" />
+      </>}
+      <Label x={W - 2} y={y(o.target) - 9} color="#059669" text="Mục tiêu" />
+      <Label x={W - 2} y={y(o.stop) - 9} color="#e11d48" text="Cắt lỗ" />
+      <Label x={W - 2} y={y(o.stop) + 9} color="#2563eb" text={`${fired ? 'Kích hoạt' : 'Chờ kích hoạt'} ${k(o.entry)}`} />
+      {fired && <Label x={W - 2} y={Math.min(y(price), y(o.entry)) - 9} color={pnl < 0 ? '#e11d48' : '#059669'} text={`${pnl < 0 ? 'Đang lỗ' : 'Đang lãi'} ${Math.abs(pnl).toFixed(2)}%`} />}
+      {tags.map(t => (
+        <g key={t.color}>
+          <rect x={W + 3} y={t.at - 7} width="45" height="14" rx="2" fill={t.color} />
+          <text x={W + 25.5} y={t.at + 3.5} textAnchor="middle" fill="#fff" fontWeight="bold">{k(t.v)}</text>
+        </g>
+      ))}
     </svg>
   );
 }
@@ -176,7 +203,7 @@ export default function SetupDetail({ o }: { o: Opportunity }) {
     <>
       <div className="flex items-center gap-2 text-sm">
         <span className="flex items-center gap-2 border border-slate-700 rounded-lg px-2 py-1 font-semibold"><SetupIcon type={o.type} />{SETUPS[o.type]}</span>
-        <span className="rounded-lg bg-slate-800 px-2 py-1.5 font-semibold">{STATUSES[o.status]}</span>
+        <span className={`rounded-lg px-2 py-1.5 font-semibold ${BADGE[o.status]}`}>{STATUSES[o.status]}</span>
       </div>
       <div className="rounded-lg border border-slate-700 p-2">
         {bars && a ? <>

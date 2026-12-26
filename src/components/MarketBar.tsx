@@ -30,7 +30,7 @@ export default function MarketBar({ data, children }: { data: StockIndicatorResu
   const trend = !m ? null : m.trend > 0 ? ['Tăng', 'text-emerald-400', 'bg-emerald-500'] : m.trend < 0 ? ['Giảm', 'text-rose-500', 'bg-rose-500'] : ['Đi ngang', 'text-amber-400', 'bg-amber-400'];
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-400">
+    <div className="flex flex-wrap items-center gap-2 text-sm text-slate-400">
       {children}
       {!m || !trend ? <span role="status">Đang tải dữ liệu thị trường...</span> : (
         // chỉ hiện xu hướng; rê chuột hoặc bấm để xem chi tiết

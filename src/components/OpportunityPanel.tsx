@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { BADGE, findOpportunities, SETUPS, SETUP_INFO, STATUSES, type Opportunity, type SetupType, type Status } from '@/lib/opportunities';
 import { getSector } from '@/lib/sectors';
 import SetupDetail from '@/components/SetupDetail';
@@ -27,7 +27,7 @@ const TIP = 'pointer-events-none invisible absolute z-40 w-80 max-w-[80vw] white
 
 const chip = (on: boolean) => `px-3 py-1.5 rounded-lg border text-xs font-semibold ${on ? 'border-violet-500 bg-violet-500/15 text-violet-300' : 'border-slate-700 text-slate-300 hover:bg-slate-800'}`;
 
-function SetupsView({ data, onTickerClick }: { data: StockIndicatorResult[]; onTickerClick: (t: string) => void }) {
+function SetupsView({ data, onTickerClick, tabs }: { data: StockIndicatorResult[]; onTickerClick: (t: string) => void; tabs: ReactNode }) {
   const [query, setQuery] = useState('');
   const [sector, setSector] = useState('');
   const [setup, setSetup] = useState<SetupType | Group | null>(null);
@@ -61,9 +61,10 @@ function SetupsView({ data, onTickerClick }: { data: StockIndicatorResult[]; onT
   );
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Tìm mã..." className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs w-48" />
+    <div className="space-y-2">
+      <MarketBar data={data}>
+        {tabs}
+        <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Tìm mã..." className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs w-32" />
         <div className="inline-flex gap-1 rounded-lg border border-slate-700 p-0.5">
           {([[false, 'Tất cả', matched.length], [true, 'Dành cho bạn', followed.length]] as const).map(([v, label, n]) => (
             <button key={label} aria-pressed={mine === v} onClick={() => setMine(v)} title={v ? 'Các mã bạn đang theo dõi' : undefined}
@@ -74,7 +75,7 @@ function SetupsView({ data, onTickerClick }: { data: StockIndicatorResult[]; onT
           <option value="">Tất cả ngành</option>
           {sectors.map(s => <option key={s}>{s}</option>)}
         </select>
-      </div>
+      </MarketBar>
 
       <div className="flex flex-wrap items-center gap-2" onKeyDown={e => { if (e.key === 'Escape') setOpen(null); }}>
         <button onClick={() => setSetup(null)} className={`${chip(!setup)} flex items-center gap-2`}>Tất cả chiến lược <Count n={base.length} on={!setup} /></button>
@@ -114,15 +115,16 @@ function SetupsView({ data, onTickerClick }: { data: StockIndicatorResult[]; onT
         })}
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2">
+      <div className="flex flex-wrap gap-1.5">
         {([null, ...Object.keys(STATUSES)] as (Status | null)[]).map(s => {
           const list = bySetup.filter(o => !s || o.status === s);
           const fresh = list.filter(o => o.isNew).length;
           return (
-            <button key={s ?? 'all'} onClick={() => setStatus(s)} className={`flex items-center justify-between gap-2 text-left rounded-xl border px-4 py-3 ${status === s ? 'border-2 border-slate-400 bg-slate-700/60' : 'border-slate-700'} ${list.length ? '' : 'opacity-45'}`}>
-              <span><span className="block text-sm font-bold">{s ? STATUSES[s] : 'Tất cả trạng thái'}</span>
-                <span className="text-xs text-slate-500">{fresh ? `${fresh} mã mới` : 'không có mã mới'}</span></span>
-              <span className="min-w-11 rounded-lg px-2.5 py-1 text-center text-2xl font-extrabold leading-8 tabular-nums" style={{ background: COUNT_BG[s ?? 'all'], color: list.length ? '#fff' : '#cbb58a' }}>{list.length}</span>
+            <button key={s ?? 'all'} aria-pressed={status === s} onClick={() => setStatus(s)} title={fresh ? `${fresh} mã mới` : undefined}
+              className={`${chip(status === s)} flex items-center gap-2 ${list.length ? '' : 'opacity-45'}`}>
+              {s ? STATUSES[s] : 'Tất cả trạng thái'}
+              <span className="min-w-6 rounded-md px-1.5 text-center font-bold tabular-nums" style={{ background: COUNT_BG[s ?? 'all'], color: '#fff' }}>{list.length}</span>
+              {s && fresh > 0 && <span className="h-1.5 w-1.5 rounded-full bg-violet-400" aria-label={`${fresh} mã mới`} />}
             </button>
           );
         })}
@@ -197,17 +199,13 @@ function SetupsView({ data, onTickerClick }: { data: StockIndicatorResult[]; onT
 
 export default function OpportunityPanel(props: { data: StockIndicatorResult[]; onTickerClick: (t: string) => void }) {
   const [view, setView] = useState<'setup' | 'ai'>('setup');
-  return (
-    <div className="space-y-3">
-      <MarketBar data={props.data}>
-        <div className="inline-flex gap-1 rounded-xl border border-slate-700 bg-slate-800 p-1">
-          {([['setup', 'Thiết lập'], ['ai', 'AI Mua/Bán']] as const).map(([id, label]) => (
-            <button key={id} aria-pressed={view === id} onClick={() => setView(id)}
-              className={`rounded-lg border px-3 py-1 text-sm font-semibold ${view === id ? 'border-violet-500 text-violet-300' : 'border-transparent text-slate-400 hover:text-slate-200'}`}>{label}</button>
-          ))}
-        </div>
-      </MarketBar>
-      {view === 'setup' ? <SetupsView {...props} /> : <AiTradePanel {...props} />}
+  const tabs = (
+    <div className="inline-flex gap-1 rounded-lg border border-slate-700 p-0.5">
+      {([['setup', 'Thiết lập'], ['ai', 'Vị thế AI']] as const).map(([id, label]) => (
+        <button key={id} aria-pressed={view === id} onClick={() => setView(id)}
+          className={`rounded-md px-3 py-1 text-xs font-semibold ${view === id ? 'bg-violet-500/15 text-violet-300' : 'text-slate-400 hover:text-slate-200'}`}>{label}</button>
+      ))}
     </div>
   );
+  return view === 'setup' ? <SetupsView {...props} tabs={tabs} /> : <AiTradePanel {...props} tabs={tabs} />;
 }

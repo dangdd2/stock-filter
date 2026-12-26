@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import MarketBar from '@/components/MarketBar';
 import { AI_RULES, findPositions, type Position } from '@/lib/aiTrades';
 import { getSector } from '@/lib/sectors';
 import type { StockChartData as Bar } from '@/lib/stockApi';
@@ -93,7 +94,7 @@ function Detail({ p }: { p: Position }) {
   );
 }
 
-export default function AiTradePanel({ data, onTickerClick }: { data: StockIndicatorResult[]; onTickerClick: (t: string) => void }) {
+export default function AiTradePanel({ data, onTickerClick, tabs }: { data: StockIndicatorResult[]; onTickerClick: (t: string) => void; tabs: ReactNode }) {
   const [query, setQuery] = useState('');
   const [sector, setSector] = useState('');
   const [sold, setSold] = useState(false);
@@ -121,8 +122,9 @@ export default function AiTradePanel({ data, onTickerClick }: { data: StockIndic
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Tìm mã..." className={`${field} w-40`} />
+      <MarketBar data={data}>
+        {tabs}
+        <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Tìm mã..." className={`${field} w-32`} />
         <select value={sector} onChange={e => setSector(e.target.value)} aria-label="Lọc theo ngành" className={field}>
           <option value="">Tất cả ngành</option>
           {sectors.map(s => <option key={s}>{s}</option>)}
@@ -131,7 +133,7 @@ export default function AiTradePanel({ data, onTickerClick }: { data: StockIndic
           <option value="open">Đang nắm giữ</option>
           <option value="sold">Đã bán (20 phiên)</option>
         </select>
-      </div>
+      </MarketBar>
       <div className="grid xl:grid-cols-[1fr_420px] gap-3 items-start">
         <div className="overflow-x-auto rounded-xl border border-slate-700 min-w-0">
           <table className="w-full text-sm whitespace-nowrap">

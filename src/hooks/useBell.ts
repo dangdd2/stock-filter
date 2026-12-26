@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { getFollow, getServerFollow, subscribeFollow } from '@/lib/follow';
+import { findOpportunities } from '@/lib/opportunities';
 import type { StockIndicatorResult } from '@/types';
 import { rankWithPrevious } from '@/lib/ranking';
 import {
-  vnDateKey, pickBellEvents, mergeFired, sortEvents, loadBellDay, saveBellDay,
+  vnDateKey, pickBellEvents, pickFiredEvents, mergeFired, sortEvents, loadBellDay, saveBellDay,
   type BellDay, type BellEvent,
 } from '@/lib/bell';
 
@@ -41,6 +43,10 @@ export function useBell(data: StockIndicatorResult[], ready: boolean): BellApi {
   const ranking = useMemo(() => (ready ? rankWithPrevious(data, () => null) : null), [data, ready]);
   const hasToday = !!date && ranking?.sessionDate === date;
 
+  const follow = useSyncExternalStore(subscribeFollow, getFollow, getServerFollow);
+  // chỉ quét các mã đang theo dõi
+  const fired = useMemo(() => pickFiredEvents(findOpportunities(data.filter(d => follow.includes(d.ticker))), follow), [data, follow]);
+
   // KQKD hôm nay: chỉ kiểm tra mỗi mã một lần trong ngày
   const candidates = useMemo(() => {
     if (!hasToday || !ranking) return [];
@@ -74,7 +80,7 @@ export function useBell(data: StockIndicatorResult[], ready: boolean): BellApi {
   // Ghi nhận sự kiện mới vào bộ thông báo của ngày
   useEffect(() => {
     if (!date || !hasToday || !ranking) return;
-    const picks = pickBellEvents(ranking.rows, earningsToday);
+    const picks = [...fired, ...pickBellEvents(ranking.rows, earningsToday)];
     setDay(prev => {
       if (prev.date !== date) return prev;
       const merged = mergeFired(prev.events, picks);
@@ -83,7 +89,7 @@ export function useBell(data: StockIndicatorResult[], ready: boolean): BellApi {
       saveBellDay(next);
       return next;
     });
-  }, [date, hasToday, ranking, earningsToday]);
+  }, [date, hasToday, ranking, earningsToday, fired]);
 
   const markSeen = useCallback(() => {
     setDay(prev => {

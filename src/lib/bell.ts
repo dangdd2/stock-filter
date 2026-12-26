@@ -3,23 +3,26 @@
 // Chuông kêu khi một mã ĐỦ ĐIỀU KIỆN:
 //   • đổi từ BELL_MIN_JUMP bậc trở lên so với phiên trước (tối đa 3▲ + 3▼ mỗi ngày), hoặc
 //   • vừa ra KQKD hôm nay.
+// Ngoài ra, mã đang theo dõi ở tab Cơ hội vừa chuyển sang "Đã kích hoạt" cũng được báo.
 // Mỗi ngày một bộ thông báo riêng, tự xoá khi sang ngày mới (00:00 giờ VN).
 // ─────────────────────────────────────────────────────────────
 
 import type { RankedStock } from '@/lib/ranking';
+import { SETUPS, type Opportunity } from '@/lib/opportunities';
 
 export const BELL_MIN_JUMP = 15;
 export const BELL_MAX_PER_SIDE = 3;
 export const BELL_STORAGE_KEY = 'vn_stock_bell';
 
-export type BellKind = 'up' | 'down' | 'earnings';
+export type BellKind = 'fired' | 'up' | 'down' | 'earnings';
 
 export interface BellEvent {
   id: string;            // `${ticker}:${kind}` — duy nhất trong một ngày
   ticker: string;
   kind: BellKind;
   rank: number;          // hạng hiện tại
-  delta: number | null;  // số bậc đổi (dương = thăng hạng); null với KQKD
+  delta: number | null;  // số bậc đổi (dương = thăng hạng); null với KQKD và kích hoạt
+  note?: string;         // tên chiến lược vừa kích hoạt
 }
 
 export interface BellDay {
@@ -32,12 +35,18 @@ export function vnDateKey(d: Date = new Date()): string {
   return d.toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
 }
 
-const KIND_ORDER: Record<BellKind, number> = { up: 0, down: 1, earnings: 2 };
+const KIND_ORDER: Record<BellKind, number> = { fired: -1, up: 0, down: 1, earnings: 2 };
 
 export function sortEvents(events: readonly BellEvent[]): BellEvent[] {
   return [...events].sort((a, b) =>
     KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
     (a.kind === 'earnings' ? a.rank - b.rank : Math.abs(b.delta ?? 0) - Math.abs(a.delta ?? 0) || a.rank - b.rank));
+}
+
+/** Mã đang theo dõi vừa chuyển sang "Đã kích hoạt" so với phiên trước. */
+export function pickFiredEvents(opps: readonly Opportunity[], follow: readonly string[]): BellEvent[] {
+  return opps.filter(o => o.status === 'fired' && o.isNew && follow.includes(o.ticker))
+    .map(o => ({ id: `${o.ticker}:fired:${o.type}`, ticker: o.ticker, kind: 'fired', rank: 0, delta: null, note: SETUPS[o.type] }));
 }
 
 /** Các sự kiện đáng kêu ở thời điểm hiện tại (chưa tính giới hạn cộng dồn trong ngày). */

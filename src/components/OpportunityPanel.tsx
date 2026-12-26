@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { getFollow, getServerFollow, subscribeFollow, toggleFollow } from '@/lib/follow';
 import { BADGE, findOpportunities, SETUPS, SETUP_INFO, STATUSES, type Opportunity, type SetupType, type Status } from '@/lib/opportunities';
 import { getSector } from '@/lib/sectors';
 import SetupDetail from '@/components/SetupDetail';
@@ -9,7 +10,6 @@ import MarketBar from '@/components/MarketBar';
 import AiTradePanel from '@/components/AiTradePanel';
 import type { StockIndicatorResult } from '@/types';
 
-const KEY = 'opportunity-follow';
 const k = (v: number) => (v / 1000).toFixed(2);
 const sign = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
 // ô số trên thẻ trạng thái: nền đặc, chữ trắng (dùng style để theme sáng không đổi màu)
@@ -27,23 +27,15 @@ const TIP = 'pointer-events-none invisible absolute z-40 w-80 max-w-[80vw] white
 
 const chip = (on: boolean) => `px-3 py-1.5 rounded-lg border text-xs font-semibold ${on ? 'border-violet-500 bg-violet-500/15 text-violet-300' : 'border-slate-700 text-slate-300 hover:bg-slate-800'}`;
 
-function SetupsView({ data, onTickerClick, tabs }: { data: StockIndicatorResult[]; onTickerClick: (t: string) => void; tabs: ReactNode }) {
-  const [query, setQuery] = useState('');
+function SetupsView({ data, onTickerClick, tabs, initialQuery = '' }: { data: StockIndicatorResult[]; onTickerClick: (t: string) => void; tabs: ReactNode; initialQuery?: string }) {
+  const [query, setQuery] = useState(initialQuery);
   const [sector, setSector] = useState('');
   const [setup, setSetup] = useState<SetupType | Group | null>(null);
   const [open, setOpen] = useState<Group | null>(null);
   const [mine, setMine] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [follow, setFollow] = useState<string[]>([]);
-
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- đọc localStorage sau khi mount
-  useEffect(() => { try { setFollow(JSON.parse(localStorage.getItem(KEY) ?? '[]')); } catch {} }, []);
-  const toggle = (t: string) => {
-    const next = follow.includes(t) ? follow.filter(x => x !== t) : [...follow, t];
-    setFollow(next);
-    try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {}
-  };
+  const follow = useSyncExternalStore(subscribeFollow, getFollow, getServerFollow);
 
   const all = useMemo(() => findOpportunities(data), [data]);
   const sectors = [...new Set(all.map(o => getSector(o.ticker)))].sort((a, b) => a.localeCompare(b, 'vi'));
@@ -55,9 +47,10 @@ function SetupsView({ data, onTickerClick, tabs }: { data: StockIndicatorResult[
   const bySetup = base.filter(o => !setup || inFilter(o.type, setup));
   const rows = bySetup.filter(o => !status || o.status === status).sort((a, b) => b.gainPct - a.gainPct);
   const id = (o: Opportunity) => o.ticker + o.type;
-  const cur = rows.find(o => id(o) === selected) ?? rows[0];
+  // mở từ chuông thì chọn sẵn chiến lược đã kích hoạt của mã đó
+  const cur = rows.find(o => id(o) === selected) ?? (initialQuery ? rows.find(o => o.status === 'fired') : undefined) ?? rows[0];
   const followBtn = (t: string) => (
-    <button onClick={e => { e.stopPropagation(); toggle(t); }} className={chip(follow.includes(t))}>{follow.includes(t) ? '● Đang theo dõi' : 'Theo dõi'}</button>
+    <button onClick={e => { e.stopPropagation(); toggleFollow(t); }} className={chip(follow.includes(t))}>{follow.includes(t) ? '● Đang theo dõi' : 'Theo dõi'}</button>
   );
 
   return (
@@ -198,7 +191,7 @@ function SetupsView({ data, onTickerClick, tabs }: { data: StockIndicatorResult[
   );
 }
 
-export default function OpportunityPanel(props: { data: StockIndicatorResult[]; onTickerClick: (t: string) => void }) {
+export default function OpportunityPanel(props: { data: StockIndicatorResult[]; onTickerClick: (t: string) => void; initialQuery?: string }) {
   const [view, setView] = useState<'setup' | 'ai'>('setup');
   const tabs = (
     <div className="inline-flex gap-1 rounded-lg border border-slate-700 p-0.5">

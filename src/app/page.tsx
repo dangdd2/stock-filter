@@ -15,6 +15,7 @@ import { saveAlerts, clearAlerts } from '@/lib/smartAlerts';
 
 import Header, { type ActiveTab } from '@/components/layout/Header';
 import HeaderTools from '@/components/layout/HeaderTools';
+import type { BellEvent } from '@/lib/bell';
 import WatchlistView from '@/components/watchlist/WatchlistView';
 import SignalHistoryPanel from '@/components/SignalHistoryPanel';
 import MarketStatusBar    from '@/components/MarketStatusBar';
@@ -122,7 +123,13 @@ export default function Home() {
   const allData = sd.masterData.length > 0 ? sd.masterData : sd.data;
   const bell = useBell(allData, sd.masterData.length > 0);
   const changeTab = (tab: ActiveTab) => { setRankFocus(null); setActiveTab(tab); };
-  const onBellPick = (ticker: string) => { setRankFocus({ ticker, nonce: Date.now() }); setActiveTab('ranking'); };
+  const [oppFocus, setOppFocus] = useState<{ ticker: string; nonce: number } | null>(null);
+  // thông báo kích hoạt mở tab Cơ hội, các thông báo khác mở Bảng xếp hạng
+  const onBellPick = (e: BellEvent) => {
+    const focus = { ticker: e.ticker, nonce: Date.now() };
+    if (e.kind === 'fired') { setOppFocus(focus); setActiveTab('opportunity'); }
+    else { setRankFocus(focus); setActiveTab('ranking'); }
+  };
   const unreadAlerts = (sd.smartAlerts ?? []).filter(a => !a.dismissed && !a.read).length;
   const needsMaster = MASTER_TABS.includes(activeTab);
   // Giờ 'Cập nhật' phải là của dữ liệu đang hiển thị (cả rổ hay watchlist), không phải của lần tải khác
@@ -134,7 +141,7 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-slate-900 text-slate-100 font-sans pb-24">
       <Header
-        activeTab={activeTab} setActiveTab={changeTab}
+        activeTab={activeTab} setActiveTab={t => { setOppFocus(null); changeTab(t); }}
         unreadAlerts={unreadAlerts} signalHistoryCount={sd.signalHistory.length}
         tools={<HeaderTools bell={bell} onPickTicker={onBellPick} />}
       />
@@ -145,7 +152,7 @@ export default function Home() {
         {activeTab === 'ranking' && <RankingBoard data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} lastUpdated={viewUpdated} focus={rankFocus} />}
         {activeTab === 'gold' && <GoldBoard />}
         {activeTab === 'events' && <CompanyEventsPanel />}
-        {activeTab === 'opportunity' && <OpportunityPanel data={allData} onTickerClick={onWatchlistTickerClick} />}
+        {activeTab === 'opportunity' && <OpportunityPanel key={oppFocus?.nonce ?? 0} initialQuery={oppFocus?.ticker} data={allData} onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'moneyflow' && <div className="rounded-xl overflow-hidden border border-slate-700"><MoneyFlowDashboard data={allData} /></div>}
         {activeTab === 'strength' && <MoneyStrength data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'overview' && <OverviewDashboard data={allData} onTickerClick={onWatchlistTickerClick} />}

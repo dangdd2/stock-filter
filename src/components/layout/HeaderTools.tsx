@@ -20,13 +20,14 @@ function ThemeToggle() {
   );
 }
 
-function EventRow({ e, onPick }: { e: BellEvent; onPick: (ticker: string) => void }) {
+function EventRow({ e, onPick }: { e: BellEvent; onPick: (e: BellEvent) => void }) {
   const n = Math.abs(e.delta ?? 0);
   return (
     <li>
-      <button type="button" onClick={() => onPick(e.ticker)}
+      <button type="button" onClick={() => onPick(e)}
         className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-[var(--lc-hover)]">
         <span className="w-14 shrink-0 text-sm font-bold tabular-nums">
+          {e.kind === 'fired' && <span className="text-[color:var(--lc-green)]">●</span>}
           {e.kind === 'up' && <span className="text-[color:var(--lc-green)]">▲{n}</span>}
           {e.kind === 'down' && <span className="text-[color:var(--lc-red)]">▼{n}</span>}
           {e.kind === 'earnings' && (
@@ -35,6 +36,7 @@ function EventRow({ e, onPick }: { e: BellEvent; onPick: (ticker: string) => voi
         </span>
         <span className="font-bold text-[color:var(--lc-fg)]">{e.ticker}</span>
         <span className="ml-auto text-xs text-[color:var(--lc-muted-2)]">
+          {e.kind === 'fired' && `Đã kích hoạt · ${e.note}`}
           {e.kind === 'up' && `Thăng ${n} bậc lên #${e.rank}`}
           {e.kind === 'down' && `Tụt ${n} bậc xuống #${e.rank}`}
           {e.kind === 'earnings' && `Vừa ra KQKD · hạng #${e.rank}`}
@@ -44,7 +46,7 @@ function EventRow({ e, onPick }: { e: BellEvent; onPick: (ticker: string) => voi
   );
 }
 
-function BellMenu({ bell, onPickTicker }: { bell: BellApi; onPickTicker: (ticker: string) => void }) {
+function BellMenu({ bell, onPickTicker }: { bell: BellApi; onPickTicker: (e: BellEvent) => void }) {
   const { events, unread, hasToday, markSeen } = bell;
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -89,19 +91,19 @@ function BellMenu({ bell, onPickTicker }: { bell: BellApi; onPickTicker: (ticker
 
           <div className="max-h-72 overflow-y-auto px-2 py-2">
             {events.length > 0 ? (
-              <ul>{events.map(e => <EventRow key={e.id} e={e} onPick={t => { setOpen(false); onPickTicker(t); }} />)}</ul>
+              <ul>{events.map(e => <EventRow key={e.id} e={e} onPick={ev => { setOpen(false); onPickTicker(ev); }} />)}</ul>
             ) : (
               <p className="px-3 py-4 text-sm text-[color:var(--lc-muted)]">
                 {hasToday
-                  ? `Hôm nay chưa có mã nào đổi từ ${BELL_MIN_JUMP} bậc trở lên hoặc vừa ra KQKD.`
+                  ? `Hôm nay chưa có mã theo dõi nào kích hoạt, đổi từ ${BELL_MIN_JUMP} bậc trở lên hoặc vừa ra KQKD.`
                   : 'Chuông tự xoá lúc 00:00. Hạng mới có từ phiên hôm nay.'}
               </p>
             )}
           </div>
 
           <p className="border-t border-[color:var(--lc-line)] px-5 py-4 text-xs leading-relaxed text-[color:var(--lc-muted-2)]">
-            Kêu khi một mã đủ điều kiện đổi từ {BELL_MIN_JUMP} bậc trở lên so với phiên trước (tối đa {BELL_MAX_PER_SIDE}▲ + {BELL_MAX_PER_SIDE}▼ mỗi ngày),
-            hoặc vừa ra KQKD hôm nay. Bấm một mã để xem trên Bảng xếp hạng.
+            Kêu khi mã bạn theo dõi ở tab Cơ hội chuyển sang Đã kích hoạt, khi một mã đủ điều kiện đổi từ {BELL_MIN_JUMP} bậc trở lên so với phiên trước (tối đa {BELL_MAX_PER_SIDE}▲ + {BELL_MAX_PER_SIDE}▼ mỗi ngày),
+            hoặc vừa ra KQKD hôm nay. Bấm một mã để xem chi tiết.
           </p>
         </div>
       )}
@@ -110,7 +112,7 @@ function BellMenu({ bell, onPickTicker }: { bell: BellApi; onPickTicker: (ticker
 }
 
 /** Viên thuốc chứa chuông + nút đổi giao diện sáng/tối (góc phải header). */
-export default function HeaderTools({ bell, onPickTicker }: { bell: BellApi; onPickTicker: (ticker: string) => void }) {
+export default function HeaderTools({ bell, onPickTicker }: { bell: BellApi; onPickTicker: (e: BellEvent) => void }) {
   return (
     <div className="relative flex items-center gap-1 rounded-full border border-[color:var(--lc-line-strong)] bg-[var(--lc-bg)] p-1">
       <BellMenu bell={bell} onPickTicker={onPickTicker} />

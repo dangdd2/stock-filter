@@ -3,7 +3,7 @@ import { findPivots, type Pivot } from '@/lib/patternRecognition';
 import { runAiTrades } from '@/lib/aiTrades';
 import type { StockIndicatorResult } from '@/types';
 
-export const SETUPS = { base: 'Bứt phá nền giá', ai: 'AI Mua/Bán', wyckoff: 'Wyckoff ngày', choch: 'SMC CHoCH', hl: 'CHoCH → HL', bos: 'SMC BOS', double: 'Hai đáy', triple: 'Ba đáy', round: 'Đáy tròn', triangle: 'Tam giác giảm', wedge: 'Nêm giảm' };
+export const SETUPS = { base: 'Bứt phá nền giá', ai: 'AI Mua/Bán', wyckoff: 'Wyckoff ngày', choch: 'Đảo chiều cấu trúc', hl: 'CHoCH → HL', bos: 'SMC BOS', double: 'Hai đáy', triple: 'Ba đáy', round: 'Đáy tròn', triangle: 'Tam giác giảm', wedge: 'Nêm giảm' };
 /** Chú thích hiển thị khi rê chuột: phải khớp với quy tắc trong detect(). */
 export const SETUP_INFO: Record<keyof typeof SETUPS, string> = {
   base: 'Bứt phá nền giá: giá đi ngang 25–60 phiên, biên độ giá đóng cửa 8–25%. Đóng cửa vượt đỉnh nền với khối lượng từ 1,5 lần trung bình 20 phiên thì kích hoạt; cắt lỗ 7%, mục tiêu bằng đỉnh nền cộng chiều cao nền.',

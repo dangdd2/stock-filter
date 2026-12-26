@@ -62,9 +62,9 @@ function SetupsView({ data, onTickerClick, tabs }: { data: StockIndicatorResult[
 
   return (
     <div className="space-y-2">
+      <div className="rounded-xl border border-slate-700 p-2.5 space-y-2">
       <MarketBar data={data}>
-        {tabs}
-        <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Tìm mã..." className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs w-32" />
+        <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Tìm mã..." className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs w-48" />
         <div className="inline-flex gap-1 rounded-lg border border-slate-700 p-0.5">
           {([[false, 'Tất cả', matched.length], [true, 'Dành cho bạn', followed.length]] as const).map(([v, label, n]) => (
             <button key={label} aria-pressed={mine === v} onClick={() => setMine(v)} title={v ? 'Các mã bạn đang theo dõi' : undefined}
@@ -72,9 +72,10 @@ function SetupsView({ data, onTickerClick, tabs }: { data: StockIndicatorResult[
           ))}
         </div>
         <select value={sector} onChange={e => setSector(e.target.value)} aria-label="Lọc theo ngành" className="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs">
-          <option value="">Tất cả ngành</option>
+          <option value="">Tất cả ngành ({sectors.length})</option>
           {sectors.map(s => <option key={s}>{s}</option>)}
         </select>
+        {tabs}
       </MarketBar>
 
       <div className="flex flex-wrap items-center gap-2" onKeyDown={e => { if (e.key === 'Escape') setOpen(null); }}>
@@ -115,19 +116,19 @@ function SetupsView({ data, onTickerClick, tabs }: { data: StockIndicatorResult[
         })}
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
-        {([null, ...Object.keys(STATUSES)] as (Status | null)[]).map(s => {
-          const list = bySetup.filter(o => !s || o.status === s);
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2">
+        {([null, ...Object.keys(STATUSES)] as (Status | null)[]).map(st => {
+          const list = bySetup.filter(o => !st || o.status === st);
           const fresh = list.filter(o => o.isNew).length;
           return (
-            <button key={s ?? 'all'} aria-pressed={status === s} onClick={() => setStatus(s)} title={fresh ? `${fresh} mã mới` : undefined}
-              className={`${chip(status === s)} flex items-center gap-2 ${list.length ? '' : 'opacity-45'}`}>
-              {s ? STATUSES[s] : 'Tất cả trạng thái'}
-              <span className="min-w-6 rounded-md px-1.5 text-center font-bold tabular-nums" style={{ background: COUNT_BG[s ?? 'all'], color: '#fff' }}>{list.length}</span>
-              {s && fresh > 0 && <span className="h-1.5 w-1.5 rounded-full bg-violet-400" aria-label={`${fresh} mã mới`} />}
+            <button key={st ?? 'all'} aria-pressed={status === st} onClick={() => setStatus(st)} title={fresh ? `${fresh} mã mới` : undefined}
+              className={`flex items-center justify-between gap-2 text-left rounded-xl border-2 px-4 py-2 ${status === st ? 'border-slate-400 bg-slate-700/60' : 'border-slate-800'} ${list.length ? '' : 'opacity-45'}`}>
+              <span className="text-sm font-bold">{st ? STATUSES[st] : 'Tất cả trạng thái'}</span>
+              <span className="min-w-11 rounded-lg px-2.5 py-0.5 text-center text-2xl font-extrabold tabular-nums" style={{ background: COUNT_BG[st ?? 'all'], color: '#fff' }}>{list.length}</span>
             </button>
           );
         })}
+      </div>
       </div>
 
       <div className="grid xl:grid-cols-[1fr_420px] gap-3 items-start">

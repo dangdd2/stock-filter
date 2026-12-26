@@ -6,7 +6,7 @@ import type { StockIndicatorResult } from '@/types';
 export const SETUPS = { base: 'Bứt phá nền giá', ai: 'AI Mua/Bán', wyckoff: 'Wyckoff ngày', choch: 'Đảo chiều cấu trúc', hl: 'CHoCH → HL', bos: 'SMC BOS', double: 'Hai đáy', triple: 'Ba đáy', round: 'Đáy tròn', triangle: 'Tam giác giảm', wedge: 'Nêm giảm' };
 /** Chú thích hiển thị khi rê chuột: phải khớp với quy tắc trong detect(). */
 export const SETUP_INFO: Record<keyof typeof SETUPS, string> = {
-  base: 'Bứt phá nền giá: giá đi ngang 25–60 phiên, biên độ giá đóng cửa 8–25%. Đóng cửa vượt đỉnh nền với khối lượng từ 1,5 lần trung bình 20 phiên thì kích hoạt; cắt lỗ 7%, mục tiêu bằng đỉnh nền cộng chiều cao nền.',
+  base: 'Bứt phá nền giá: giá đi ngang 25–60 phiên, biên độ giá đóng cửa 8–25%; chưa vượt thì chỉ hiện khi giá cách đỉnh nền không quá 5%. Đóng cửa vượt đỉnh nền với khối lượng từ 1,5 lần trung bình 20 phiên thì kích hoạt; cắt lỗ 7%, mục tiêu bằng đỉnh nền cộng chiều cao nền.',
   ai: 'AI Mua/Bán: vị thế đang mở theo bộ quy tắc ở tab AI Mua/Bán (vượt đỉnh 20 phiên, trên MA50, khối lượng lớn). Điểm mua là giá vốn; cắt lỗ 7%, mục tiêu 15%. Vị thế đã bán thì không còn hiện.',
   wyckoff: 'Wyckoff ngày (tích lũy): sau đợt giảm có đáy bán tháo (SC) và nhịp hồi tự nhiên (AR), tìm đáy LPS cao hơn SC với khối lượng cạn. Đóng cửa vượt đỉnh nến LPS thì mua thăm dò; giá vượt đỉnh nền (AR) là SOS. Cắt lỗ ở đáy LPS, mục tiêu là đỉnh chân sóng.',
   choch: 'SMC Mua - CHoCH (Change of Character, đổi tính chất): giá đóng cửa phá đỉnh thấp dần. Trong 20 phiên, giá về chạm vùng mua (order block) rồi đóng cửa trên đỉnh vùng thì kích hoạt, mua ở giá đóng cửa; cắt lỗ ở đáy vùng, chốt lời ở kháng cự gần nhất (không có thì gấp 3 lần rủi ro).',
@@ -59,7 +59,7 @@ function breakout(c: number[], h: number[], l: number[], v: number[]): Raw | nul
       return make(box, j - 1, j);
   }
   const box = baseBefore(c, n);
-  return box ? make(box, n - 1, -1) : null;
+  return box && c[n - 1] >= box.hi * 0.95 ? make(box, n - 1, -1) : null; // còn xa đỉnh nền thì chưa đáng theo dõi
 }
 
 function aiSetup(c: number[], h: number[], v: number[]): Raw | null {

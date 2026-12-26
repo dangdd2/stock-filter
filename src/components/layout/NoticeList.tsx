@@ -1,7 +1,7 @@
 import type { NoticesApi } from '@/hooks/useStockNotices';
-import { NOTICE_DAYS, NOTICE_LABELS } from '@/lib/stockNotices';
+import { NOTICE_DAYS, NOTICE_LABELS, type StockNotice } from '@/lib/stockNotices';
 
-export default function NoticeList({ notices }: { notices: NoticesApi }) {
+export default function NoticeList({ notices, onPick }: { notices: NoticesApi; onPick: (n: StockNotice) => void }) {
   const { items, status, seen } = notices;
   if (items.length === 0) {
     const message = {
@@ -16,8 +16,8 @@ export default function NoticeList({ notices }: { notices: NoticesApi }) {
     <ul>
       {items.map(n => (
         <li key={`${n.ticker}:${n.id}`}>
-          <a href={n.url} target="_blank" rel="noopener noreferrer"
-            className="block rounded-lg px-3 py-2 transition-colors hover:bg-[var(--lc-hover)]">
+          <button type="button" onClick={() => onPick(n)}
+            className="block w-full text-left rounded-lg px-3 py-2 transition-colors hover:bg-[var(--lc-hover)]">
             <p className={`text-sm leading-snug ${seen.has(`${n.ticker}:${n.id}`) ? '' : 'font-bold'}`}>
               {n.ticker}: {n.title}
             </p>
@@ -26,7 +26,7 @@ export default function NoticeList({ notices }: { notices: NoticesApi }) {
               <span>{n.date.split('-').reverse().join('/')}</span>
               {n.exDate && <span>Ngày GDKHQ: {n.exDate}</span>}
             </p>
-          </a>
+          </button>
         </li>
       ))}
     </ul>

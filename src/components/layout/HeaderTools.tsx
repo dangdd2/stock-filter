@@ -7,6 +7,8 @@ import { BELL_MIN_JUMP, BELL_MAX_PER_SIDE, type BellEvent } from '@/lib/bell';
 import type { BellApi } from '@/hooks/useBell';
 import type { NoticesApi } from '@/hooks/useStockNotices';
 import NoticeList from './NoticeList';
+import NoticeDialog from './NoticeDialog';
+import type { StockNotice } from '@/lib/stockNotices';
 
 const circle = 'relative flex h-9 w-9 items-center justify-center rounded-full transition-colors';
 
@@ -53,6 +55,7 @@ function BellMenu({ bell, notices, onPickTicker }: { bell: BellApi; notices: Not
   const [tab, setTab] = useState<'moves' | 'notices'>('moves');
   const { unread: noticeUnread, markSeen: markNoticesSeen } = notices;
   const total = unread + noticeUnread;
+  const [detail, setDetail] = useState<StockNotice | null>(null);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -92,6 +95,9 @@ function BellMenu({ bell, notices, onPickTicker }: { bell: BellApi; notices: Not
         )}
       </button>
 
+      {/* đóng pop-up thì quay lại danh sách sự kiện */}
+      {detail && <NoticeDialog notice={detail} onClose={() => { setDetail(null); setOpen(true); }} />}
+
       {open && (
         <div role="dialog" aria-label="Thông báo"
           className="absolute right-0 top-full z-50 mt-3 w-[min(26rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[color:var(--lc-line-strong)] bg-[var(--lc-bg)] text-[color:var(--lc-fg)] shadow-2xl">
@@ -112,7 +118,7 @@ function BellMenu({ bell, notices, onPickTicker }: { bell: BellApi; notices: Not
           </div>
 
           <div className="max-h-96 overflow-y-auto px-2 py-2">
-            {tab === 'notices' ? <NoticeList notices={notices} /> : events.length > 0 ? (
+            {tab === 'notices' ? <NoticeList notices={notices} onPick={n => { setOpen(false); setDetail(n); }} /> : events.length > 0 ? (
               <ul>{events.map(e => <EventRow key={e.id} e={e} onPick={ev => { setOpen(false); onPickTicker(ev); }} />)}</ul>
             ) : (
               <p className="px-3 py-4 text-sm text-[color:var(--lc-muted)]">

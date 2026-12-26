@@ -25,6 +25,7 @@ export interface StockNotice {
   date: string;           // YYYY-MM-DD
   time: string;
   url: string;
+  summary: string[];
   exDate: string | null;  // ngày GDKHQ dd/mm/yyyy, nếu nội dung có ghi
 }
 
@@ -52,7 +53,7 @@ export function findExDate(text: string): string | null {
 export function toNotice(e: CompanyEvent, ticker: string): StockNotice {
   const title = e.title.replace(new RegExp(`^${ticker}\\s*[:\\-]\\s*`, 'i'), '');
   return {
-    id: e.id, ticker, title, date: e.date, time: e.time, url: e.url,
+    id: e.id, ticker, title, date: e.date, time: e.time, url: e.url, summary: e.summary,
     kind: noticeKind(title),
     exDate: findExDate([title, ...e.summary].join(' ')),
   };

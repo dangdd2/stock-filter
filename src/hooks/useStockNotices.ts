@@ -14,10 +14,11 @@ export interface NoticesApi {
   seen: ReadonlySet<string>;
   unread: number;
   status: 'empty' | 'loading' | 'error' | 'ready';
-  markSeen: () => void;
+  /** Đánh dấu đã xem các tin được truyền vào. */
+  markSeen: (list: readonly StockNotice[]) => void;
 }
 
-const key = (n: StockNotice) => `${n.ticker}:${n.id}`;
+export const noticeKey = (n: StockNotice) => `${n.ticker}:${n.id}`;
 
 function loadSeen(): string[] {
   try {
@@ -54,15 +55,15 @@ export function useStockNotices(watchlists: Watchlist[]): NoticesApi {
   const current = !!tickers && result.tickers === tickers;
   const items = useMemo(() => (current ? result.items ?? [] : []), [current, result.items]);
   const seen = useMemo(() => new Set(seenList), [seenList]);
-  const unread = items.filter(n => !seen.has(key(n))).length;
+  const unread = items.filter(n => !seen.has(noticeKey(n))).length;
 
-  const markSeen = useCallback(() => {
+  const markSeen = useCallback((list: readonly StockNotice[]) => {
     setSeenList(prev => {
-      const next = [...new Set([...prev, ...items.map(key)])].slice(-2000);
+      const next = [...new Set([...prev, ...list.map(noticeKey)])].slice(-2000);
       try { localStorage.setItem(SEEN_KEY, JSON.stringify(next)); } catch { /* quota */ }
       return next;
     });
-  }, [items]);
+  }, []);
 
   const status = !tickers ? 'empty' : !current ? 'loading' : result.items ? 'ready' : 'error';
   return { items, seen, unread, status, markSeen };

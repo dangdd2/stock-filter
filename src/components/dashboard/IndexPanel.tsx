@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { tone } from '@/lib/treemap';
+import ForeignPanel from '@/components/dashboard/ForeignPanel';
 import ImpactChart from '@/components/dashboard/ImpactChart';
 import type { StockIndicatorResult } from '@/types';
 
@@ -22,7 +23,7 @@ function cumulative(today: Bar[], prev: Bar[]) {
   return times.map(t => ({ t, today: t <= last ? upTo(today, t) : null, prev: upTo(prev, t) }));
 }
 
-export default function IndexPanel({ data }: { data: StockIndicatorResult[] }) {
+export default function IndexPanel({ data, onTickerClick }: { data: StockIndicatorResult[]; onTickerClick: (t: string) => void }) {
   const [indices, setIndices] = useState<IndexIntraday[]>([]);
   const [failed, setFailed] = useState(false);
   const [active, setActive] = useState('VNINDEX');
@@ -90,6 +91,7 @@ export default function IndexPanel({ data }: { data: StockIndicatorResult[] }) {
         </ResponsiveContainer>
       </div>
       {vn && <ImpactChart data={data} ref_={vn.ref} />}
+      <ForeignPanel onTickerClick={onTickerClick} />
     </section>
   );
 }

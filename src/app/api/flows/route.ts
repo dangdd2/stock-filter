@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 export const dynamic = 'force-dynamic';
 
 export type FlowDay = { date: string; index: number; buy: number; sell: number; net: number }; // tỷ đồng
+export type FlowStock = { code: string; net: number };
 type Row = { code: string; floor?: string; type?: string; buyVal?: number; sellVal?: number };
 
 const get = async (url: string) => {
@@ -10,7 +11,8 @@ const get = async (url: string) => {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 };
-const done = new Map<string, Omit<FlowDay, 'index'>>(); // phiên đã qua không đổi nên nhớ lại
+type Day = Omit<FlowDay, 'index'> & { stocks: FlowStock[] };
+const done = new Map<string, Day>(); // phiên đã qua không đổi nên nhớ lại
 
 async function foreign(date: string, keep: boolean) {
   const hit = done.get(date);
@@ -20,7 +22,8 @@ async function foreign(date: string, keep: boolean) {
   const rows = (j.data ?? []).filter(r => r.floor === 'HOSE' && r.type !== 'INDEX');
   if (!rows.length) return null;
   const buy = rows.reduce((s, r) => s + (r.buyVal ?? 0), 0) / 1e9, sell = rows.reduce((s, r) => s + (r.sellVal ?? 0), 0) / 1e9;
-  const out = { date, buy, sell, net: buy - sell };
+  const stocks = rows.map(r => ({ code: r.code, net: ((r.buyVal ?? 0) - (r.sellVal ?? 0)) / 1e9 })).sort((a, b) => b.net - a.net);
+  const out = { date, buy, sell, net: buy - sell, stocks };
   if (keep) done.set(date, out);
   return out;
 }
@@ -30,7 +33,7 @@ export async function GET() {
     const now = Math.floor(Date.now() / 1000);
     const h: { t: number[]; c: number[] } = await get(`https://dchart-api.vndirect.com.vn/dchart/history?symbol=VNINDEX&resolution=D&from=${now - 45 * 86400}&to=${now}`);
     const sessions = h.t.map((t, i) => ({ date: new Date((t + 7 * 3600) * 1000).toISOString().slice(0, 10), index: h.c[i] })).slice(-20);
-    const days: FlowDay[] = [];
+    const days: (Day & { index: number })[] = [];
     for (let i = 0; i < sessions.length; i += 4) {
       const chunk = await Promise.all(sessions.slice(i, i + 4).map(async (s, k) => {
         const f = await foreign(s.date, i + k < sessions.length - 1).catch(() => null);
@@ -39,7 +42,12 @@ export async function GET() {
       days.push(...chunk.filter(d => d !== null));
     }
     if (!days.length) throw new Error('Không có dữ liệu khối ngoại');
-    return NextResponse.json({ days });
+    const { stocks } = days[days.length - 1];
+    return NextResponse.json({
+      days: days.map(d => ({ date: d.date, index: d.index, buy: d.buy, sell: d.sell, net: d.net })),
+      topBuy: stocks.filter(s => s.net > 0).slice(0, 7),
+      topSell: stocks.filter(s => s.net < 0).slice(-7).reverse(),
+    });
   } catch (e) {
     console.warn('Dòng tiền khối ngoại lỗi', e);
     return NextResponse.json({ error: 'Không lấy được dữ liệu khối ngoại' }, { status: 502 });

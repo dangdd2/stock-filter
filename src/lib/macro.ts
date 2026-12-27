@@ -3,8 +3,11 @@ export type Point = { m: string; v: number };
 export type Indicator = { id: string; label: string; unit: string; points: Point[] };
 export type Source = { id: 'nso' | 'fred' | 'wb'; name: string; freq: string; error?: string; indicators: Indicator[] };
 
-const get = async (url: string) => {
-  const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(20_000), next: { revalidate: 21_600 } });
+const get = async (url: string, cache = true) => {
+  const r = await fetch(url, {
+    headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(45_000),
+    ...(cache ? { next: { revalidate: 21_600 } } : { cache: 'no-store' as const }),
+  });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r;
 };
@@ -23,7 +26,7 @@ const RULES: [string, string, string, RegExp, RegExp][] = [
   ['iip', 'Sản xuất công nghiệp (IIP)', '%', /IIP|sản xuất (toàn ngành )?công nghiệp/, /(?:[Tt]ính chung|\d+ tháng)[^%]*?tăng ([\d.,]+)\s*%/],
   ['retail', 'Bán lẻ & dịch vụ tiêu dùng', '%', /bán lẻ hàng h(óa|oá) và doanh thu dịch vụ/i, /tăng ([\d.,]+)\s*%/],
   ['export', 'Xuất khẩu', 'tỷ USD', /xuất khẩu/, /xuất khẩu hàng h(?:óa|oá) (?:sơ bộ |ước )?đạt ([\d.,]+) tỷ USD/],
-  ['import', 'Nhập khẩu', 'tỷ USD', /nhập khẩu/, /nhập khẩu hàng h(?:óa|oá) (?:sơ bộ |ước )?đạt ([\d.,]+) tỷ USD/],
+  ['import', 'Nhập khẩu', 'tỷ USD', /nhập khẩu/, /(?<!xuất,? )(?<!Xuất,? )[Nn]hập khẩu hàng h(?:óa|oá) (?:sơ bộ |ước )?đạt ([\d.,]+) tỷ USD/],
   ['fdiReg', 'FDI đăng ký', 'tỷ USD', /đăng ký/, /(?:FDI|vốn đầu tư nước ngoài)[^%]*?đăng ký[^%]*?đạt ([\d.,]+) tỷ USD/],
   ['fdi', 'FDI thực hiện', 'tỷ USD', /thực hiện/, /(?:FDI|đầu tư trực tiếp nước ngoài)[^%]*?thực hiện[^%]*?đạt ([\d.,]+) tỷ USD/],
   ['public', 'Đầu tư công (vốn NSNN)', 'nghìn tỷ đ', /ngân sách [Nn]hà nước/, /[Vv]ốn đầu tư[^%]*?đạt ([\d.,]+) nghìn tỷ đồng/],
@@ -32,7 +35,11 @@ const RULES: [string, string, string, RegExp, RegExp][] = [
 ];
 
 export function parseNso(text: string): Record<string, number> {
-  const cumulative = text.split(/(?<=\.)\s+(?=\p{Lu})/u).filter(s => /[Tt]ính chung|\d+ tháng|[Bb]ình quân/.test(s));
+  const months = /(\d+|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mười một) tháng (đầu )?(năm|\/)|cả năm/i;
+  const rank = (s: string) => (months.test(s) ? 0 : 1);
+  const cumulative = text.split(/(?<=\.)\s+(?=\p{Lu})/u)
+    .filter(s => months.test(s) || /[Tt]ính chung|[Bb]ình quân/.test(s))
+    .sort((a, b) => rank(a) - rank(b));
   const out: Record<string, number> = {};
   for (const [id, , , must, pick] of RULES) {
     const hit = cumulative.filter(s => must.test(s)).map(s => s.match(pick)).find(Boolean);
@@ -43,20 +50,30 @@ export function parseNso(text: string): Record<string, number> {
   return out;
 }
 
+// Nội dung 26 báo cáo vượt giới hạn cache 2MB của Next nên nhớ tạm trong bộ nhớ 6 giờ
+let nsoCache: { at: number; data: Indicator[] } | null = null;
+
 async function nso(): Promise<Indicator[]> {
+  if (nsoCache && Date.now() - nsoCache.at < 21_600_000) return nsoCache.data;
   const posts: { date: string; content: { rendered: string } }[] = await (await get(
-    'https://www.nso.gov.vn/wp-json/wp/v2/posts?tags=727&per_page=12&orderby=date&_fields=date,content')).json();
-  // Báo cáo công bố cuối tháng kỳ hoặc đầu tháng sau → lùi 10 ngày ra tháng của số liệu
-  const rows = posts.map(p => {
+    'https://www.nso.gov.vn/wp-json/wp/v2/posts?tags=727&per_page=26&orderby=date&_fields=date,content', false)).json();
+  // Báo cáo công bố cuối tháng kỳ hoặc đầu tháng sau → lùi 10 ngày ra tháng của số liệu.
+  // Bài mới ghi sau cùng nên đè bài cũ của cùng tháng.
+  const byMonth = new Map<string, Record<string, number>>();
+  for (const p of [...posts].reverse()) {
     const d = new Date(new Date(p.date).getTime() - 10 * 86_400_000);
-    return { m: `T${d.getMonth() + 1}/${String(d.getFullYear()).slice(2)}`, values: parseNso(plain(p.content.rendered)) };
-  }).reverse();
+    const m = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    byMonth.set(m, { ...byMonth.get(m), ...parseNso(plain(p.content.rendered)) });
+  }
+  const months = [...byMonth.keys()].sort();
   const defs = [...RULES.map(r => r.slice(0, 3) as string[]), ['balance', 'Cán cân thương mại', 'tỷ USD']];
-  const found = defs.map(([id, label, unit]) => ({
-    id, label, unit, points: rows.filter(r => id in r.values).map(r => ({ m: r.m, v: r.values[id] })),
+  const data = defs.map(([id, label, unit]) => ({
+    id, label, unit,
+    points: months.flatMap(m => { const v = byMonth.get(m)![id]; return v === undefined ? [] : [{ m, v }]; }),
   })).filter(i => i.points.length);
-  if (!found.length) throw new Error('Không đọc được chỉ tiêu nào từ báo cáo');
-  return found;
+  if (!data.length) throw new Error('Không đọc được chỉ tiêu nào từ báo cáo');
+  nsoCache = { at: Date.now(), data };
+  return data;
 }
 
 /* ── FRED: cận trên lãi suất Fed, giữ lại các ngày đổi lãi suất ── */

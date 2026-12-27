@@ -16,6 +16,7 @@ export interface NoticesApi {
   status: 'empty' | 'loading' | 'error' | 'ready';
   /** Đánh dấu đã xem các tin được truyền vào. */
   markSeen: (list: readonly StockNotice[]) => void;
+  markUnseen: (n: StockNotice) => void;
 }
 
 export const noticeKey = (n: StockNotice) => `${n.ticker}:${n.id}`;
@@ -65,6 +66,14 @@ export function useStockNotices(watchlists: Watchlist[]): NoticesApi {
     });
   }, []);
 
+  const markUnseen = useCallback((n: StockNotice) => {
+    setSeenList(prev => {
+      const next = prev.filter(k => k !== noticeKey(n));
+      try { localStorage.setItem(SEEN_KEY, JSON.stringify(next)); } catch { /* quota */ }
+      return next;
+    });
+  }, []);
+
   const status = !tickers ? 'empty' : !current ? 'loading' : result.items ? 'ready' : 'error';
-  return { items, seen, unread, status, markSeen };
+  return { items, seen, unread, status, markSeen, markUnseen };
 }

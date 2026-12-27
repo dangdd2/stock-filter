@@ -6,7 +6,7 @@ import { getTheme, getServerTheme, setTheme, subscribeTheme } from '@/lib/theme'
 import { BELL_MIN_JUMP, BELL_MAX_PER_SIDE, type BellEvent } from '@/lib/bell';
 import type { BellApi } from '@/hooks/useBell';
 import type { NoticesApi } from '@/hooks/useStockNotices';
-import NoticeList, { type NoticeView } from './NoticeList';
+import NoticeList from './NoticeList';
 import NoticeDialog from './NoticeDialog';
 import type { StockNotice } from '@/lib/stockNotices';
 
@@ -54,7 +54,6 @@ function BellMenu({ bell, notices, onPickTicker }: { bell: BellApi; notices: Not
   const { events, unread, hasToday, markSeen } = bell;
   const [tab, setTab] = useState<'moves' | 'notices'>('moves');
   const { unread: noticeUnread, markSeen: markNoticesSeen } = notices;
-  const [noticeView, setNoticeView] = useState<NoticeView>('unread');
   const total = unread + noticeUnread;
   const [detail, setDetail] = useState<StockNotice | null>(null);
   const [open, setOpen] = useState(false);
@@ -113,8 +112,7 @@ function BellMenu({ bell, notices, onPickTicker }: { bell: BellApi; notices: Not
           </div>
 
           <div className="max-h-96 overflow-y-auto px-2 py-2">
-            {tab === 'notices' ? <NoticeList notices={notices} view={noticeView} onViewChange={setNoticeView}
-              onPick={n => { markNoticesSeen([n]); setOpen(false); setDetail(n); }} /> : events.length > 0 ? (
+            {tab === 'notices' ? <NoticeList notices={notices}  onPick={n => { markNoticesSeen([n]); setOpen(false); setDetail(n); }} /> : events.length > 0 ? (
               <ul>{events.map(e => <EventRow key={e.id} e={e} onPick={ev => { setOpen(false); onPickTicker(ev); }} />)}</ul>
             ) : (
               <p className="px-3 py-4 text-sm text-[color:var(--lc-muted)]">

@@ -26,6 +26,7 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
   if (!rows.length) return <div className={`${card} text-slate-400`}>Đang chờ dữ liệu. Bấm Refresh nếu chưa thấy gì.</div>;
 
   const up = rows.filter(r => r.pct > 0).length, down = rows.filter(r => r.pct < 0).length;
+  const session = new Date(Math.max(...data.map(d => d.timestamp || 0)) * 1000).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
   const sectors = Array.from(new Set(rows.map(r => r.sector))).map(name => {
     const items = rows.filter(r => r.sector === name);
     const value = items.reduce((s, r) => s + r.value, 0);
@@ -48,6 +49,7 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
     <div className="grid gap-3 items-start xl:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_360px]">
       <div className="space-y-3 min-w-0">
         <IndexPanel />
+        <p className="text-xs text-slate-400">Số liệu cổ phiếu của phiên {session}</p>
         <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
           {stats.map(([label, v, color]) => (
             <div key={label} className={card}><p className="text-xs text-slate-400">{label}</p><p className={`text-sm font-bold ${color}`}>{v}</p></div>
@@ -70,7 +72,7 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
           </div>
           {tab === 'heatmap' && (
             <div className="overflow-x-auto">
-              <div className="relative h-[620px] min-w-[640px]">
+              <div className="relative h-[620px] min-w-[480px]">
                 {layout(sectors, { x: 0, y: 0, w: 100, h: 100 }).map(({ s, ...area }) => (
                   <div key={s.name} className="absolute flex flex-col overflow-hidden border-2 border-slate-800"
                     style={{ left: `${area.x}%`, top: `${area.y}%`, width: `${area.w}%`, height: `${area.h}%` }}>

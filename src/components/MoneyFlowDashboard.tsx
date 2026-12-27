@@ -87,7 +87,7 @@ export default function MoneyFlowDashboard({ data, compact = false }: { data: St
           </select>
           <span>Tăng / giảm / đứng: <b style={{ color: UP }}>{list.filter((s) => s.pct > 0).length}</b> / <b style={{ color: DOWN }}>{list.filter((s) => s.pct < 0).length}</b> / <b style={{ color: FLAT }}>{list.filter((s) => s.pct === 0).length}</b></span>
         </div>
-        <div style={{ position: "relative", minWidth: compact ? 480 : 700, height: compact ? 460 : 660 }}>
+        <div style={{ position: "relative", minWidth: compact ? 360 : 700, height: compact ? 460 : 660 }}>
           <Flow targets={shown.map((s, i) => ({ x: SLOTS[i][0] + SLOTS[i][2] / 2, y: SLOTS[i][1] + SLOTS[i][3] / 2, color: tone(s.pct) }))} />
           {shown.map((sec, i) => {
             const [l, t, w, h] = SLOTS[i], hue = `hsl(${HUES[i]} 80% 55%)`;

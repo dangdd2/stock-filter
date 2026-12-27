@@ -1,6 +1,7 @@
 import { RSI, MACD, StochasticRSI, BollingerBands, MFI, OBV } from 'technicalindicators';
 import { yahooSymbolCandidates, rememberSymbol } from '@/lib/yahooSymbol';
 import YahooFinance from 'yahoo-finance2';
+import { tradingBars } from '@/lib/sessions';
 import type { PrevSessionMetrics } from '@/types';
 
 const yf = new YahooFinance({ suppressNotices: ['yahooSurvey'] });
@@ -271,12 +272,12 @@ export async function fetchStockData(ticker: string): Promise<StockIndicatorResu
     const volumes: number[] = quote.volume || [];
 
     // Filter out nulls
-    const validData = [];
+    const bars = [];
     for (let i = 0; i < closes.length; i++) {
       if (closes[i] !== null && closes[i] !== undefined &&
           highs[i]  !== null && highs[i]  !== undefined &&
           lows[i]   !== null && lows[i]   !== undefined) {
-        validData.push({
+        bars.push({
           close:  closes[i],
           high:   highs[i],
           low:    lows[i],
@@ -285,6 +286,7 @@ export async function fetchStockData(ticker: string): Promise<StockIndicatorResu
         });
       }
     }
+    const validData = tradingBars(bars);
 
     if (validData.length < 30) {
       throw new Error(`Not enough data for ${ticker}`);
@@ -364,13 +366,13 @@ export async function fetchStockChartData(ticker: string, range: '6mo' | '2y' = 
     const lows: number[] = quote.low || [];
     const volumes: number[] = quote.volume || [];
 
-    const validData = [];
+    const bars = [];
     for (let i = 0; i < closes.length; i++) {
       if (closes[i] !== null && closes[i] !== undefined &&
           opens[i] !== null && opens[i] !== undefined &&
           highs[i] !== null && highs[i] !== undefined &&
           lows[i] !== null && lows[i] !== undefined) {
-        validData.push({
+        bars.push({
           close: closes[i],
           open: opens[i],
           high: highs[i],
@@ -380,6 +382,7 @@ export async function fetchStockChartData(ticker: string, range: '6mo' | '2y' = 
         });
       }
     }
+    const validData = tradingBars(bars);
 
     if (validData.length < 30) throw new Error(`Not enough data for ${ticker}`);
 

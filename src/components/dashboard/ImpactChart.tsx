@@ -1,6 +1,6 @@
 "use client";
 
-import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useJson } from '@/components/dashboard/useJson';
 import { HNX_TO_HOSE_SET } from '@/data/hnxToHose';
 import { getSector } from '@/lib/sectors';
@@ -11,6 +11,19 @@ type Row = { t: string; v: number; share: number; price: number; change: number;
 
 const num = (n: number, d = 2) => n.toLocaleString('en-US', { maximumFractionDigits: d });
 const signed = (n: number) => `${n > 0 ? '+' : ''}${num(n)}`;
+
+type Box = { x?: number | string; y?: number | string; width?: number | string; height?: number | string; index?: number };
+
+/** Tên mã nằm sát trục 0, phía đối diện với cột: mã tăng ghi dưới, mã giảm ghi trên. */
+function Ticker({ box, row }: { box: Box; row?: Row }) {
+  if (!row) return null;
+  const y = Number(box.y), end = y + Number(box.height), up = row.v > 0;
+  const zero = up ? Math.max(y, end) : Math.min(y, end);
+  return (
+    <text transform={`translate(${Number(box.x) + Number(box.width) / 2 + 3},${zero + (up ? 6 : -6)}) rotate(-65)`}
+      textAnchor={up ? 'end' : 'start'} fontSize="10" fontWeight="600" fill="#e5e1ff">{row.t}</text>
+  );
+}
 
 function Detail({ row, name }: { row: Row; name?: string }) {
   const lines: [string, string, string?][] = [
@@ -41,6 +54,7 @@ export default function ImpactChart({ data, ref_ }: { data: StockIndicatorResult
   }).sort((a, b) => b.v - a.v);
   const up = all.filter(x => x.v > 0), down = all.filter(x => x.v < 0);
   const rows = [...up.slice(0, 15), ...down.slice(-15)];
+  const bound = Math.ceil(Math.max(0.1, ...rows.map(r => Math.abs(r.v))) * 2) / 2;
   const sum = (l: Row[]) => l.reduce((s, x) => s + x.v, 0);
 
   return (
@@ -50,15 +64,19 @@ export default function ImpactChart({ data, ref_ }: { data: StockIndicatorResult
         <p className="text-xs text-slate-400">
           {up.length} mã kéo <b style={{ color: tone(1) }}>{signed(sum(up))}</b>, {down.length} mã đè <b style={{ color: tone(-1) }}>{signed(sum(down))}</b>, tổng <b style={{ color: tone(sum(all)) }}>{signed(sum(all))}</b>
         </p>
-        <div className="h-56">
+        <div className="h-64 rounded-lg bg-[#130c2e] py-1">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={rows} margin={{ top: 8 }}>
-              <XAxis dataKey="t" interval={0} angle={-90} textAnchor="end" height={38} tick={{ fontSize: 10 }} />
-              <YAxis orientation="right" width={40} tick={{ fontSize: 11 }} />
-              <ReferenceLine y={0} stroke="#64748b" />
-              <Tooltip cursor={{ fill: '#64748b33' }} wrapperStyle={{ zIndex: 20 }}
+            <BarChart data={rows} margin={{ top: 8, left: 6 }} barCategoryGap="18%">
+              <CartesianGrid stroke="#ffffff1a" vertical={false} />
+              <XAxis dataKey="t" hide />
+              <YAxis orientation="right" width={36} domain={[-bound, bound]} ticks={[-bound, -bound / 2, 0, bound / 2, bound]} tick={{ fontSize: 11, fill: '#a8a3c7' }} axisLine={false} tickLine={false} />
+              <ReferenceLine y={0} stroke="#ffffff55" />
+              <Tooltip cursor={{ fill: '#ffffff14' }} wrapperStyle={{ zIndex: 20 }}
                 content={({ active, payload }) => (active && payload?.[0] ? <Detail row={payload[0].payload as Row} name={names?.[(payload[0].payload as Row).t]} /> : null)} />
-              <Bar dataKey="v" radius={3} isAnimationActive={false}>{rows.map(r => <Cell key={r.t} fill={tone(r.v)} />)}</Bar>
+              <Bar dataKey="v" radius={3} isAnimationActive={false}>
+                {rows.map(r => <Cell key={r.t} fill={tone(r.v)} />)}
+                <LabelList content={p => <Ticker box={p} row={rows[p.index ?? -1]} />} />
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>

@@ -33,19 +33,12 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
   })).sort((a, b) => b.value - a.value);
   if (!rows.length) return <div className={`${card} text-slate-400`}>Đang chờ dữ liệu. Bấm Refresh nếu chưa thấy gì.</div>;
 
-  const up = rows.filter(r => r.pct > 0).length, down = rows.filter(r => r.pct < 0).length;
-  const session = new Date(Math.max(...data.map(d => d.timestamp || 0)) * 1000).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
   const sectors = Array.from(new Set(rows.map(r => r.sector))).map(name => {
     const items = rows.filter(r => r.sector === name);
     const value = items.reduce((s, r) => s + r.value, 0);
     return { name, items, value, pct: items.reduce((s, r) => s + r.pct * r.value, 0) / value };
   }).sort((a, b) => b.value - a.value);
   const picks = rows.filter(r => signalOf(r.d)).slice(0, 7);
-  const stats: [string, string, string][] = [
-    ['Tăng', num(up), 'text-emerald-400'], ['Đứng giá', num(rows.length - up - down), 'text-amber-300'],
-    ['Giảm', num(down), 'text-rose-400'], ['KL khớp', num(rows.reduce((s, r) => s + r.volume, 0)), 'text-slate-100'],
-    ['GT ước tính (tỷ)', num(rows.reduce((s, r) => s + r.value, 0)), 'text-slate-100'],
-  ];
 
   const movers: [string, typeof rows][] = [
     ['Tăng mạnh', rows.filter(r => r.pct > 0).sort((a, b) => b.pct - a.pct)],
@@ -68,12 +61,6 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
         {area === 'macro' && <MacroBoard compact />}
         {area === 'vn' && <>
         <IndexPanel data={data} />
-        <p className="text-xs text-slate-400">Số liệu cổ phiếu của phiên {session}</p>
-        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-          {stats.map(([label, v, color]) => (
-            <div key={label} className={card}><p className="text-xs text-slate-400">{label}</p><p className={`text-sm font-bold ${color}`}>{v}</p></div>
-          ))}
-        </div>
         <section className={card}>
           <h2 className="font-bold mb-2">Thị trường live <span className="text-xs font-normal text-slate-400">Top 50 thanh khoản</span></h2>
           <LiveMarket data={data} onTickerClick={onTickerClick} />

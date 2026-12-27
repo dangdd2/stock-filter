@@ -41,13 +41,13 @@ function MonthlyCard({ ind }: { ind: Indicator }) {
       <figcaption className="text-sm text-slate-300">{ind.label}</figcaption>
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <p className="text-2xl font-bold tabular-nums">
-          {fmt(last.v)} <span className="text-xs font-normal text-slate-400">{ind.unit}, luỹ kế {month} tháng {year}</span>
+          {fmt(last.v)} <span className="text-xs font-normal text-slate-400">{ind.unit}, {ind.monthly ? `tháng ${month}/${year}` : `luỹ kế ${month} tháng ${year}`}</span>
         </p>
         <Delta label="So cùng kỳ" now={last.v} before={byMonth.get(key(year - 1, month))} unit={ind.unit} />
         {!flow && <Delta label="So tháng trước" now={last.v} before={byMonth.get(key(year, month - 1))} unit={ind.unit} />}
       </div>
       <p className="text-[11px] text-slate-500">
-        {flow ? 'Cột: giá trị riêng từng tháng' : 'Đường: số luỹ kế'} ({ind.unit}). <span className="text-sky-400">● {year}</span> <span className="text-slate-400">● {year - 1}</span>
+        {flow ? 'Cột: giá trị riêng từng tháng' : ind.monthly ? 'Đường: số từng tháng' : 'Đường: số luỹ kế'} ({ind.unit}). <span className="text-sky-400">● {year}</span> <span className="text-slate-400">● {year - 1}</span>
       </p>
       <ResponsiveContainer width="100%" height={260}>
         <ComposedChart data={data} margin={{ top: 18, right: 8 }}>
@@ -69,6 +69,13 @@ function MonthlyCard({ ind }: { ind: Indicator }) {
 function Card({ ind }: { ind: Indicator }) {
   const last = ind.points[ind.points.length - 1];
   const values = ind.points.map(p => p.v);
+  if (ind.points.length === 1) return (
+    <figure className={card}>
+      <figcaption className="text-sm text-slate-300">{ind.label}</figcaption>
+      <p className="text-2xl font-bold tabular-nums">{fmt(last.v)} <span className="text-xs font-normal text-slate-400">{ind.unit}</span></p>
+      <p className="text-[11px] text-slate-500">Cập nhật {last.m}</p>
+    </figure>
+  );
   return (
     <figure className={`${card} space-y-2`}>
       <figcaption className="text-sm text-slate-300">{ind.label}</figcaption>
@@ -83,8 +90,8 @@ function Card({ ind }: { ind: Indicator }) {
           <XAxis dataKey="m" {...axis} />
           <YAxis width={40} domain={['auto', 'auto']} {...axis} />
           <Tooltip contentStyle={tooltip} />
-          <Line dataKey="v" name={ind.label} stroke="#38bdf8" strokeWidth={2} type={ind.id === 'fed' ? 'stepAfter' : 'linear'}>
-            <LabelList dataKey="v" position="top" fontSize={10} fill="#94a3b8" />
+          <Line dataKey="v" name={ind.label} stroke="#38bdf8" strokeWidth={2} type={ind.id === 'fed' ? 'stepAfter' : 'linear'} dot={ind.points.length <= 20}>
+            {ind.points.length <= 20 && <LabelList dataKey="v" position="top" fontSize={10} fill="#94a3b8" />}
           </Line>
         </LineChart>
       </ResponsiveContainer>

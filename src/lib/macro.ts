@@ -1,7 +1,7 @@
 // Dữ liệu vĩ mô lấy tự động: Cục Thống kê (WordPress REST), FRED, World Bank.
 export type Point = { m: string; v: number };
-export type Indicator = { id: string; label: string; unit: string; points: Point[] };
-export type Source = { id: 'nso' | 'fred' | 'wb'; name: string; freq: string; error?: string; indicators: Indicator[] };
+export type Indicator = { id: string; label: string; unit: string; points: Point[]; monthly?: boolean };
+export type Source = { id: 'nso' | 'fx' | 'fred' | 'wb'; name: string; freq: string; error?: string; indicators: Indicator[] };
 
 const get = async (url: string, cache = true) => {
   const r = await fetch(url, {
@@ -23,6 +23,7 @@ export const plain = (html: string) => html
 // [id, nhãn, đơn vị, câu phải chứa, mẫu lấy số]
 const RULES: [string, string, string, RegExp, RegExp][] = [
   ['cpi', 'CPI bình quân', '%', /CPI|giá tiêu dùng/, /tăng ([\d.,]+)\s*%/],
+  ['core', 'Lạm phát cơ bản bình quân', '%', /[Ll]ạm phát cơ bản/, /[Ll]ạm phát cơ bản[^%]*?tăng ([\d.,]+)\s*%/],
   ['iip', 'Sản xuất công nghiệp (IIP)', '%', /IIP|sản xuất (toàn ngành )?công nghiệp/, /(?:[Tt]ính chung|\d+ tháng)[^%]*?tăng ([\d.,]+)\s*%/],
   ['retail', 'Bán lẻ & dịch vụ tiêu dùng', '%', /bán lẻ hàng h(óa|oá) và doanh thu dịch vụ/i, /tăng ([\d.,]+)\s*%/],
   ['export', 'Xuất khẩu', 'tỷ USD', /xuất khẩu/, /xuất khẩu hàng h(?:óa|oá) (?:sơ bộ |ước )?đạt ([\d.,]+) tỷ USD/],
@@ -47,6 +48,12 @@ export function parseNso(text: string): Record<string, number> {
   }
   const bal = cumulative.map(s => s.match(/(nhập|xuất) siêu ([\d.,]+) tỷ USD/)).find(Boolean);
   if (bal) out.balance = (bal[1] === 'nhập' ? -1 : 1) * num(bal[2]);
+  // Lạm phát của riêng tháng (không phải luỹ kế)
+  const single = text.split(/(?<=\.)\s+(?=\p{Lu})/u).filter(s => /CPI|giá tiêu dùng/.test(s) && !cumulative.includes(s));
+  for (const [id, base] of [['cpiYoy', 'cùng (?:kỳ|tháng) năm trước'], ['cpiMom', 'tháng trước']]) {
+    const hit = single.map(s => s.match(new RegExp(`(tăng|giảm) ([\\d.,]+)\\s*% so với ${base}`))).find(Boolean);
+    if (hit) out[id] = (hit[1] === 'giảm' ? -1 : 1) * num(hit[2]);
+  }
   return out;
 }
 
@@ -66,9 +73,13 @@ async function nso(): Promise<Indicator[]> {
     byMonth.set(m, { ...byMonth.get(m), ...parseNso(plain(p.content.rendered)) });
   }
   const months = [...byMonth.keys()].sort();
-  const defs = [...RULES.map(r => r.slice(0, 3) as string[]), ['balance', 'Cán cân thương mại', 'tỷ USD']];
+  const rules = RULES.map(r => r.slice(0, 3) as string[]);
+  const defs = [
+    rules[0], ['cpiYoy', 'Lạm phát so cùng kỳ (CPI tháng)', '%'], ['cpiMom', 'CPI so tháng trước', '%'],
+    ...rules.slice(1), ['balance', 'Cán cân thương mại', 'tỷ USD'],
+  ];
   const data = defs.map(([id, label, unit]) => ({
-    id, label, unit,
+    id, label, unit, monthly: id === 'cpiYoy' || id === 'cpiMom',
     points: months.flatMap(m => { const v = byMonth.get(m)![id]; return v === undefined ? [] : [{ m, v }]; }),
   })).filter(i => i.points.length);
   if (!data.length) throw new Error('Không đọc được chỉ tiêu nào từ báo cáo');
@@ -87,6 +98,40 @@ async function fred(): Promise<Indicator[]> {
   const points = parseFred(await (await get('https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFEDTARU&cosd=2022-01-01')).text());
   if (!points.length) throw new Error('CSV rỗng');
   return [{ id: 'fed', label: 'Lãi suất Fed (cận trên)', unit: '%', points }];
+}
+
+/* ── Tỷ giá: diễn biến 1 năm (Yahoo) và giá niêm yết hôm nay (Vietcombank) ── */
+export function parseVcb(xml: string): { m: string; buy: number; sell: number } | null {
+  const usd = xml.match(/<Exrate[^>]*CurrencyCode="USD"[^>]*>/)?.[0];
+  const read = (k: string) => Number(usd?.match(new RegExp(`${k}="([\\d,.]+)"`))?.[1].replace(/,/g, ''));
+  const buy = read('Transfer'), sell = read('Sell');
+  return buy && sell ? { m: xml.match(/<DateTime>([^<]+)/)?.[1] ?? '', buy, sell } : null;
+}
+
+async function fx(): Promise<Indicator[]> {
+  const [yahoo, vcb] = await Promise.allSettled([
+    get('https://query1.finance.yahoo.com/v8/finance/chart/VND=X?range=1y&interval=1d').then(r => r.json()),
+    get('https://portal.vietcombank.com.vn/Usercontrols/TVPortal.TyGia/pXML.aspx').then(r => r.text()),
+  ]);
+  const out: Indicator[] = [];
+  if (vcb.status === 'fulfilled') {
+    const q = parseVcb(vcb.value);
+    if (q) out.push(
+      { id: 'vcbSell', label: 'Vietcombank bán ra', unit: 'đ/USD', points: [{ m: q.m, v: q.sell }] },
+      { id: 'vcbBuy', label: 'Vietcombank mua chuyển khoản', unit: 'đ/USD', points: [{ m: q.m, v: q.buy }] },
+    );
+  }
+  if (yahoo.status === 'fulfilled') {
+    const r = yahoo.value.chart.result[0];
+    const close: (number | null)[] = r.indicators.quote[0].close;
+    const points = (r.timestamp as number[]).flatMap((t, i) => {
+      const v = close[i];
+      return v ? [{ m: new Date(t * 1000).toISOString().slice(0, 10), v: Math.round(v) }] : [];
+    });
+    if (points.length) out.push({ id: 'usdvnd', label: 'USD/VND thị trường quốc tế, 1 năm', unit: 'đ/USD', points });
+  }
+  if (!out.length) throw new Error('Không lấy được tỷ giá');
+  return out;
 }
 
 /* ── World Bank: chuỗi theo năm ── */
@@ -115,6 +160,7 @@ async function worldBank(): Promise<Indicator[]> {
 export async function loadMacro(): Promise<Source[]> {
   const list = [
     { id: 'nso' as const, name: 'Cục Thống kê', freq: 'luỹ kế theo tháng', run: nso },
+    { id: 'fx' as const, name: 'Tỷ giá USD/VND', freq: 'theo ngày', run: fx },
     { id: 'fred' as const, name: 'FRED (Fed St. Louis)', freq: 'theo ngày', run: fred },
     { id: 'wb' as const, name: 'World Bank', freq: 'theo năm', run: worldBank },
   ];

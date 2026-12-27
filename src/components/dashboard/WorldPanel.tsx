@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from 'react';
-import { tone } from '@/components/MoneyFlowDashboard';
+import { tone } from '@/lib/treemap';
 import { useJson } from '@/components/dashboard/useJson';
 import { WORLD, type WorldGroup, type WorldRow } from '@/lib/world';
 

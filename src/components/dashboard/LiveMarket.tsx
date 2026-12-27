@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { layout, tone } from '@/components/MoneyFlowDashboard';
+import { layout, tone } from '@/lib/treemap';
 import { useJson } from '@/components/dashboard/useJson';
 import type { IndexIntraday } from '@/components/dashboard/IndexPanel';
 import { getSector } from '@/lib/sectors';

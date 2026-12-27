@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { tone } from '@/components/MoneyFlowDashboard';
+import { tone } from '@/lib/treemap';
 import ImpactChart from '@/components/dashboard/ImpactChart';
 import type { StockIndicatorResult } from '@/types';
 

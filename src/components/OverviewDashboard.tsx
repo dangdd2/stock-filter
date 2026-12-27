@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { layout, tone } from '@/components/MoneyFlowDashboard';
+import { layout, tone } from '@/lib/treemap';
 import LiveMarket from '@/components/dashboard/LiveMarket';
 import IndexPanel from '@/components/dashboard/IndexPanel';
 import WorldPanel from '@/components/dashboard/WorldPanel';

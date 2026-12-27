@@ -2,7 +2,7 @@ import { useState } from 'react';
 import EffortResult from '@/components/EffortResult';
 import HealthCharts from '@/components/HealthCharts';
 import { marketHealth } from '@/lib/marketHealth';
-import { tone } from '@/components/MoneyFlowDashboard';
+import { tone } from '@/lib/treemap';
 import type { StockIndicatorResult } from '@/types';
 
 type Sector = { name: string; pct: number };

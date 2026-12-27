@@ -167,7 +167,8 @@ export default function Home() {
         {activeTab === 'opportunity' && <OpportunityPanel key={oppFocus?.nonce ?? 0} initialQuery={oppFocus?.ticker} data={allData} onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'moneyflow' && <div className="rounded-xl overflow-hidden border border-slate-700"><MoneyFlowDashboard data={allData} /></div>}
         {activeTab === 'strength' && <MoneyStrength data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} />}
-        {activeTab === 'overview' && <OverviewDashboard data={allData} onTickerClick={onWatchlistTickerClick} />}
+        {activeTab === 'overview' && <OverviewDashboard data={allData} onTickerClick={onWatchlistTickerClick}
+          onOpenOpportunity={t => { setOppFocus(t ? { ticker: t, nonce: Date.now() } : null); changeTab('opportunity'); }} />}
         {activeTab === 'sentiment' && <MarketSentimentPanel data={allData} />}
         {activeTab === 'news' && <MarketNewsPanel />}
         {activeTab === 'sector' && <SectorAnalysis onTickerClick={onWatchlistTickerClick} />}

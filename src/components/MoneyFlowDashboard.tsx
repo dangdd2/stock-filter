@@ -16,7 +16,7 @@ const SLOTS = [[2, 28, 29, 40], [65, 4, 33, 33], [33, 66, 29, 32], [68, 42, 28, 
   [2, 72, 26, 26], [66, 74, 30, 24], [5, 3, 24, 21], [42, 31, 0, 0]].slice(0, 8);
 
 // Treemap chia đôi theo giá trị, đơn vị %
-export function layout(items: Stock[], r: Rect): (Rect & { s: Stock })[] {
+export function layout<T extends { value: number }>(items: T[], r: Rect): (Rect & { s: T })[] {
   if (items.length <= 1) return items.map((s) => ({ ...r, s }));
   const total = sum(items, (s) => s.value);
   let i = 1, acc = items[0].value;
@@ -59,8 +59,8 @@ function Flow({ targets }: { targets: { x: number; y: number; color: string }[] 
   return <canvas ref={ref} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />;
 }
 
-export default function MoneyFlowDashboard({ data }: { data: StockIndicatorResult[] }) {
-  const [top, setTop] = useState(100);
+export default function MoneyFlowDashboard({ data, compact = false }: { data: StockIndicatorResult[]; compact?: boolean }) {
+  const [top, setTop] = useState(compact ? 50 : 100);
   const [hover, setHover] = useState<{ symbol: string; x: number; y: number } | null>(null);
   const list: Stock[] = data
     .filter((d) => !d.error && d.price > 0 && d.volume > 0)
@@ -79,7 +79,7 @@ export default function MoneyFlowDashboard({ data }: { data: StockIndicatorResul
 
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 12, padding: 12, background: "#080a24", color: "#e8eaff", font: "12px system-ui" }}>
-      <div style={{ flex: "1 1 700px", overflowX: "auto" }}>
+      <div style={{ flex: compact ? "1 1 100%" : "1 1 700px", overflowX: "auto" }}>
         <div style={{ ...panel, display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
           <b>Dòng tiền</b>
           <select value={top} onChange={(e) => setTop(+e.target.value)} style={{ background: "#1b1f52", color: "inherit" }}>
@@ -87,14 +87,14 @@ export default function MoneyFlowDashboard({ data }: { data: StockIndicatorResul
           </select>
           <span>Tăng / giảm / đứng: <b style={{ color: UP }}>{list.filter((s) => s.pct > 0).length}</b> / <b style={{ color: DOWN }}>{list.filter((s) => s.pct < 0).length}</b> / <b style={{ color: FLAT }}>{list.filter((s) => s.pct === 0).length}</b></span>
         </div>
-        <div style={{ position: "relative", minWidth: 700, height: 660 }}>
+        <div style={{ position: "relative", minWidth: compact ? 480 : 700, height: compact ? 460 : 660 }}>
           <Flow targets={shown.map((s, i) => ({ x: SLOTS[i][0] + SLOTS[i][2] / 2, y: SLOTS[i][1] + SLOTS[i][3] / 2, color: tone(s.pct) }))} />
           {shown.map((sec, i) => {
             const [l, t, w, h] = SLOTS[i], hue = `hsl(${HUES[i]} 80% 55%)`;
             return (
               <section key={sec.name} style={{ position: "absolute", left: `${l}%`, top: `${t}%`, width: `${w}%`, height: `${h}%`, display: "flex", flexDirection: "column", border: `1px solid ${hue}`, borderRadius: 8, overflow: "hidden", boxShadow: `0 0 18px ${hue}` }}>
                 <header style={{ display: "flex", justifyContent: "space-between", padding: "3px 8px", background: `hsl(${HUES[i]} 70% 28%)`, fontWeight: 700 }}>
-                  <span>{sec.name}</span><span>{fmt(sec.value, 0)} tỷ · {fmt(sec.pct, 2)}%</span>
+                  <span>{sec.name}</span><span>{!compact && `${fmt(sec.value, 0)} tỷ · `}{fmt(sec.pct, 2)}%</span>
                 </header>
                 <div style={{ position: "relative", flex: 1 }}>
                   {layout(sec.items, { x: 0, y: 0, w: 100, h: 100 }).map(({ s, ...r }) => (
@@ -114,7 +114,7 @@ export default function MoneyFlowDashboard({ data }: { data: StockIndicatorResul
           </div>
         </div>
       </div>
-      <aside style={{ ...panel, flex: "1 0 240px", maxWidth: 340, alignSelf: "start" }}>
+      {!compact && <aside style={{ ...panel, flex: "1 0 240px", maxWidth: 340, alignSelf: "start" }}>
         <b>Giá trị khớp theo ngành (ước tính)</b>
         {sectors.map((s) => (
           <div key={s.name} style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 8 }}>
@@ -122,7 +122,7 @@ export default function MoneyFlowDashboard({ data }: { data: StockIndicatorResul
             <span style={{ color: tone(s.pct), width: 56, textAlign: "right" }}>{fmt(s.pct, 2)}%</span>
           </div>
         ))}
-      </aside>
+      </aside>}
       {tip && hover && (
         <div role="tooltip" style={{ ...panel, position: "fixed", zIndex: 50, pointerEvents: "none", width: 250, font: "13px system-ui",
           left: Math.max(8, Math.min(hover.x + 14, window.innerWidth - 260)), top: hover.y > window.innerHeight - 260 ? hover.y - 240 : hover.y + 14 }}>

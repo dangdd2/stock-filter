@@ -13,6 +13,7 @@ export interface NewsArticle {
   relativeTime: string;
   category: 'market' | 'stock' | 'macro' | 'world';
   ticker?: string;
+  summary?: string;
 }
 
 // Direct RSS feeds — fetched straight from each publisher (no Google News proxy delay).
@@ -143,6 +144,7 @@ async function fetchRSSFeed(
         relativeTime: relativeTime(published),
         category,
         ticker: extractTicker(title),
+        summary: decodeEntities(decodeEntities(extractTag(block, 'description'))).replace(/\s+/g, ' ').trim().slice(0, 500),
       });
     }
     return items;

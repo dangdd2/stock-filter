@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { tone } from '@/components/MoneyFlowDashboard';
+import ImpactChart from '@/components/dashboard/ImpactChart';
+import type { StockIndicatorResult } from '@/types';
 
 type Bar = { t: number; c: number; v: number };
 export type IndexIntraday = { name: string; date: number; ref: number; today: Bar[]; prev: Bar[] };
@@ -20,7 +22,7 @@ function cumulative(today: Bar[], prev: Bar[]) {
   return times.map(t => ({ t, today: t <= last ? upTo(today, t) : null, prev: upTo(prev, t) }));
 }
 
-export default function IndexPanel() {
+export default function IndexPanel({ data }: { data: StockIndicatorResult[] }) {
   const [indices, setIndices] = useState<IndexIntraday[]>([]);
   const [failed, setFailed] = useState(false);
   const [active, setActive] = useState('VNINDEX');
@@ -36,6 +38,7 @@ export default function IndexPanel() {
     return () => { alive = false; clearInterval(id); };
   }, []);
 
+  const vn = indices.find(i => i.name === 'VNINDEX');
   const cur = indices.find(i => i.name === active) ?? indices[0];
   if (!cur) return (
     <section className="bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm text-slate-400" role="status">
@@ -86,6 +89,7 @@ export default function IndexPanel() {
           </LineChart>
         </ResponsiveContainer>
       </div>
+      {vn && <ImpactChart data={data} ref_={vn.ref} />}
     </section>
   );
 }

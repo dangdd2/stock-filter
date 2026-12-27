@@ -20,7 +20,7 @@ function Delta({ label, now, before, unit }: { label: string; now: number; befor
 }
 
 /** Chỉ tiêu tháng của Cục Thống kê: so năm nay với năm trước theo từng tháng. */
-function MonthlyCard({ ind }: { ind: Indicator }) {
+function MonthlyCard({ ind, height = 260 }: { ind: Indicator; height?: number }) {
   const byMonth = new Map(ind.points.map(p => [p.m, p.v]));
   const last = ind.points[ind.points.length - 1];
   const year = Number(last.m.slice(0, 4));
@@ -49,7 +49,7 @@ function MonthlyCard({ ind }: { ind: Indicator }) {
       <p className="text-[11px] text-slate-500">
         {flow ? 'Cột: giá trị riêng từng tháng' : ind.monthly ? 'Đường: số từng tháng' : 'Đường: số luỹ kế'} ({ind.unit}). <span className="text-sky-400">● {year}</span> <span className="text-slate-400">● {year - 1}</span>
       </p>
-      <ResponsiveContainer width="100%" height={260}>
+      <ResponsiveContainer width="100%" height={height}>
         <ComposedChart data={data} margin={{ top: 18, right: 8 }}>
           <CartesianGrid stroke="#64748b" strokeOpacity={0.2} vertical={false} />
           <XAxis dataKey="m" interval={0} {...axis} />
@@ -99,7 +99,7 @@ function Card({ ind }: { ind: Indicator }) {
   );
 }
 
-export default function MacroBoard() {
+export default function MacroBoard({ compact = false }: { compact?: boolean }) {
   const [sources, setSources] = useState<Source[] | null>(null);
   const [error, setError] = useState('');
 
@@ -118,8 +118,8 @@ export default function MacroBoard() {
         <section key={s.id} className="space-y-2">
           <h3 className="text-sm font-bold text-sky-300">{s.name}, {s.freq}</h3>
           {s.error && <p className="text-xs text-rose-400">Nguồn này đang lỗi: {s.error}</p>}
-          <div className={`grid gap-3 ${s.id === 'nso' ? 'lg:grid-cols-2' : 'lg:grid-cols-2 xl:grid-cols-3'}`}>
-            {s.indicators.map(i => s.id === 'nso' ? <MonthlyCard key={i.id} ind={i} /> : <Card key={i.id} ind={i} />)}
+          <div className={`grid gap-3 ${compact ? 'grid-cols-1' : s.id === 'nso' ? 'lg:grid-cols-2' : 'lg:grid-cols-2 xl:grid-cols-3'}`}>
+            {s.indicators.map(i => s.id === 'nso' ? <MonthlyCard key={i.id} ind={i} height={compact ? 170 : 260} /> : <Card key={i.id} ind={i} />)}
           </div>
         </section>
       ))}

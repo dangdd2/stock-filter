@@ -1,14 +1,20 @@
 import { useState } from 'react';
 import MoneyFlowDashboard, { layout, tone } from '@/components/MoneyFlowDashboard';
 import IndexPanel from '@/components/dashboard/IndexPanel';
+import WorldPanel from '@/components/dashboard/WorldPanel';
+import FlowPanel from '@/components/dashboard/FlowPanel';
+import AiNewsPanel from '@/components/dashboard/AiNewsPanel';
+import MacroBoard from '@/components/MacroBoard';
 import OpportunityCard from '@/components/dashboard/OpportunityCard';
 import MarketPulse from '@/components/MarketPulse';
 import { getSector } from '@/lib/sectors';
 import type { StockIndicatorResult } from '@/types';
 
-interface Props { data: StockIndicatorResult[]; onTickerClick: (t: string) => void; onOpenOpportunity: (ticker?: string) => void }
+interface Props { data: StockIndicatorResult[]; onTickerClick: (t: string) => void; onOpenOpportunity: (ticker?: string) => void; myTickers: string[] }
 
-const TABS = [['heatmap', 'Bản đồ nhiệt'], ['top', 'Top cổ phiếu'], ['flow', 'Dòng tiền']] as const;
+const AREAS = [['vn', 'Chỉ số Việt Nam'], ['world', 'Quốc tế'], ['macro', 'Vĩ mô']] as const;
+
+const TABS = [['heatmap', 'Bản đồ nhiệt'], ['news', 'AI cập nhật'], ['top', 'Top cổ phiếu'], ['flow', 'Dòng tiền']] as const;
 
 const card = 'bg-slate-800 border border-slate-700 rounded-xl p-3';
 const num = (n: number, d = 0) => n.toLocaleString('vi-VN', { maximumFractionDigits: d });
@@ -16,7 +22,8 @@ const pct = (n: number) => `${n > 0 ? '+' : ''}${num(n, 2)}%`;
 const signalOf = (d: StockIndicatorResult) =>
   d.macdBullishCross ? 'MACD cắt lên' : d.rsiBullishCross30 ? 'RSI vượt lại 30' : d.bbLowerReentry ? 'Trở lại trong dải BB' : null;
 
-export default function OverviewDashboard({ data, onTickerClick, onOpenOpportunity }: Props) {
+export default function OverviewDashboard({ data, onTickerClick, onOpenOpportunity, myTickers }: Props) {
+  const [area, setArea] = useState<(typeof AREAS)[number][0]>('vn');
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('heatmap');
   const rows = data.filter(d => !d.error && d.price > 0 && d.volume > 0).map(d => ({
     d, symbol: d.ticker, sector: getSector(d.ticker), pct: d.changePct ?? 0,
@@ -48,7 +55,16 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
   return (
     <div className="grid gap-3 items-start xl:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_360px]">
       <div className="space-y-3 min-w-0">
-        <IndexPanel />
+        <div role="tablist" className="flex gap-1 rounded-xl border border-slate-700 bg-slate-800 p-1">
+          {AREAS.map(([id, label]) => (
+            <button key={id} role="tab" aria-selected={area === id} onClick={() => setArea(id)}
+              className={`flex-1 rounded-lg py-1.5 text-sm font-semibold ${area === id ? 'bg-slate-700' : 'text-slate-400'}`}>{label}</button>
+          ))}
+        </div>
+        {area === 'world' && <WorldPanel />}
+        {area === 'macro' && <MacroBoard compact />}
+        {area === 'vn' && <>
+        <IndexPanel data={data} />
         <p className="text-xs text-slate-400">Số liệu cổ phiếu của phiên {session}</p>
         <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
           {stats.map(([label, v, color]) => (
@@ -59,6 +75,7 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
           <h2 className="font-bold mb-2">Thị trường live <span className="text-xs font-normal text-slate-400">Top 50 thanh khoản</span></h2>
           <div className="rounded-lg overflow-hidden"><MoneyFlowDashboard data={data} compact /></div>
         </section>
+        </>}
       </div>
 
       <div className="space-y-3 min-w-0">
@@ -94,6 +111,7 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
               </div>
             </div>
           )}
+          {tab === 'news' && <AiNewsPanel tickers={rows.map(r => r.symbol)} mine={myTickers} onTickerClick={onTickerClick} />}
           {tab === 'top' && (
             <div className="grid gap-4 sm:grid-cols-3">
               {movers.map(([title, list]) => (
@@ -111,7 +129,8 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
           )}
           {tab === 'flow' && (
             <div>
-              <p className="text-xs text-slate-400 mb-2">Giá trị khớp ước tính theo ngành (giá × khối lượng), màu theo mức tăng giảm.</p>
+              <FlowPanel />
+              <p className="text-xs text-slate-400 mt-4 mb-2">Giá trị khớp ước tính theo ngành (giá × khối lượng), màu theo mức tăng giảm.</p>
               {sectors.map(s => (
                 <div key={s.name} className="flex items-center gap-2 py-1 text-sm">
                   <span className="w-32 truncate">{s.name}</span>

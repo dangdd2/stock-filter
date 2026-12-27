@@ -54,13 +54,15 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
 
   return (
     <div className="grid gap-3 items-start xl:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_360px]">
-      <div className="space-y-3 min-w-0">
+      <div className="flex min-w-0 flex-col gap-3 max-h-[calc(100dvh-6rem)] xl:sticky xl:top-20">
         <div role="tablist" className="flex gap-1 rounded-xl border border-slate-700 bg-slate-800 p-1">
           {AREAS.map(([id, label]) => (
             <button key={id} role="tab" aria-selected={area === id} onClick={() => setArea(id)}
               className={`flex-1 rounded-lg py-1.5 text-sm font-semibold ${area === id ? 'bg-slate-700' : 'text-slate-400'}`}>{label}</button>
           ))}
         </div>
+        {/* key: đổi tab thì cuộn lại từ đầu */}
+        <div key={area} className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
         {area === 'world' && <WorldPanel />}
         {area === 'macro' && <MacroBoard compact />}
         {area === 'vn' && <>
@@ -76,6 +78,7 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
           <div className="rounded-lg overflow-hidden"><MoneyFlowDashboard data={data} compact /></div>
         </section>
         </>}
+        </div>
       </div>
 
       <div className="space-y-3 min-w-0">

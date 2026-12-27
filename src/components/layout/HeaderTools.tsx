@@ -17,10 +17,10 @@ function ThemeToggle() {
   const label = next === 'light' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối';
   return (
     <button type="button" role="switch" aria-checked={theme === 'dark'} onClick={() => setTheme(next)} aria-label="Giao diện tối" title={label}
-      className="relative h-8 w-[4.25rem] shrink-0 rounded-full bg-[#44444f]">
-      <span className={`absolute top-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#2b2b36] text-[#f5e663] transition-all ${theme === 'dark' ? 'left-10' : 'left-1'}`}>
-        {theme === 'dark' ? <Moon size={14} /> : <Sun size={14} />}
-      </span>
+      className="relative flex h-8 w-[4.25rem] shrink-0 items-center justify-between rounded-full border border-[color:var(--nav-line)] bg-[var(--nav-input)] px-1">
+      <span aria-hidden="true" className={`absolute top-[3px] h-6 w-6 rounded-full bg-[var(--nav-bg)] shadow transition-all ${theme === 'dark' ? 'left-[2.4rem]' : 'left-[3px]'}`} />
+      <Sun aria-hidden="true" size={22} className={`relative p-1 ${theme === 'light' ? 'text-[#d97706]' : 'text-[color:var(--nav-muted)]'}`} />
+      <Moon aria-hidden="true" size={22} className={`relative p-1 ${theme === 'dark' ? 'text-[#f5e663]' : 'text-[color:var(--nav-muted)]'}`} />
     </button>
   );
 }
@@ -87,7 +87,7 @@ function BellMenu({ bell, notices, alerts, onPickTicker, onPickAlert }: Props) {
     <div ref={ref}>
       <button type="button" onClick={() => setOpen(v => !v)} aria-label={label} title={label}
         aria-haspopup="dialog" aria-expanded={open}
-        className={`relative flex h-9 w-9 items-center justify-center rounded-full text-[#fff] transition-colors hover:bg-[#363641] ${open ? 'bg-[#363641]' : ''}`}>
+        className={`relative flex h-9 w-9 items-center justify-center rounded-full text-[color:var(--nav-fg)] transition-colors hover:bg-[var(--nav-input)] ${open ? 'bg-[var(--nav-input)]' : ''}`}>
         <Bell size={20} />
         {total > 0 && (
           <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#f01e5a] px-1 text-[10px] font-extrabold leading-none text-[#fff]">

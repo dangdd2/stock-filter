@@ -35,8 +35,8 @@ const MENU: Entry[] = [
 
 const itemBase = 'relative flex items-center gap-1 whitespace-nowrap px-2.5 py-2 text-sm font-bold transition-colors';
 const tone = (active: boolean) => (active
-  ? "text-[#a729f5] after:absolute after:inset-x-5 after:bottom-0 after:h-0.5 after:bg-[#fff]"
-  : 'text-[#fff] hover:text-[#c77dff]');
+  ? "text-[#a729f5] after:absolute after:inset-x-5 after:bottom-0 after:h-0.5 after:bg-[var(--nav-fg)]"
+  : 'text-[color:var(--nav-fg)] hover:text-[color:var(--nav-accent)]');
 
 interface Props {
   activeTab: ActiveTab;
@@ -63,11 +63,11 @@ function TickerSearch({ tickers, onSearch }: Pick<Props, 'tickers' | 'onSearch'>
     <form role="search" onSubmit={submit} className="relative w-full max-w-sm">
       <input value={query} onChange={e => { setQuery(e.target.value); setMissing(false); }} list="header-tickers"
         aria-label="Tìm mã chứng khoán" aria-invalid={missing} placeholder="Tìm mã chứng khoán"
-        className="w-full rounded-md border border-[#44444f] bg-[#363641] py-2 pl-4 pr-10 text-sm text-[#fff] placeholder:text-[#a9a9b3] focus:border-[#a729f5] focus:outline-none" />
+        className="w-full rounded-md border border-[color:var(--nav-line)] bg-[var(--nav-input)] py-2 pl-4 pr-10 text-sm text-[color:var(--nav-fg)] placeholder:text-[color:var(--nav-muted)] focus:border-[#a729f5] focus:outline-none" />
       <datalist id="header-tickers">{tickers.map(t => <option key={t} value={t} />)}</datalist>
-      <button type="submit" aria-label="Tìm" className="absolute right-3 top-1/2 -translate-y-1/2 text-[#fff]"><Search size={18} /></button>
+      <button type="submit" aria-label="Tìm" className="absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--nav-fg)]"><Search size={18} /></button>
       {missing && (
-        <p role="alert" className="absolute left-0 top-full mt-1 rounded-md bg-[#363641] px-3 py-1.5 text-xs text-[#fff] shadow-lg">
+        <p role="alert" className="absolute left-0 top-full mt-1 rounded-md bg-[var(--nav-input)] px-3 py-1.5 text-xs text-[color:var(--nav-fg)] shadow-lg">
           Mã này chưa có trong watchlist nào.
         </p>
       )}
@@ -95,8 +95,8 @@ export default function Header({ activeTab, setActiveTab, tickers, onSearch, too
   const pick = (id: ActiveTab) => { setActiveTab(id); setOpenMenu(null); };
 
   return (
-    <header className="sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 bg-[#2b2b36] px-4 py-2 shadow-md">
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fff] text-[#2b2b36]" title="Stock AI">
+    <header className="sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 bg-[var(--nav-bg)] px-4 py-2 shadow-md">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--nav-fg)] text-[color:var(--nav-bg)]" title="Stock AI">
         <Activity size={24} />
         <h1 className="sr-only">Stock AI</h1>
       </div>
@@ -119,11 +119,11 @@ export default function Header({ activeTab, setActiveTab, tickers, onSearch, too
                 <ChevronDown size={14} strokeWidth={3} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
               </button>
               {open && (
-                <ul className="absolute left-0 top-full z-50 mt-1 w-52 rounded-lg border border-[#44444f] bg-[#2b2b36] py-1 shadow-2xl">
+                <ul className="absolute left-0 top-full z-50 mt-1 w-52 rounded-lg border border-[color:var(--nav-line)] bg-[var(--nav-bg)] py-1 shadow-2xl">
                   {entry.children.map(c => (
                     <li key={c.id}>
                       <button type="button" onClick={() => pick(c.id)} aria-current={activeTab === c.id ? 'page' : undefined}
-                        className={`w-full px-4 py-2 text-left text-sm hover:bg-[#363641] ${activeTab === c.id ? 'font-bold text-[#a729f5]' : 'text-[#fff]'}`}>
+                        className={`w-full px-4 py-2 text-left text-sm hover:bg-[var(--nav-input)] ${activeTab === c.id ? 'font-bold text-[#a729f5]' : 'text-[color:var(--nav-fg)]'}`}>
                         {c.label}
                       </button>
                     </li>
@@ -133,7 +133,7 @@ export default function Header({ activeTab, setActiveTab, tickers, onSearch, too
             </div>
           );
         })}
-        <Link href="/guide" aria-label="Hướng dẫn" title="Hướng dẫn" className="px-2.5 py-2 text-[#fff] hover:text-[#c77dff]">
+        <Link href="/guide" aria-label="Hướng dẫn" title="Hướng dẫn" className="px-2.5 py-2 text-[color:var(--nav-fg)] hover:text-[color:var(--nav-accent)]">
           <Info size={20} />
         </Link>
       </nav>

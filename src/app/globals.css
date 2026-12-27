@@ -31,6 +31,14 @@
   --lc-pill-bd: #5b3b99;
   --lc-pill-fg: #c4a1ff;
   --lc-bang-bg: #3b1214;
+
+  /* header */
+  --nav-bg: #2b2b36;
+  --nav-input: #363641;
+  --nav-line: #44444f;
+  --nav-fg: #ffffff;
+  --nav-muted: #a9a9b3;
+  --nav-accent: #c77dff;
 }
 
 html[data-theme='light'] {
@@ -62,6 +70,13 @@ html[data-theme='light'] {
   --lc-pill-bd: #c9a8f5;
   --lc-pill-fg: #6d28c4;
   --lc-bang-bg: #ffe5e6;
+
+  --nav-bg: #ffffff;
+  --nav-input: #f1f5f9;
+  --nav-line: #cbd5e1;
+  --nav-fg: #0f172a;
+  --nav-muted: #64748b;
+  --nav-accent: #8a1fd6;
 
   /* slate: đảo thang (900 ↔ 100, 800 ↔ 200...) để mọi class bg/text/border slate tự đổi theo giao diện */
   --color-slate-50: oklch(12.9% 0.042 264.695);

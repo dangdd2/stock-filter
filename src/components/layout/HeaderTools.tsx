@@ -7,6 +7,7 @@ import { BELL_MIN_JUMP, BELL_MAX_PER_SIDE, type BellEvent } from '@/lib/bell';
 import type { BellApi } from '@/hooks/useBell';
 import type { NoticesApi } from '@/hooks/useStockNotices';
 import NoticeList from './NoticeList';
+import AlertList, { type AlertsApi } from './AlertList';
 import NoticeDialog from './NoticeDialog';
 import type { StockNotice } from '@/lib/stockNotices';
 
@@ -50,11 +51,19 @@ function EventRow({ e, onPick }: { e: BellEvent; onPick: (e: BellEvent) => void 
   );
 }
 
-function BellMenu({ bell, notices, onPickTicker }: { bell: BellApi; notices: NoticesApi; onPickTicker: (e: BellEvent) => void }) {
+interface Props {
+  bell: BellApi;
+  notices: NoticesApi;
+  alerts: AlertsApi;
+  onPickTicker: (e: BellEvent) => void;
+  onPickAlert: (ticker: string) => void;
+}
+
+function BellMenu({ bell, notices, alerts, onPickTicker, onPickAlert }: Props) {
   const { events, unread, hasToday, markSeen } = bell;
-  const [tab, setTab] = useState<'moves' | 'notices'>('moves');
+  const [tab, setTab] = useState<'moves' | 'notices' | 'alerts'>('moves');
   const { unread: noticeUnread, markSeen: markNoticesSeen } = notices;
-  const total = unread + noticeUnread;
+  const total = unread + noticeUnread + alerts.unread;
   const [detail, setDetail] = useState<StockNotice | null>(null);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -71,7 +80,7 @@ function BellMenu({ bell, notices, onPickTicker }: { bell: BellApi; notices: Not
   // Đang mở mà có thông báo mới thì coi như đã xem
   useEffect(() => { if (open && tab === 'moves' && unread > 0) markSeen(); }, [open, tab, unread, markSeen]);
 
-  const status = tab === 'notices' ? `${notices.items.length} sự kiện` : !hasToday ? 'chưa có hạng hôm nay' : events.length ? `${events.length} thông báo` : 'chưa có biến động';
+  const status = tab === 'alerts' ? `${alerts.items.length} alert` : tab === 'notices' ? `${notices.items.length} sự kiện` : !hasToday ? 'chưa có hạng hôm nay' : events.length ? `${events.length} thông báo` : 'chưa có biến động';
   const label = total > 0 ? `Thông báo, ${total} tin mới` : 'Thông báo';
 
   return (
@@ -101,7 +110,7 @@ function BellMenu({ bell, notices, onPickTicker }: { bell: BellApi; notices: Not
           </div>
 
           <div className="flex gap-2 px-5 pt-3">
-            {([['moves', 'Biến động', unread], ['notices', 'Sự kiện', noticeUnread]] as const).map(([id, name, count]) => (
+            {([['moves', 'Biến động', unread], ['notices', 'Sự kiện', noticeUnread], ['alerts', 'Smart Alert', alerts.unread]] as const).map(([id, name, count]) => (
               <button key={id} type="button" onClick={() => setTab(id)} aria-pressed={tab === id}
                 className={`rounded-lg border px-3 py-1 text-xs font-bold ${tab === id
                   ? 'border-[color:var(--lc-pill-bd)] bg-[var(--lc-pill-bg)] text-[color:var(--lc-pill-fg)]'
@@ -112,7 +121,9 @@ function BellMenu({ bell, notices, onPickTicker }: { bell: BellApi; notices: Not
           </div>
 
           <div className="max-h-96 overflow-y-auto px-2 py-2">
-            {tab === 'notices' ? <NoticeList notices={notices}  onPick={n => { markNoticesSeen([n]); setOpen(false); setDetail(n); }} /> : events.length > 0 ? (
+            {tab === 'alerts' ? (
+              <AlertList alerts={alerts} onPick={a => { alerts.markRead([a.id]); setOpen(false); onPickAlert(a.ticker); }} />
+            ) : tab === 'notices' ? <NoticeList notices={notices}  onPick={n => { markNoticesSeen([n]); setOpen(false); setDetail(n); }} /> : events.length > 0 ? (
               <ul>{events.map(e => <EventRow key={e.id} e={e} onPick={ev => { setOpen(false); onPickTicker(ev); }} />)}</ul>
             ) : (
               <p className="px-3 py-4 text-sm text-[color:var(--lc-muted)]">
@@ -134,10 +145,10 @@ function BellMenu({ bell, notices, onPickTicker }: { bell: BellApi; notices: Not
 }
 
 /** Viên thuốc chứa chuông + nút đổi giao diện sáng/tối (góc phải header). */
-export default function HeaderTools({ bell, notices, onPickTicker }: { bell: BellApi; notices: NoticesApi; onPickTicker: (e: BellEvent) => void }) {
+export default function HeaderTools(props: Props) {
   return (
     <div className="relative flex items-center gap-1 rounded-full border border-[color:var(--lc-line-strong)] bg-[var(--lc-bg)] p-1">
-      <BellMenu bell={bell} notices={notices} onPickTicker={onPickTicker} />
+      <BellMenu {...props} />
       <ThemeToggle />
     </div>
   );

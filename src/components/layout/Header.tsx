@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import {
   Activity, BarChart2, PieChart,
-  SlidersHorizontal, Bell, Waves,
+  SlidersHorizontal, Waves,
   LayoutGrid, History, Landmark, Coins, CalendarDays, MoreVertical, ChevronDown, HelpCircle, Newspaper, Radar, Trophy,
 } from 'lucide-react';
 
@@ -25,19 +25,18 @@ interface TabDef { id: ActiveTab; label: string; icon: ReactNode; tone: Tone; ba
 interface TabGroup { title: string; tabs: TabDef[] }
 
 export type ActiveTab =
-  | 'watchlist' | 'history' | 'screener' | 'alerts' | 'multicharts'
+  | 'watchlist' | 'history' | 'screener' | 'multicharts'
   | 'sector' | 'news' | 'sentiment' | 'ranking' | 'moneyflow' | 'overview' | 'opportunity' | 'gold' | 'strength' | 'events' | 'macro';
 
 interface Props {
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
-  unreadAlerts: number;
   signalHistoryCount: number;
   /** Góc phải header: chuông + đổi giao diện. */
   tools?: ReactNode;
 }
 
-export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHistoryCount, tools }: Props) {
+export default function Header({ activeTab, setActiveTab, signalHistoryCount, tools }: Props) {
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const moreMenuRef = useRef<HTMLDivElement>(null);
 
@@ -92,7 +91,6 @@ export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHi
     { id: 'news',      label: 'Tin Tức',   icon: <Newspaper size={13}/>,         tone: 'blue'    },
     { id: 'sector',    label: 'Ngành',     icon: <PieChart size={13}/>,          tone: 'orange'  },
     { id: 'screener',  label: 'Screener',  icon: <SlidersHorizontal size={13}/>, tone: 'amber'   },
-    { id: 'alerts',    label: 'Alerts',    icon: <Bell size={13}/>,              tone: 'amber', badge: unreadAlerts || undefined },
   ];
 
   // Menu "Thêm": gom theo nhóm

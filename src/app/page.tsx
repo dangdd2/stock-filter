@@ -12,7 +12,7 @@ import { useBell } from '@/hooks/useBell';
 import { useStockNotices } from '@/hooks/useStockNotices';
 
 import { clearSignalHistory } from '@/lib/signalHistory';
-import { saveAlerts, clearAlerts } from '@/lib/smartAlerts';
+import { saveAlerts, clearAlerts, type SmartAlert } from '@/lib/smartAlerts';
 
 import Header, { type ActiveTab } from '@/components/layout/Header';
 import HeaderTools from '@/components/layout/HeaderTools';
@@ -23,7 +23,6 @@ import MarketStatusBar    from '@/components/MarketStatusBar';
 import AdvancedScreener   from '@/components/AdvancedScreener';
 import ManageModal        from '@/components/watchlist/ManageModal';
 import AiPanel            from '@/components/AiPanel';
-import SmartAlertsPanel         from '@/components/SmartAlertsPanel';
 import MultiChart               from '@/components/MultiChart';
 import SectorAnalysis            from '@/components/SectorAnalysis';
 import MarketSentimentPanel       from '@/components/MarketSentimentPanel';
@@ -133,7 +132,16 @@ export default function Home() {
     if (e.kind === 'fired') { setOppFocus(focus); setActiveTab('opportunity'); }
     else { setRankFocus(focus); setActiveTab('ranking'); }
   };
-  const unreadAlerts = (sd.smartAlerts ?? []).filter(a => !a.dismissed && !a.read).length;
+  const liveAlerts = (sd.smartAlerts ?? []).filter(a => !a.dismissed);
+  const updateAlerts = (change: (a: SmartAlert) => SmartAlert) =>
+    sd.setSmartAlerts(prev => { const next = prev.map(change); saveAlerts(next); return next; });
+  const alerts = {
+    items: liveAlerts,
+    unread: liveAlerts.filter(a => !a.read).length,
+    markRead: (ids: string[]) => updateAlerts(a => (ids.includes(a.id) ? { ...a, read: true } : a)),
+    dismiss: (id: string) => updateAlerts(a => (a.id === id ? { ...a, dismissed: true } : a)),
+    clear: () => { clearAlerts(); sd.setSmartAlerts([]); },
+  };
   const needsMaster = MASTER_TABS.includes(activeTab);
   // Giờ 'Cập nhật' phải là của dữ liệu đang hiển thị (cả rổ hay watchlist), không phải của lần tải khác
   const viewUpdated = needsMaster && sd.masterData.length > 0 ? (sd.masterUpdated ?? sd.lastUpdated) : sd.lastUpdated;
@@ -145,8 +153,8 @@ export default function Home() {
     <div className="min-h-screen bg-slate-900 text-slate-100 font-sans pb-24">
       <Header
         activeTab={activeTab} setActiveTab={t => { setOppFocus(null); changeTab(t); }}
-        unreadAlerts={unreadAlerts} signalHistoryCount={sd.signalHistory.length}
-        tools={<HeaderTools bell={bell} notices={notices} onPickTicker={onBellPick} />}
+        signalHistoryCount={sd.signalHistory.length}
+        tools={<HeaderTools bell={bell} notices={notices} alerts={alerts} onPickTicker={onBellPick} onPickAlert={onWatchlistTickerClick} />}
       />
 
       <main className="w-full px-4 py-4 space-y-3">
@@ -164,15 +172,6 @@ export default function Home() {
         {activeTab === 'news' && <MarketNewsPanel />}
         {activeTab === 'sector' && <SectorAnalysis onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'multicharts' && <MultiChart data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} />}
-        {activeTab === 'alerts' && (
-          <SmartAlertsPanel
-            alerts={sd.smartAlerts ?? []}
-            onMarkAllRead={() => { const u = (sd.smartAlerts ?? []).map(a => ({ ...a, read: true })); sd.setSmartAlerts(u); saveAlerts(u); }}
-            onDismiss={(id: string) => { const u = (sd.smartAlerts ?? []).map(a => a.id === id ? { ...a, dismissed: true } : a); sd.setSmartAlerts(u); saveAlerts(u); }}
-            onClear={() => { clearAlerts(); sd.setSmartAlerts([]); }}
-            onTickerClick={onWatchlistTickerClick}
-          />
-        )}
         {activeTab === 'history' && <SignalHistoryPanel logs={sd.signalHistory} onClear={() => { clearSignalHistory(); sd.setSignalHistory([]); }}/>}
         {activeTab === 'screener' && <AdvancedScreener data={allData} onTickerClick={onWatchlistTickerClick} />}
 

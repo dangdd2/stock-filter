@@ -92,7 +92,7 @@ function SetupsView({ data, onTickerClick, tabs, initialQuery = '' }: { data: St
                 <svg viewBox="0 0 12 12" aria-hidden="true" className={`w-3 h-3 ${open === g ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
               </button>
               {open === g && <>
-                <span className="fixed inset-0 z-20" onClick={() => setOpen(null)} />
+                <span className="fixed inset-0 z-40" onClick={() => setOpen(null)} />
                 <span className="absolute left-0 top-full z-30 mt-1 flex min-w-60 flex-col gap-0.5 rounded-xl border border-slate-700 bg-slate-800 p-1.5 shadow-xl">
                   {types.map(t => (
                     <span key={t} className="relative group">

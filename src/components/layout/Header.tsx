@@ -94,7 +94,7 @@ export default function Header({ activeTab, setActiveTab, tickers, onSearch, too
   const pick = (id: ActiveTab) => { setActiveTab(id); setOpenMenu(null); };
 
   return (
-    <header className="sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 bg-[var(--nav-bg)] px-4 py-2 shadow-md">
+    <header className="sticky top-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-2 bg-[var(--nav-bg)] px-4 py-2 shadow-md">
       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--nav-fg)] text-[color:var(--nav-bg)]" title="Stock AI">
         <Activity size={24} />
         <h1 className="sr-only">Stock AI</h1>

@@ -1,52 +1,88 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
-import {
-  Activity, BarChart2, PieChart,
-  SlidersHorizontal, Waves,
-  LayoutGrid, History, Landmark, Coins, CalendarDays, MoreVertical, ChevronDown, HelpCircle, Newspaper, Radar, Trophy,
-} from 'lucide-react';
-
-// Màu theo tab: viết đủ chuỗi class (Tailwind không sinh được class ghép động kiểu `bg-${cls}-500/20`)
-type Tone = 'blue' | 'emerald' | 'orange' | 'rose' | 'teal' | 'sky' | 'amber' | 'cyan' | 'indigo' | 'violet';
-const TONE: Record<Tone, { active: string; badge: string }> = {
-  blue:    { active: 'bg-blue-500/20 text-blue-300 border-blue-500/30',          badge: 'bg-blue-500/30 text-blue-300' },
-  emerald: { active: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30', badge: 'bg-emerald-500/30 text-emerald-300' },
-  orange:  { active: 'bg-orange-500/20 text-orange-300 border-orange-500/30',    badge: 'bg-orange-500/30 text-orange-300' },
-  rose:    { active: 'bg-rose-500/20 text-rose-300 border-rose-500/30',          badge: 'bg-rose-500/30 text-rose-300' },
-  teal:    { active: 'bg-teal-500/20 text-teal-300 border-teal-500/30',          badge: 'bg-teal-500/30 text-teal-300' },
-  sky:     { active: 'bg-sky-500/20 text-sky-300 border-sky-500/30',             badge: 'bg-sky-500/30 text-sky-300' },
-  amber:   { active: 'bg-amber-500/20 text-amber-300 border-amber-500/30',       badge: 'bg-amber-500/30 text-amber-300' },
-  cyan:    { active: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30',          badge: 'bg-cyan-500/30 text-cyan-300' },
-  indigo:  { active: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30',    badge: 'bg-indigo-500/30 text-indigo-300' },
-  violet:  { active: 'bg-violet-500/20 text-violet-300 border-violet-500/30',    badge: 'bg-violet-500/30 text-violet-300' },
-};
-
-interface TabDef { id: ActiveTab; label: string; icon: ReactNode; tone: Tone; badge?: number }
-interface TabGroup { title: string; tabs: TabDef[] }
+import { Activity, ChevronDown, Info, Search } from 'lucide-react';
 
 export type ActiveTab =
   | 'watchlist' | 'history' | 'screener' | 'multicharts'
   | 'sector' | 'news' | 'sentiment' | 'ranking' | 'moneyflow' | 'overview' | 'opportunity' | 'gold' | 'strength' | 'events' | 'macro';
 
+interface Item { id: ActiveTab; label: string }
+type Entry = Item | { label: string; children: Item[] };
+
+const MENU: Entry[] = [
+  { id: 'overview', label: 'Dashboard' },
+  { label: 'Thị Trường', children: [
+    { id: 'moneyflow', label: 'Dòng tiền' },
+    { id: 'strength', label: 'Sức mạnh dòng tiền' },
+    { id: 'ranking', label: 'Xếp hạng' },
+    { id: 'sentiment', label: 'Cảm biến thị trường' },
+    { id: 'gold', label: 'Giá vàng' },
+  ] },
+  { label: 'Cơ hội', children: [
+    { id: 'opportunity', label: 'Cơ hội tiềm năng' },
+    { id: 'screener', label: 'Screener' },
+  ] },
+  { id: 'multicharts', label: 'Biểu đồ' },
+  { label: 'Phân tích cơ bản', children: [
+    { id: 'sector', label: 'Ngành' },
+    { id: 'macro', label: 'Vĩ mô' },
+    { id: 'news', label: 'Tin tức' },
+    { id: 'events', label: 'Thông tin và sự kiện' },
+  ] },
+  { id: 'history', label: 'Lịch sử tín hiệu' },
+  { id: 'watchlist', label: 'Watchlist' },
+];
+
+const itemBase = 'relative flex items-center gap-1 whitespace-nowrap px-2.5 py-2 text-sm font-bold transition-colors';
+const tone = (active: boolean) => (active
+  ? "text-[#a729f5] after:absolute after:inset-x-5 after:bottom-0 after:h-0.5 after:bg-[#fff]"
+  : 'text-[#fff] hover:text-[#c77dff]');
+
 interface Props {
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
-  signalHistoryCount: number;
-  /** Góc phải header: chuông + đổi giao diện. */
+  /** Các mã tra cứu được ở ô tìm kiếm. */
+  tickers: string[];
+  onSearch: (ticker: string) => void;
+  /** Góc phải header: đổi giao diện + chuông. */
   tools?: ReactNode;
 }
 
-export default function Header({ activeTab, setActiveTab, signalHistoryCount, tools }: Props) {
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
-  const moreMenuRef = useRef<HTMLDivElement>(null);
+function TickerSearch({ tickers, onSearch }: Pick<Props, 'tickers' | 'onSearch'>) {
+  const [query, setQuery] = useState('');
+  const [missing, setMissing] = useState(false);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const ticker = query.trim().toUpperCase();
+    if (!ticker) return;
+    if (!tickers.includes(ticker)) { setMissing(true); return; }
+    onSearch(ticker);
+    setQuery('');
+  };
+  return (
+    <form role="search" onSubmit={submit} className="relative w-full max-w-sm">
+      <input value={query} onChange={e => { setQuery(e.target.value); setMissing(false); }} list="header-tickers"
+        aria-label="Tìm mã chứng khoán" aria-invalid={missing} placeholder="Tìm mã chứng khoán"
+        className="w-full rounded-md border border-[#44444f] bg-[#363641] py-2 pl-4 pr-10 text-sm text-[#fff] placeholder:text-[#a9a9b3] focus:border-[#a729f5] focus:outline-none" />
+      <datalist id="header-tickers">{tickers.map(t => <option key={t} value={t} />)}</datalist>
+      <button type="submit" aria-label="Tìm" className="absolute right-3 top-1/2 -translate-y-1/2 text-[#fff]"><Search size={18} /></button>
+      {missing && (
+        <p role="alert" className="absolute left-0 top-full mt-1 rounded-md bg-[#363641] px-3 py-1.5 text-xs text-[#fff] shadow-lg">
+          Mã này chưa có trong watchlist nào.
+        </p>
+      )}
+    </form>
+  );
+}
 
-  const [marketOpen, setMarketOpen] = useState(false);
-  const marketRef = useRef<HTMLDivElement>(null);
+export default function Header({ activeTab, setActiveTab, tickers, onSearch, tools }: Props) {
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (!marketOpen) return;
+    if (!openMenu) return;
     const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !marketRef.current?.contains(e.target as Node)) setMarketOpen(false);
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !navRef.current?.contains(e.target as Node)) setOpenMenu(null);
     };
     document.addEventListener('mousedown', close);
     document.addEventListener('keydown', close);
@@ -54,149 +90,58 @@ export default function Header({ activeTab, setActiveTab, signalHistoryCount, to
       document.removeEventListener('mousedown', close);
       document.removeEventListener('keydown', close);
     };
-  }, [marketOpen]);
+  }, [openMenu]);
 
-  useEffect(() => {
-    if (!moreMenuOpen) return;
-    const onClickOutside = (e: MouseEvent) => {
-      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
-        setMoreMenuOpen(false);
-      }
-    };
-    const onEscape = (e: KeyboardEvent) => { if (e.key === 'Escape') setMoreMenuOpen(false); };
-    document.addEventListener('mousedown', onClickOutside);
-    document.addEventListener('keydown', onEscape);
-    return () => {
-      document.removeEventListener('mousedown', onClickOutside);
-      document.removeEventListener('keydown', onEscape);
-    };
-  }, [moreMenuOpen]);
-
-  // Menu "Thị trường" đứng đầu
-  const marketTabs: TabDef[] = [
-    { id: 'overview',  label: 'Tổng quan', icon: <LayoutGrid size={13}/>,       tone: 'sky' },
-      { id: 'moneyflow',   label: 'Dòng tiền', icon: <Activity size={13}/>,       tone: 'emerald' },
-    { id: 'strength',  label: 'Sức mạnh dòng tiền', icon: <Waves size={13}/>, tone: 'violet' },
-    { id: 'watchlist', label: 'Watchlist', icon: <BarChart2 size={13}/>,         tone: 'blue'    },
-    { id: 'ranking',   label: 'Xếp hạng',  icon: <Trophy size={13}/>,            tone: 'emerald' },
-    { id: 'macro',     label: 'Vĩ mô',     icon: <Landmark size={13}/>,          tone: 'sky' },
-    { id: 'gold',      label: 'Giá vàng',  icon: <Coins size={13}/>,             tone: 'amber'   },
-    { id: 'events',    label: 'Thông tin và sự kiện', icon: <CalendarDays size={13}/>, tone: 'indigo' },
-  ];
-  const activeInMarket = marketTabs.find(t => t.id === activeTab);
-
-  // Hàng ngoài: chỉ các tab dùng thường xuyên, để header vừa một dòng
-  const primaryTabs: TabDef[] = [
-    { id: 'opportunity', label: 'Cơ hội',  icon: <Radar size={13}/>,             tone: 'violet'  },
-    { id: 'news',      label: 'Tin Tức',   icon: <Newspaper size={13}/>,         tone: 'blue'    },
-    { id: 'sector',    label: 'Ngành',     icon: <PieChart size={13}/>,          tone: 'orange'  },
-    { id: 'screener',  label: 'Screener',  icon: <SlidersHorizontal size={13}/>, tone: 'amber'   },
-  ];
-
-  // Menu "Thêm": gom theo nhóm
-  const moreGroups: TabGroup[] = [
-    { title: 'Phân tích', tabs: [
-      { id: 'sentiment',   label: 'Cảm Biến TT',  icon: <Radar size={13}/>,             tone: 'amber'  },
-      { id: 'multicharts', label: 'Multi Chart',  icon: <LayoutGrid size={13}/>,        tone: 'cyan'   },
-    ]},
-    { title: 'Khác', tabs: [
-      { id: 'history',     label: 'Lịch sử',      icon: <History size={13}/>,           tone: 'violet', badge: signalHistoryCount || undefined },
-    ]},
-  ];
-  const activeInMore = moreGroups.flatMap(g => g.tabs).find(t => t.id === activeTab);
-
-  const tabBase = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs transition-colors whitespace-nowrap border';
+  const pick = (id: ActiveTab) => { setActiveTab(id); setOpenMenu(null); };
 
   return (
-    <header className="bg-slate-800 border-b border-slate-700 py-4 px-6 sticky top-0 z-10 flex justify-between items-center gap-4 shadow-md">
-      <div className="flex items-center gap-3 shrink-0">
-        <div className="p-2 bg-blue-500/20 text-blue-400 rounded-lg"><Activity size={24}/></div>
-        <div>
-          <h1 className="text-xl font-bold bg-gradient-to-r from-blue-400 to-emerald-400 bg-clip-text text-transparent">Stock AI</h1>
-          <p className="hidden 2xl:block text-xs text-slate-400">Custom Watchlists & Technical Indicators</p>
-        </div>
+    <header className="sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 bg-[#2b2b36] px-4 py-2 shadow-md">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fff] text-[#2b2b36]" title="Stock AI">
+        <Activity size={24} />
+        <h1 className="sr-only">Stock AI</h1>
       </div>
-      <nav aria-label="Điều hướng chính" className="flex items-center gap-1 flex-wrap lg:flex-nowrap flex-1 min-w-0 justify-end">
-        <div className="relative" ref={marketRef}>
-          <button onClick={() => setMarketOpen(v => !v)} aria-haspopup="menu" aria-expanded={marketOpen}
-            className={`${tabBase} ${activeInMarket ? `${TONE[activeInMarket.tone].active} font-semibold` : 'text-slate-400 hover:bg-slate-700 border-transparent'}`}>
-            {activeInMarket?.icon ?? <BarChart2 size={13}/>}
-            {activeInMarket ? `Thị trường: ${activeInMarket.label}` : 'Thị trường'}
-            <ChevronDown size={11} className={`transition-transform ${marketOpen ? 'rotate-180' : ''}`} />
-          </button>
-          {marketOpen && (
-            <div role="menu" className="absolute left-0 top-full mt-1.5 w-48 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl z-50 py-1">
-              {marketTabs.map(tab => (
-                <button key={tab.id} role="menuitem" onClick={() => { setActiveTab(tab.id); setMarketOpen(false); }}
-                  className={`w-full flex items-center gap-2.5 px-3.5 py-2 text-xs transition-colors ${
-                    activeTab === tab.id ? `${TONE[tab.tone].active} font-semibold` : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-                  }`}>
-                  {tab.icon} {tab.label}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
 
-        {primaryTabs.map(tab => {
-          const active = activeTab === tab.id;
-          const tone = TONE[tab.tone];
+      <nav ref={navRef} aria-label="Điều hướng chính" className="flex flex-wrap items-center">
+        {MENU.map(entry => {
+          if ('id' in entry) {
+            const active = activeTab === entry.id;
+            return (
+              <button key={entry.id} type="button" onClick={() => pick(entry.id)} aria-current={active ? 'page' : undefined}
+                className={`${itemBase} ${tone(active)}`}>{entry.label}</button>
+            );
+          }
+          const open = openMenu === entry.label;
           return (
-            <button key={tab.id} onClick={() => setActiveTab(tab.id)} title={tab.label} aria-label={tab.label}
-              aria-current={active ? 'page' : undefined}
-              className={`${tabBase} ${active ? `${tone.active} font-semibold` : 'text-slate-400 hover:bg-slate-700 border-transparent'}`}>
-              {tab.icon}
-              {/* Màn hình vừa (lg): chỉ tab đang chọn hiện chữ, các tab khác chỉ còn icon */}
-              <span className={active ? '' : 'lg:hidden xl:inline'}>{tab.label}</span>
-              {tab.badge ? <span className={`px-1.5 py-0.5 ${tone.badge} rounded-full text-[10px] font-bold leading-none`}>{tab.badge}</span> : null}
-            </button>
+            <div key={entry.label} className="relative">
+              <button type="button" onClick={() => setOpenMenu(open ? null : entry.label)} aria-expanded={open}
+                className={`${itemBase} ${tone(entry.children.some(c => c.id === activeTab))}`}>
+                {entry.label}
+                <ChevronDown size={14} strokeWidth={3} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+              </button>
+              {open && (
+                <ul className="absolute left-0 top-full z-50 mt-1 w-52 rounded-lg border border-[#44444f] bg-[#2b2b36] py-1 shadow-2xl">
+                  {entry.children.map(c => (
+                    <li key={c.id}>
+                      <button type="button" onClick={() => pick(c.id)} aria-current={activeTab === c.id ? 'page' : undefined}
+                        className={`w-full px-4 py-2 text-left text-sm hover:bg-[#363641] ${activeTab === c.id ? 'font-bold text-[#a729f5]' : 'text-[#fff]'}`}>
+                        {c.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           );
         })}
-
-        <div className="relative" ref={moreMenuRef}>
-          <button
-            onClick={() => setMoreMenuOpen(v => !v)}
-            aria-haspopup="menu" aria-expanded={moreMenuOpen}
-            className={`${tabBase} ${
-              activeInMore
-                ? `${TONE[activeInMore.tone].active} font-semibold`
-                : moreMenuOpen
-                  ? 'text-slate-200 bg-slate-700 border-slate-600'
-                  : 'text-slate-400 hover:bg-slate-700 border-transparent'
-            }`}
-          >
-            {activeInMore ? <>{activeInMore.icon} {activeInMore.label}</> : <><MoreVertical size={13}/> Thêm</>}
-            <ChevronDown size={11} className={`transition-transform ${moreMenuOpen ? 'rotate-180' : ''}`} />
-          </button>
-          {moreMenuOpen && (
-            <div role="menu" className="absolute right-0 top-full mt-1.5 w-56 max-h-[70vh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-xl shadow-2xl z-50 py-1">
-              {moreGroups.map((group, gi) => (
-                <div key={group.title} className={gi > 0 ? 'mt-1 pt-1 border-t border-slate-800' : ''}>
-                  <p className="px-3.5 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{group.title}</p>
-                  {group.tabs.map(tab => (
-                    <button key={tab.id} role="menuitem" onClick={() => { setActiveTab(tab.id); setMoreMenuOpen(false); }}
-                      className={`w-full flex items-center gap-2.5 px-3.5 py-2 text-xs transition-colors ${
-                        activeTab === tab.id
-                          ? `${TONE[tab.tone].active} font-semibold`
-                          : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-                      }`}>
-                      {tab.icon} {tab.label}
-                      {tab.badge ? <span className="ml-auto px-1.5 py-0.5 bg-slate-700 text-slate-300 rounded-full text-[10px] font-bold">{tab.badge}</span> : null}
-                    </button>
-                  ))}
-                </div>
-              ))}
-              <div className="mt-1 pt-1 border-t border-slate-800">
-                <Link href="/guide" role="menuitem" onClick={() => setMoreMenuOpen(false)}
-                  className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition-colors">
-                  <HelpCircle size={13}/> Guide
-                </Link>
-              </div>
-            </div>
-          )}
-        </div>
+        <Link href="/guide" aria-label="Hướng dẫn" title="Hướng dẫn" className="px-2.5 py-2 text-[#fff] hover:text-[#c77dff]">
+          <Info size={20} />
+        </Link>
       </nav>
-      {tools && <div className="shrink-0">{tools}</div>}
+
+      <div className="ml-auto flex min-w-64 flex-1 items-center justify-end gap-5">
+        <TickerSearch tickers={tickers} onSearch={onSearch} />
+        {tools}
+      </div>
     </header>
   );
 }

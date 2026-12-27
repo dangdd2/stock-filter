@@ -153,7 +153,7 @@ export default function Home() {
     <div className="min-h-screen bg-slate-900 text-slate-100 font-sans pb-24">
       <Header
         activeTab={activeTab} setActiveTab={t => { setOppFocus(null); changeTab(t); }}
-        signalHistoryCount={sd.signalHistory.length}
+        tickers={[...new Set(wl.watchlists.flatMap(w => w.tickers))].sort()} onSearch={onWatchlistTickerClick}
         tools={<HeaderTools bell={bell} notices={notices} alerts={alerts} onPickTicker={onBellPick} onPickAlert={onWatchlistTickerClick} />}
       />
 

@@ -11,16 +11,16 @@ import AlertList, { type AlertsApi } from './AlertList';
 import NoticeDialog from './NoticeDialog';
 import type { StockNotice } from '@/lib/stockNotices';
 
-const circle = 'relative flex h-9 w-9 items-center justify-center rounded-full transition-colors';
-
 function ThemeToggle() {
   const theme = useSyncExternalStore(subscribeTheme, getTheme, getServerTheme);
   const next = theme === 'dark' ? 'light' : 'dark';
   const label = next === 'light' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối';
   return (
-    <button type="button" onClick={() => setTheme(next)} aria-label={label} title={label}
-      className={`${circle} text-[color:var(--lc-muted)] hover:bg-[var(--lc-hover)] hover:text-[color:var(--lc-fg)]`}>
-      {theme === 'dark' ? <Moon size={16} /> : <Sun size={16} />}
+    <button type="button" role="switch" aria-checked={theme === 'dark'} onClick={() => setTheme(next)} aria-label="Giao diện tối" title={label}
+      className="relative h-8 w-[4.25rem] shrink-0 rounded-full bg-[#44444f]">
+      <span className={`absolute top-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#2b2b36] text-[#f5e663] transition-all ${theme === 'dark' ? 'left-10' : 'left-1'}`}>
+        {theme === 'dark' ? <Moon size={14} /> : <Sun size={14} />}
+      </span>
     </button>
   );
 }
@@ -87,12 +87,10 @@ function BellMenu({ bell, notices, alerts, onPickTicker, onPickAlert }: Props) {
     <div ref={ref}>
       <button type="button" onClick={() => setOpen(v => !v)} aria-label={label} title={label}
         aria-haspopup="dialog" aria-expanded={open}
-        className={`${circle} ${open
-          ? 'bg-[var(--lc-hover)] text-[color:var(--lc-green)] ring-1 ring-[color:var(--lc-line-strong)]'
-          : 'text-[color:var(--lc-muted)] hover:bg-[var(--lc-hover)] hover:text-[color:var(--lc-fg)]'}`}>
-        <Bell size={16} />
+        className={`relative flex h-9 w-9 items-center justify-center rounded-full text-[#fff] transition-colors hover:bg-[#363641] ${open ? 'bg-[#363641]' : ''}`}>
+        <Bell size={20} />
         {total > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--lc-green)] px-1 text-[10px] font-extrabold leading-none text-[color:var(--lc-on-accent)]">
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#f01e5a] px-1 text-[10px] font-extrabold leading-none text-[#fff]">
             {total > 99 ? '99+' : total}
           </span>
         )}
@@ -144,12 +142,12 @@ function BellMenu({ bell, notices, alerts, onPickTicker, onPickAlert }: Props) {
   );
 }
 
-/** Viên thuốc chứa chuông + nút đổi giao diện sáng/tối (góc phải header). */
+/** Nút gạt sáng/tối + chuông (góc phải header). */
 export default function HeaderTools(props: Props) {
   return (
-    <div className="relative flex items-center gap-1 rounded-full border border-[color:var(--lc-line-strong)] bg-[var(--lc-bg)] p-1">
-      <BellMenu {...props} />
+    <div className="relative flex shrink-0 items-center gap-4">
       <ThemeToggle />
+      <BellMenu {...props} />
     </div>
   );
 }

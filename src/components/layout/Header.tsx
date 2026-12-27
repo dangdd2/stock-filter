@@ -3,7 +3,7 @@ import Link from 'next/link';
 import {
   Activity, BarChart2, PieChart,
   SlidersHorizontal, Bell, Waves,
-  LayoutGrid, History, Coins, CalendarDays, MoreVertical, ChevronDown, HelpCircle, Newspaper, Radar, Trophy,
+  LayoutGrid, History, Landmark, Coins, CalendarDays, MoreVertical, ChevronDown, HelpCircle, Newspaper, Radar, Trophy,
 } from 'lucide-react';
 
 // Màu theo tab: viết đủ chuỗi class (Tailwind không sinh được class ghép động kiểu `bg-${cls}-500/20`)
@@ -26,7 +26,7 @@ interface TabGroup { title: string; tabs: TabDef[] }
 
 export type ActiveTab =
   | 'watchlist' | 'history' | 'screener' | 'alerts' | 'multicharts'
-  | 'sector' | 'news' | 'sentiment' | 'ranking' | 'moneyflow' | 'overview' | 'opportunity' | 'gold' | 'strength' | 'events';
+  | 'sector' | 'news' | 'sentiment' | 'ranking' | 'moneyflow' | 'overview' | 'opportunity' | 'gold' | 'strength' | 'events' | 'macro';
 
 interface Props {
   activeTab: ActiveTab;
@@ -80,6 +80,7 @@ export default function Header({ activeTab, setActiveTab, unreadAlerts, signalHi
     { id: 'strength',  label: 'Sức mạnh dòng tiền', icon: <Waves size={13}/>, tone: 'violet' },
     { id: 'watchlist', label: 'Watchlist', icon: <BarChart2 size={13}/>,         tone: 'blue'    },
     { id: 'ranking',   label: 'Xếp hạng',  icon: <Trophy size={13}/>,            tone: 'emerald' },
+    { id: 'macro',     label: 'Vĩ mô',     icon: <Landmark size={13}/>,          tone: 'sky' },
     { id: 'gold',      label: 'Giá vàng',  icon: <Coins size={13}/>,             tone: 'amber'   },
     { id: 'events',    label: 'Thông tin và sự kiện', icon: <CalendarDays size={13}/>, tone: 'indigo' },
   ];

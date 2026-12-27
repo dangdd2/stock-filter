@@ -34,6 +34,7 @@ import OpportunityPanel          from '@/components/OpportunityPanel';
 import MoneyStrength              from '@/components/MoneyStrength';
 import CompanyEventsPanel         from '@/components/CompanyEventsPanel';
 import ChatbotWidget              from '@/components/ChatbotWidget';
+import MacroBoard                from '@/components/MacroBoard';
 import GoldBoard                 from '@/components/GoldBoard';
 import RankingBoard              from '@/components/RankingBoard';
 import { BarChart2, X } from 'lucide-react';
@@ -152,6 +153,7 @@ export default function Home() {
         <MarketStatusBar loading={sd.loading || (needsMaster && sd.masterLoading)} lastUpdated={viewUpdated} onRefresh={handleRefresh}/>
 
         {activeTab === 'ranking' && <RankingBoard data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} lastUpdated={viewUpdated} focus={rankFocus} />}
+        {activeTab === 'macro' && <MacroBoard />}
         {activeTab === 'gold' && <GoldBoard />}
         {activeTab === 'events' && <CompanyEventsPanel />}
         {activeTab === 'opportunity' && <OpportunityPanel key={oppFocus?.nonce ?? 0} initialQuery={oppFocus?.ticker} data={allData} onTickerClick={onWatchlistTickerClick} />}

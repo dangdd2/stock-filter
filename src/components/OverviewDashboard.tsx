@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import MoneyFlowDashboard, { layout, tone } from '@/components/MoneyFlowDashboard';
+import { layout, tone } from '@/components/MoneyFlowDashboard';
+import LiveMarket from '@/components/dashboard/LiveMarket';
 import IndexPanel from '@/components/dashboard/IndexPanel';
 import WorldPanel from '@/components/dashboard/WorldPanel';
 import FlowPanel from '@/components/dashboard/FlowPanel';
@@ -75,7 +76,7 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
         </div>
         <section className={card}>
           <h2 className="font-bold mb-2">Thị trường live <span className="text-xs font-normal text-slate-400">Top 50 thanh khoản</span></h2>
-          <div className="rounded-lg overflow-hidden"><MoneyFlowDashboard data={data} compact /></div>
+          <LiveMarket data={data} onTickerClick={onTickerClick} />
         </section>
         </>}
         </div>

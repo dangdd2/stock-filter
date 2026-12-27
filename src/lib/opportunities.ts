@@ -62,6 +62,20 @@ function breakout(c: number[], h: number[], l: number[], v: number[]): Raw | nul
   return box && c[n - 1] >= box.hi * 0.95 ? make(box, n - 1, -1) : null; // còn xa đỉnh nền thì chưa đáng theo dõi
 }
 
+/** Khối lượng lớn nhất của các phiên giảm trong 10 phiên trước phiên `i`: ngưỡng phải vượt để có pocket pivot. */
+export function pocketVolume(c: number[], v: number[], i: number) {
+  let max = 0;
+  for (let j = Math.max(1, i - 10); j < i; j++) if (c[j] < c[j - 1]) max = Math.max(max, v[j]);
+  return max;
+}
+
+/** Pocket pivot: phiên tăng, đóng cửa không dưới MA10 và MA50, khối lượng hơn mọi phiên giảm trong 10 phiên trước. */
+export function isPocketPivot(c: number[], v: number[], i: number) {
+  if (i < 49) return false;
+  const max = pocketVolume(c, v, i);
+  return max > 0 && v[i] > max && c[i] > c[i - 1] && c[i] >= mean(c.slice(i - 9, i + 1)) && c[i] >= mean(c.slice(i - 49, i + 1));
+}
+
 function aiSetup(c: number[], h: number[], v: number[]): Raw | null {
   const open = runAiTrades(c, h, v, c.map((_, i) => i)).find(t => !t.exit);
   if (!open) return null;

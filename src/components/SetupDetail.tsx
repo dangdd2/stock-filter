@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { findPivots } from '@/lib/patternRecognition';
-import { BADGE, SETUPS, STATUSES, hitRate, type Opportunity } from '@/lib/opportunities';
+import { BADGE, SETUPS, STATUSES, hitRate, isPocketPivot, pocketVolume, type Opportunity } from '@/lib/opportunities';
 import SetupIcon from '@/components/SetupIcon';
 import type { StockChartData as Bar } from '@/lib/stockApi';
 
@@ -175,14 +175,78 @@ export default function SetupDetail({ o }: { o: Opportunity }) {
   const last = (n: number) => bars && sma(bars.map(b => b.close), n)[bars.length - 1];
   const fired = o.status === 'fired' || o.status === 'retest' || o.status === 'ran';
 
-  const plan = [
-    [`${o.type === 'wyckoff' ? 'LPS thăm dò' : o.type === 'ai' ? 'Giá vốn' : 'Điểm mua'} ${fired ? '(đã kích hoạt)' : '(chờ kích hoạt)'}`, k(o.entry), 'text-amber-400'],
-    ['Điểm cắt lỗ (huỷ mẫu hình)', `${k(o.stop)} (${sign(o.lossPct)})`, 'text-rose-400'],
-    [`Điểm chốt lời${o.type === 'bos' || o.type === 'hl' || (o.type === 'choch' && Math.abs(o.rr - 3) < 0.05) ? ' (gấp 3 rủi ro)' : o.type === 'choch' ? ' (kháng cự gần nhất)' : o.type === 'wyckoff' ? ' (đỉnh chân sóng)' : o.type === 'base' ? ' (chiều cao nền)' : ''}`, `${k(o.target)} (${sign(o.gainPct)})`, 'text-emerald-400'],
-    ...(o.type === 'wyckoff' && o.box ? [['SOS (vượt đỉnh nền)', k(o.box.hi), 'text-blue-400']] : []),
-    ['Lợi nhuận còn lại', sign(o.remainPct), 'text-emerald-400'],
-    ['Tỷ lệ R:R', `1 : ${o.rr.toFixed(1)}`, 'text-emerald-400'],
-  ];
+  const price = o.item.price;
+  const pct = (v: number, base: number) => (v / base - 1) * 100;
+  const GREEN = 'text-emerald-400', RED = 'text-rose-400', AMBER = 'text-amber-400', PLAIN = 'text-slate-300';
+  type Row = [label: string, value: string, color: string];
+  const level = (v: number) => `${k(v)} (${sign(pct(v, o.entry))})`;
+  const rrRow = (label: string, rr: number): Row => [label, `1 : ${rr.toFixed(1)}`, rr < 2 ? AMBER : GREEN];
+  const remain: Row = ['Lợi nhuận còn lại', sign(o.remainPct), GREEN];
+  const pnl = pct(price, o.entry);
+  const pnlRow: Row = [pnl < 0 ? 'Đang lỗ' : 'Đang lãi', `${Math.abs(pnl).toFixed(2)}%`, pnl < 0 ? RED : GREEN];
+
+  // AI Mua/Bán: mục tiêu 2 (+25%) chỉ để tham khảo, quy tắc bán vẫn theo cắt lỗ và MA20
+  const target2 = o.entry * 1.25;
+  const ma20 = last(20);
+  // Bứt phá nền giá: pocket pivot gần nhất trong 10 phiên, và ngưỡng khối lượng cho phiên đang chạy
+  let pocket = -1, needVol = 0;
+  if (bars && o.type === 'base') {
+    const c = bars.map(b => b.close), v = bars.map(b => b.volume);
+    for (let i = bars.length - 1; i >= Math.max(0, bars.length - 10) && pocket < 0; i--) if (isPocketPivot(c, v, i)) pocket = i;
+    needVol = pocketVolume(c, v, bars.length - 1);
+  }
+
+  let plan: Row[];
+  if (o.type === 'ai') {
+    const buy = o.points[o.points.length - 1].price;
+    plan = [
+      ['Giá mua gần nhất', k(buy), AMBER],
+      ...(o.points.length > 1 ? [['Giá vốn', k(o.entry), AMBER] as Row] : []),
+      pnlRow,
+      ['Điểm cắt lỗ (giảm 7% từ giá vốn)', level(o.stop), RED],
+      ...(ma20 ? [['Bán nếu đóng cửa dưới (MA20 trừ 2%)', k(ma20 * 0.98), RED] as Row] : []),
+      ['Mục tiêu 1', level(o.target), GREEN],
+      ['Mục tiêu 2', level(target2), GREEN],
+      remain,
+      rrRow('Tỷ lệ R:R', o.rr),
+      rrRow('Tỷ lệ R:R mục tiêu 2', (target2 - o.entry) / (o.entry - o.stop)),
+    ];
+  } else if (o.type === 'base') {
+    plan = [
+      [fired ? 'Điểm mua (đã kích hoạt)' : 'Chờ pocket pivot', k(o.entry), AMBER],
+      ...(fired ? [pnlRow] : []),
+      ...(bars ? [['Pocket pivot gần nhất', pocket >= 0 ? day(bars[pocket].time) : 'Chưa có trong 10 phiên', pocket >= 0 ? GREEN : PLAIN] as Row] : []),
+      ...(needVol ? [['KL cần vượt để có pocket pivot', `${(needVol / 1e6).toFixed(2)}M`, PLAIN] as Row] : []),
+      ['Điểm cắt lỗ (giảm 7% từ giá mua)', level(o.stop), RED],
+      ['Mục tiêu (bằng chiều cao nền)', level(o.target), GREEN],
+      remain,
+      rrRow('Tỷ lệ R:R', o.rr),
+    ];
+  } else if (o.type === 'wyckoff') {
+    // khớp detect(): đỉnh chân sóng quá gần thì mục tiêu lấy điểm mua cộng chiều cao nền
+    const atPeak = o.points.some(p => p.label === 'Chân sóng' && p.price === o.target);
+    plan = [
+      [`LPS thăm dò ${fired ? '(đã kích hoạt)' : '(chờ kích hoạt)'}`, k(o.entry), AMBER],
+      ...(fired ? [pnlRow] : []),
+      ...(o.box ? [['SOS (vượt đỉnh nền)', k(o.box.hi), 'text-blue-400'] as Row] : []),
+      ['Cắt lỗ (đáy LPS)', level(o.stop), RED],
+      [`Mục tiêu (${atPeak ? 'đỉnh chân sóng' : 'chiều cao nền'})`, level(o.target), GREEN],
+      remain,
+      rrRow('Tỷ lệ R:R', o.rr),
+    ];
+  } else {
+    const smc = o.type === 'choch' || o.type === 'bos' || o.type === 'hl';
+    const stopAt = o.type === 'choch' ? 'đáy vùng mua' : o.type === 'hl' ? 'đáy HL' : o.type === 'bos' ? 'đáy gần nhất' : 'huỷ mẫu hình';
+    const takeAt = !smc ? '' : o.type === 'choch' && Math.abs(o.rr - 3) >= 0.05 ? ' (kháng cự gần nhất)' : ' (gấp 3 rủi ro)';
+    plan = [
+      [`Điểm mua ${fired ? '(đã kích hoạt)' : '(chờ kích hoạt)'}`, k(o.entry), AMBER],
+      ...(fired ? [pnlRow] : []),
+      [`Điểm cắt lỗ (${stopAt})`, level(o.stop), RED],
+      [`Điểm chốt lời${takeAt}`, level(o.target), GREEN],
+      remain,
+      rrRow('Tỷ lệ R:R', o.rr),
+    ];
+  }
   if (bars) {
     const { win, total } = hitRate(o.type, bars.map(b => b.close), bars.map(b => b.high), bars.map(b => b.low), bars.map(b => b.volume));
     // dưới 5 lệnh thì phần trăm dễ gây hiểu nhầm, chỉ ghi số lần
@@ -195,6 +259,7 @@ export default function SetupDetail({ o }: { o: Opportunity }) {
     if (a.zone) events.push(['Vùng mua', a.zoneAt, `${k(a.zone.low)} tới ${k(a.zone.high)}`]);
     else o.points.forEach(p => events.push([p.label ?? (p.type === 'high' ? 'Đỉnh' : 'Đáy'), a.off + p.index, k(p.price)]));
     if (a.touch >= 0) events.push(['Chạm vùng mua', a.touch, '']);
+    if (pocket >= 0) events.push(['Pocket pivot', pocket, k(bars[pocket].close)]);
     if (a.hit >= 0 && o.type !== 'ai') events.push(['Kích hoạt', a.hit, k(o.entry)]);
     events.sort((p, q) => p[1] - q[1]);
   }
@@ -219,7 +284,27 @@ export default function SetupDetail({ o }: { o: Opportunity }) {
         </dl>
       </div>
 
-      {events.length > 0 && bars && (
+      {o.type === 'ai' && bars && a && (
+        <div className="rounded-lg border border-slate-700 p-3">
+          <h3 className="font-bold text-sm mb-2">Lịch sử lệnh mua</h3>
+          <table className="w-full text-sm">
+            <thead className="text-xs text-slate-500"><tr><th className="text-left py-1">Lệnh</th><th className="text-left">Ngày</th><th className="text-right">Giá mua</th><th className="text-right">Lãi/lỗ</th></tr></thead>
+            <tbody>{o.points.map((p, n) => {
+              const bar = bars[a.off + p.index], gain = pct(price, p.price);
+              return (
+                <tr key={p.index} className="border-t border-slate-800">
+                  <td className="py-1.5">{n + 1}. {p.label}</td>
+                  <td className="font-semibold">{bar ? day(bar.time) : ''}</td>
+                  <td className="text-right font-semibold">{k(p.price)}</td>
+                  <td className={`text-right font-semibold ${gain < 0 ? RED : GREEN}`}>{sign(gain)}</td>
+                </tr>
+              );
+            })}</tbody>
+          </table>
+        </div>
+      )}
+
+      {o.type !== 'ai' && events.length > 0 && bars && (
         <div className="rounded-lg border border-slate-700 p-3">
           <h3 className="font-bold text-sm mb-2">Cấu tạo thiết lập {SETUPS[o.type]}</h3>
           <table className="w-full text-sm">

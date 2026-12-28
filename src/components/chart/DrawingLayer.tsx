@@ -11,7 +11,7 @@ export type Drawing = { id: number; kind: Kind; pts: Point[]; text?: string };
 export type Api = { chart: IChartApi; main: ISeriesApi<'Candlestick'> | ISeriesApi<'Bar'> | ISeriesApi<'Line'> | ISeriesApi<'Area'> | ISeriesApi<'Baseline'>; list: Bar[] };
 
 const NEED: Partial<Record<Kind, number>> = { hline: 1, vline: 1, text: 1, emoji: 1, channel: 3, xabcd: 5 };
-const fmt = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+const fmt = (v: number) => (Math.abs(v) >= 1000 ? v / 1000 : v).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 
 /** Vị trí (có phần lẻ) của một mốc thời gian trong dãy nến. */
 function indexOf(list: Bar[], time: number) {

@@ -13,7 +13,7 @@ import { bollinger, ema, group, heikin, obv, rsi, sma, stochastic, vwap, type Ba
 import type { UseWatchlistsReturn } from '@/hooks/useWatchlists';
 import type { StockIndicatorResult } from '@/types';
 
-const RANGES = [['5 Năm', 0], ['1 Năm', 250], ['6 Tháng', 130], ['3 Tháng', 66], ['1 Tháng', 22], ['1 Tuần', 5]] as const;
+const RANGES = [['5 Năm', 0], ['1 Năm', 250], ['6 Tháng', 130], ['1 Tháng', 22], ['1 Tuần', 5]] as const;
 const TYPES = { candle: 'Nến', hollow: 'Nến rỗng', heikin: 'Heikin Ashi', bar: 'Thanh OHLC', line: 'Đường', area: 'Vùng', baseline: 'Đường cơ sở' };
 const INDICATORS = { vol: 'Khối lượng', ma20: 'MA 20', ma50: 'MA 50', ma200: 'MA 200', ema9: 'EMA 9', ema21: 'EMA 21', vwap: 'VWAP 20', bb: 'Bollinger', rsi: 'RSI 14', macd: 'MACD', stoch: 'Stochastic', obv: 'OBV' };
 type Ind = keyof typeof INDICATORS;
@@ -30,7 +30,8 @@ const GROUPS: { title: string; items: [Tool, string, typeof Minus][] }[] = [
 const EMOJIS = ['🚀', '🔥', '⭐', '✅', '❌', '⚠️', '🐂', '🐻', '⬆️', '⬇️'];
 const DEFAULTS = { frame: 'D' as Frame, type: 'candle' as keyof typeof TYPES, inds: TEMPLATES[0][1], grid: true, watermark: false };
 
-const num = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+const price = (v: number) => (Math.abs(v) >= 1000 ? v / 1000 : v).toFixed(2);
+const short = (v: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(3)} M` : v >= 1e3 ? `${(v / 1e3).toFixed(1)} K` : String(v));
 const load = <T,>(key: string, def: T): T => {
   try { return JSON.parse(localStorage.getItem(key) ?? '') as T; } catch { return def; }
 };
@@ -41,7 +42,7 @@ const loadDrawings = (): Record<string, Drawing[]> => load('prochart:draw', Obje
   Object.entries(load<Record<string, Drawing['pts'][]>>('prochart:lines', {}))
     .map(([k, lines]) => [k, lines.map((pts, i): Drawing => ({ id: i + 1, kind: pts.length === 1 ? 'hline' : 'trend', pts }))])));
 
-const btn = (on = false) => `flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold ${on ? 'bg-violet-600 text-white' : 'text-slate-300 hover:bg-slate-700'}`;
+const btn = (on = false) => `flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold ${on ? 'bg-violet-600 text-white' : 'text-slate-300 hover:bg-slate-700'}`;
 const item = (on = false) => `flex w-full items-center gap-2 whitespace-nowrap rounded px-2 py-1.5 text-left text-sm ${on ? 'bg-violet-600 text-white' : 'hover:bg-slate-700'}`;
 const pop = 'absolute z-30 max-h-72 min-w-44 overflow-y-auto rounded-lg border border-slate-700 bg-slate-800 p-1 shadow-xl';
 const Sep = () => <span className="mx-0.5 h-5 w-px bg-slate-700" />;
@@ -67,6 +68,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
   const [drawings, setDrawings] = useState(loadDrawings);
   const [redo, setRedo] = useState<Drawing[]>([]);
   const [menu, setMenu] = useState('');
+  const [corp, setCorp] = useState({ symbol: '', name: '', board: '' });
   const [hover, setHover] = useState<Bar | null>(null);
   const [now, setNow] = useState('');
   const box = useRef<HTMLDivElement>(null);
@@ -91,31 +93,33 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
     if (!box.current || bars.symbol !== symbol || !bars.list.length) return;
     const raw = group(bars.list, frame);
     const list = type === 'heikin' ? heikin(raw) : raw;
-    const lines = grid ? '#1e293b' : 'transparent';
+    const lines = grid ? '#232735' : 'transparent';
     const chart = createChart(box.current, {
       autoSize: true,
-      layout: { background: { color: '#0f172a' }, textColor: '#94a3b8' },
+      layout: { background: { color: '#171b26' }, textColor: '#b2b5be', fontSize: 13 },
       grid: { vertLines: { color: lines }, horzLines: { color: lines } },
       rightPriceScale: { mode: percent || compare ? PriceScaleMode.Percentage : log ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal },
     });
     const at = (b: Bar) => b.time as UTCTimestamp;
-    const up = '#10b981', downColor = '#f43f5e';
+    const up = '#089981', downColor = '#f23645';
+    const priceFormat = { type: 'custom' as const, formatter: price, minMove: 10 };
     const candle = { upColor: type === 'hollow' ? 'transparent' : up, downColor, wickUpColor: up, wickDownColor: downColor, borderUpColor: up, borderDownColor: downColor, borderVisible: type === 'hollow' };
     const main: Api['main'] = type === 'bar' ? chart.addSeries(BarSeries, { upColor: up, downColor })
       : type === 'line' ? chart.addSeries(LineSeries, { color: '#a855f7' })
       : type === 'area' ? chart.addSeries(AreaSeries, { lineColor: '#a855f7', topColor: '#a855f766', bottomColor: '#a855f700' })
       : type === 'baseline' ? chart.addSeries(BaselineSeries, { baseValue: { type: 'price', price: list[Math.max(0, list.length - (range || list.length))].close } })
       : chart.addSeries(CandlestickSeries, candle);
+    main.applyOptions({ priceFormat });
     main.setData(list.map(b => ({ time: at(b), open: b.open, high: b.high, low: b.low, close: b.close, value: b.close })));
 
     const quiet = { lineWidth: 1 as const, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
-    const line = (values: Values, color: string, pane = 0) => chart.addSeries(LineSeries, { ...quiet, color }, pane)
+    const line = (values: Values, color: string, pane = 0) => chart.addSeries(LineSeries, { ...quiet, color, ...(pane === 0 && { priceFormat }) }, pane)
       .setData(values.flatMap((v, i) => (v == null ? [] : [{ time: at(list[i]), value: v }])));
     const has = (k: Ind) => inds.includes(k);
     const closes = raw.map(b => b.close);
     if (has('vol')) {
       const vol = chart.addSeries(HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
-      vol.setData(raw.map(b => ({ time: at(b), value: b.volume, color: b.close >= b.open ? '#10b98166' : '#f43f5e66' })));
+      vol.setData(raw.map(b => ({ time: at(b), value: b.volume, color: b.close >= b.open ? '#08998180' : '#f2364580' })));
       chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
     }
     if (has('ma20')) line(sma(closes, 20), '#f59e0b');
@@ -139,7 +143,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
     if (compare) {
       // lấy giá đóng cửa mới nhất của mã so sánh tính đến hết mỗi nến
       let j = 0;
-      chart.addSeries(LineSeries, { color: '#facc15', lineWidth: 2, title: compare.symbol }).setData(list.flatMap((b, i) => {
+      chart.addSeries(LineSeries, { color: '#facc15', lineWidth: 2, title: compare.symbol, priceFormat }).setData(list.flatMap((b, i) => {
         const end = list[i + 1]?.time ?? Infinity;
         while (j < compare.list.length && compare.list[j].time < end) j++;
         return j ? [{ time: at(b), value: compare.list[j - 1].close }] : [];
@@ -213,7 +217,11 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
   };
 
   const own = bars.symbol === symbol ? bars.list : [];
-  const shown = hover ?? group(own, frame).at(-1);
+  const all = group(own, frame);
+  const shown = hover ?? all.at(-1);
+  const before = shown && all[all.findIndex(b => b.time === shown.time) - 1];
+  const change = shown && before ? shown.close - before.close : 0;
+  const company = corp.symbol === symbol ? corp : null;
   const toggle = (id: string) => setMenu(m => (m === id ? '' : id));
   const symbolForm = (submit: (t: string) => void, label: string) => (
     <form className={`${pop} left-0 top-full mt-1 flex gap-1`} onSubmit={e => {
@@ -236,9 +244,9 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
   );
 
   return (
-    <div ref={root} className="grid gap-2 bg-slate-900 lg:grid-cols-[minmax(0,1fr)_390px]">
-      <section className="flex h-[calc(100dvh-7rem)] min-h-[560px] flex-col rounded-xl border border-violet-500/40 bg-slate-900 shadow-[0_0_30px_-8px_#a855f7]">
-        <div className="flex items-center gap-1 rounded-t-xl border-b border-slate-800 bg-violet-950/40 px-2 py-1.5">
+    <div ref={root} className="grid h-full gap-1 bg-[#0c0e15] lg:grid-cols-[minmax(0,1fr)_clamp(360px,29vw,560px)] lg:grid-rows-[minmax(0,1fr)]">
+      <section className="flex h-[80dvh] min-h-0 flex-col rounded-lg border border-violet-400/60 bg-[#171b26] lg:h-full">
+        <div className="flex items-center gap-1 rounded-t-lg bg-[#222644] px-2 py-1.5">
           {tabs.map(t => (
             <span key={t} className={`flex items-center rounded-md ${t === symbol ? 'bg-slate-700' : ''}`}>
               <button onClick={() => open(t)} className="px-2 py-1 text-sm font-bold">{t}</button>
@@ -248,7 +256,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
           {drop('add', <Plus size={14} />, 'Mở thêm mã', symbolForm(open, 'Mã cần mở'))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-0.5 border-b border-slate-800 px-2 py-1">
+        <div className="flex flex-wrap items-center gap-1 border-b-4 border-[#2a2e39] px-2 py-1.5 [&_button]:text-sm">
           {drop('find', <><Search size={14} /><b>{symbol}</b></>, 'Tìm mã', symbolForm(open, 'Tìm mã'))}
           {drop('compare', <PlusCircle size={16} />, 'So sánh mã', compare
             ? <div className={`${pop} left-0 top-full mt-1`}><button className={item()} onClick={() => { setCompare(null); setMenu(''); }}><X size={14} />Bỏ so sánh {compare.symbol}</button></div>
@@ -286,7 +294,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
         </div>
 
         <div className="flex min-h-0 flex-1">
-          <div className="flex flex-col items-center gap-0.5 border-r border-slate-800 p-1">
+          <div className="flex w-14 shrink-0 flex-col items-center justify-between border-r-4 border-[#2a2e39] px-1 py-2 [&_svg]:size-5">
             {GROUPS.map(g => {
               const current = g.items.find(i => i[0] === picked[g.title]) ?? g.items[0];
               const [id, name, Icon] = current, on = g.items.some(i => i[0] === tool);
@@ -324,10 +332,16 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
           </div>
 
           <div ref={area} className="relative min-w-0 flex-1">
-            <p className="pointer-events-none absolute left-2 top-1 z-10 text-xs text-slate-300">
-              <b>{symbol}</b> {shown && `O ${num(shown.open)}  H ${num(shown.high)}  L ${num(shown.low)}  C ${num(shown.close)}`}
-              <span className="block text-slate-400">{inds.filter(k => k !== 'vol').map(k => INDICATORS[k]).join(' · ')}{compare && ` · so với ${compare.symbol}`}</span>
-            </p>
+            <div className="pointer-events-none absolute left-3 top-2 z-10 space-y-0.5 text-sm text-slate-200">
+              <p className="flex flex-wrap items-center gap-x-2 text-base">
+                <span>{company?.name || symbol}{company?.board && ` - ${company.board}`} · 1{frame}</span>
+                {shown && <span className="text-sm tabular-nums" style={{ color: change >= 0 ? '#089981' : '#f23645' }}>
+                  O{price(shown.open)} H{price(shown.high)} L{price(shown.low)} C{price(shown.close)} {change >= 0 ? '+' : ''}{(change / (shown.close >= 1000 ? 1000 : 1)).toFixed(2)} ({before ? (change / before.close * 100).toFixed(2) : '0.00'}%)
+                </span>}
+              </p>
+              {inds.includes('vol') && shown && <p>Khối lượng <span style={{ color: change >= 0 ? '#089981' : '#f23645' }}>{short(shown.volume)}</span></p>}
+              <p className="text-xs text-slate-400">{inds.filter(k => k !== 'vol').map(k => INDICATORS[k]).join(' · ')}{compare && ` · so với ${compare.symbol}`}</p>
+            </div>
             {watermark && <p className="pointer-events-none absolute inset-0 z-[1] grid place-content-center text-7xl font-black text-white/5">{symbol}</p>}
             {!own.length && <p className="absolute inset-0 grid place-content-center text-sm text-slate-400">{bars.symbol === symbol && bars.error ? `Không tải được biểu đồ ${symbol}.` : 'Đang tải biểu đồ...'}</p>}
             <div ref={box} className="absolute inset-0" />
@@ -336,16 +350,16 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 border-t border-slate-800 px-2 py-1">
+        <div className="flex flex-wrap items-center gap-2 border-t-4 border-[#2a2e39] px-2 py-1.5 [&_button]:text-sm">
           {RANGES.map(([label, n]) => <button key={label} onClick={() => { set({ frame: 'D' }); setRange(n); }} className={btn(frame === 'D' && range === n)}>{label}</button>)}
           <span className="ml-auto text-xs tabular-nums text-slate-400">{now} (UTC+7)</span>
           <button onClick={() => { setPercent(v => !v); setLog(false); }} className={btn(percent || !!compare)}>%</button>
           <button onClick={() => { setLog(v => !v); setPercent(false); }} className={btn(log && !compare)}>log</button>
-          <button onClick={() => api.current?.chart.priceScale('right').applyOptions({ autoScale: true })} className={btn()}>tự động</button>
+          <button onClick={() => api.current?.chart.priceScale('right').applyOptions({ autoScale: true })} className={`${btn()} !text-blue-500`}>tự động</button>
         </div>
       </section>
 
-      <SidePanel symbol={symbol} data={data} wl={wl} onOpen={open} />
+      <SidePanel symbol={symbol} data={data} wl={wl} onOpen={open} onInfo={setCorp} />
     </div>
   );
 }

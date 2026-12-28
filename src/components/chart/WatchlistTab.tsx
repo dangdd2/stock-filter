@@ -49,7 +49,7 @@ export default function WatchlistTab({ wl, data, symbol, onOpen }: Props) {
   const quotes = new Map(data.map(d => [d.ticker, d]));
   const tickers = [...(wl.activeWatchlist?.tickers ?? [])].sort((a, b) =>
     byChange ? (quotes.get(b)?.changePct ?? -Infinity) - (quotes.get(a)?.changePct ?? -Infinity) : a.localeCompare(b));
-  const count = [1, 0, -1].map(s => tickers.filter(t => { const p = quotes.get(t)?.changePct; return p != null && Math.sign(p) === s; }).length);
+  const count = [1, 0, -1].map(s => tickers.filter(t => { const q = quotes.get(t), p = q?.price ? q.changePct : null; return p != null && Math.sign(p) === s; }).length);
   const colors = ['#10b981', '#f59e0b', '#f43f5e'];
 
   // Thêm cả vào All Tickers để mã mới có dữ liệu giá
@@ -104,8 +104,8 @@ export default function WatchlistTab({ wl, data, symbol, onOpen }: Props) {
                 <button onClick={() => onOpen(t)} className="flex min-w-0 flex-1 items-center justify-between gap-2 px-2 py-1.5 text-left">
                   <span className="min-w-0"><b className="text-violet-300">{t}</b><span className="block truncate text-[11px] font-bold uppercase text-slate-400">{getSector(t)}</span></span>
                   <span className="shrink-0 text-right tabular-nums" style={{ color: tone(d?.changePct ?? 0) }}>
-                    <b>{d ? px(d.price) : '—'}</b>
-                    <span className="block text-xs">{d?.changePct != null ? `${d.price && d.change != null ? (d.price >= 1000 ? d.change / 1000 : d.change).toFixed(2) : ''} (${d.changePct.toFixed(2)}%)` : ''}</span>
+                    <b>{d?.price ? px(d.price) : '—'}</b>
+                    <span className="block text-xs">{d?.price && d.changePct != null ? `${d.price && d.change != null ? (d.price >= 1000 ? d.change / 1000 : d.change).toFixed(2) : ''} (${d.changePct.toFixed(2)}%)` : ''}</span>
                   </span>
                 </button>
                 {editable && (menu === t

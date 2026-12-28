@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { Info, NotebookPen, Star } from 'lucide-react';
+import { Info, NotebookPen, Sparkles, Star } from 'lucide-react';
+import { useAiAnalysis } from '@/hooks/useAiAnalysis';
 import WatchlistTab from '@/components/chart/WatchlistTab';
 import { tone } from '@/lib/treemap';
 import type { UseWatchlistsReturn } from '@/hooks/useWatchlists';
@@ -20,7 +21,7 @@ const num = (v: number, d = 2) => v.toLocaleString('en-US', { maximumFractionDig
 const px = (v: number) => (v ? (v >= 1000 ? v / 1000 : v).toFixed(2) : '—');
 const clock = (t: number) => new Date(t * 1000).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 const TABS = ['Thông tin', 'Sổ lệnh', 'Cung cầu', 'Bài viết'] as const;
-const RAIL = [['Thông tin', Info], ['Watchlist', Star], ['Ghi chú', NotebookPen]] as const;
+const RAIL = [['AI Chart', Sparkles], ['Thông tin', Info], ['Watchlist', Star], ['Ghi chú', NotebookPen]] as const;
 const GREEN = '#10b981', RED = '#f43f5e';
 
 const Row = ({ k, children }: { k: string; children: React.ReactNode }) => (
@@ -83,9 +84,10 @@ function SupplyDemand({ ticks }: { ticks: Tick[] }) {
   );
 }
 
-interface Props { symbol: string; data: StockIndicatorResult[]; wl: UseWatchlistsReturn; onOpen: (t: string) => void }
+interface Props { symbol: string; data: StockIndicatorResult[]; wl: UseWatchlistsReturn; onOpen: (t: string) => void; onInfo: (v: { symbol: string; name: string; board: string }) => void }
 
-export default function SidePanel({ symbol, data, wl, onOpen }: Props) {
+export default function SidePanel({ symbol, data, wl, onOpen, onInfo }: Props) {
+  const ai = useAiAnalysis();
   const [rail, setRail] = useState<(typeof RAIL)[number][0]>('Thông tin');
   const [tab, setTab] = useState<(typeof TABS)[number]>('Thông tin');
   const [sub, setSub] = useState<'all' | 'foreign'>('all');
@@ -111,6 +113,10 @@ export default function SidePanel({ symbol, data, wl, onOpen }: Props) {
   const cur = state.symbol === symbol ? state : { board: undefined, news: undefined };
   const q = cur.board?.quote, ticks = cur.board?.ticks, bars = cur.board?.intraday;
   const info = data.find(d => d.ticker === symbol);
+  // HSX là tên nguồn dùng cho sàn HOSE
+  const board = q?.board === 'HSX' ? 'HOSE' : q?.board ?? '';
+  const name = q?.name ?? '';
+  useEffect(() => { onInfo({ symbol, name, board }); }, [symbol, name, board, onInfo]);
   const price = q?.price || info?.price || 0;
   const diff = q?.price && q.ref ? q.price - q.ref : info?.change ?? 0;
   const pct = q?.price && q.ref ? diff / q.ref * 100 : info?.changePct ?? 0;
@@ -121,21 +127,28 @@ export default function SidePanel({ symbol, data, wl, onOpen }: Props) {
   const noteText = note.symbol === symbol ? note.text : (() => { try { return localStorage.getItem(`note:${symbol}`) ?? ''; } catch { return ''; } })();
 
   return (
-    <aside className="flex h-[calc(100dvh-7rem)] min-h-[480px] overflow-hidden rounded-xl border border-slate-700 bg-slate-800">
+    <aside className="flex h-[80dvh] min-h-0 overflow-hidden rounded-lg bg-[#171b26] lg:h-full">
       <div className="flex min-w-0 flex-1 flex-col p-3">
         {rail !== 'Watchlist' && <div className="flex justify-between gap-2">
           <div className="min-w-0">
-            <p className="truncate font-bold">{q?.name || symbol}</p>
-            <p className="text-sm font-bold text-violet-400">{q?.board ? `${q.board}: ` : ''}{symbol}</p>
+            <p className="truncate text-lg font-bold">{q?.name || symbol}</p>
+            <p className="font-bold text-violet-400">{board ? `${board}: ` : ''}{symbol}</p>
           </div>
-          <p className="text-right font-bold tabular-nums" style={{ color: tone(pct) }}>{px(price)}<span className="block text-xs">{diff > 0 ? '+' : ''}{num(price >= 1000 ? diff / 1000 : diff)} ({num(pct)}%)</span></p>
+          <p className="shrink-0 text-right text-lg font-bold tabular-nums" style={{ color: tone(pct) }}>{px(price)}<span className="block text-xs">{diff > 0 ? '+' : ''}{num(price >= 1000 ? diff / 1000 : diff)} ({num(pct)}%)</span></p>
         </div>}
 
         {rail === 'Thông tin' && <div className="my-2 grid grid-cols-4 gap-1">
-          {TABS.map(t => <button key={t} onClick={() => setTab(t)} className={`rounded py-1.5 text-xs font-bold ${tab === t ? 'bg-slate-700 text-violet-300' : 'bg-slate-900/50'}`}>{t}</button>)}
+          {TABS.map(t => <button key={t} onClick={() => setTab(t)} className={`rounded py-2 text-sm font-bold ${tab === t ? 'bg-[#2a2e3d] text-violet-400' : 'bg-[#222634]'}`}>{t}</button>)}
         </div>}
 
         <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+          {rail === 'AI Chart' && <div className="space-y-3 pb-16">
+            <button disabled={!info || ai.aiLoading} onClick={() => info && ai.runAnalysis(info)} className="w-full rounded-lg bg-gradient-to-r from-violet-600 to-fuchsia-600 py-2 text-sm font-bold text-white disabled:opacity-50">
+              {ai.aiTicker === symbol ? (ai.aiLoading ? 'Đang phân tích...' : 'Đóng phân tích') : `AI phân tích ${symbol}`}
+            </button>
+            {!info && <Empty text="Chưa có dữ liệu chỉ báo cho mã này." />}
+            {ai.aiTicker === symbol && (ai.aiError ? <Empty text={ai.aiError} /> : <p className="whitespace-pre-wrap text-sm leading-relaxed">{ai.aiContent.replace(/\*\*|^#+ /gm, '')}</p>)}
+          </div>}
           {rail === 'Watchlist' && <WatchlistTab wl={wl} data={data} symbol={symbol} onOpen={onOpen} />}
           {rail === 'Ghi chú' && <textarea value={noteText} aria-label={`Ghi chú ${symbol}`} placeholder={`Ghi chú cho ${symbol}, lưu trên trình duyệt này`}
             onChange={e => { setNote({ symbol, text: e.target.value }); try { localStorage.setItem(`note:${symbol}`, e.target.value); } catch { /* bộ nhớ bị chặn */ } }}
@@ -176,7 +189,7 @@ export default function SidePanel({ symbol, data, wl, onOpen }: Props) {
                 <div key={i} className="grid grid-cols-2 gap-1 py-0.5 text-sm tabular-nums">
                   {[q.bids[i], q.asks[i]].map((l, side) => (
                     <div key={side} className={`relative flex justify-between px-1 py-1 ${side ? 'flex-row-reverse' : ''}`}>
-                      <span className="absolute inset-y-0 rounded" style={{ [side ? 'left' : 'right']: 0, width: `${(l?.volume ?? 0) / maxBook * 100}%`, background: side ? '#f43f5e33' : '#10b98133' }} />
+                      <span className="absolute inset-y-0 rounded" style={{ [side ? 'left' : 'right']: 0, width: `${(l?.volume ?? 0) / maxBook * 100}%`, background: `${color(l?.price ?? 0) ?? '#64748b'}40` }} />
                       <span className="relative">{l ? num(l.volume, 0) : '—'}</span><b className="relative" style={{ color: color(l?.price ?? 0) }}>{px(l?.price ?? 0)}</b>
                     </div>
                   ))}
@@ -186,7 +199,7 @@ export default function SidePanel({ symbol, data, wl, onOpen }: Props) {
             {!ticks?.length ? <Empty text={ticks ? 'Phiên này chưa có lệnh khớp.' : wait} /> : <>
               <table className="mt-2 w-full text-right text-sm tabular-nums">
                 <thead><tr className="text-slate-400"><th className="text-left">Khớp</th><th>Giá</th><th>+/-</th><th>KL</th><th>M/B</th></tr></thead>
-                <tbody>{ticks.slice(-60).reverse().map((t, i) => (
+                <tbody>{ticks.slice(-100).reverse().map((t, i) => (
                   <tr key={i} className="odd:bg-slate-900/40">
                     <td className="py-1 text-left">{clock(t.t)}</td><td style={{ color: color(t.price) }}>{px(t.price)}</td>
                     <td style={{ color: color(t.price) }}>{q?.ref ? ((t.price - q.ref) / 1000).toFixed(2) : '—'}</td>
@@ -194,9 +207,6 @@ export default function SidePanel({ symbol, data, wl, onOpen }: Props) {
                   </tr>
                 ))}</tbody>
               </table>
-              <Row k="Tổng KL khớp">{num(ticks.reduce((s, t) => s + t.vol, 0), 0)}</Row>
-              <Row k="KL mua chủ động"><span style={{ color: GREEN }}>{num(sum('M'), 0)}</span></Row>
-              <Row k="KL bán chủ động"><span style={{ color: RED }}>{num(sum('B'), 0)}</span></Row>
             </>}
           </>}
 
@@ -208,13 +218,18 @@ export default function SidePanel({ symbol, data, wl, onOpen }: Props) {
             </a>
           )) : <Empty text={cur.news === undefined ? 'Đang tải...' : cur.news ? 'Chưa có bài viết.' : 'Không lấy được bài viết.'} />)}
         </div>
+        {rail === 'Thông tin' && tab === 'Sổ lệnh' && !!ticks?.length && <div className="border-t border-slate-700 pr-14">
+              <Row k="Tổng KL khớp">{num(ticks.reduce((s, t) => s + t.vol, 0), 0)}</Row>
+          <Row k="KL mua chủ động"><span style={{ color: GREEN }}>{num(sum('M'), 0)}</span></Row>
+          <Row k="KL bán chủ động"><span style={{ color: RED }}>{num(sum('B'), 0)}</span></Row>
+        </div>}
       </div>
-      <nav aria-label="Chuyển bảng" className="flex w-11 shrink-0 flex-col gap-2 border-l border-violet-500/30 bg-gradient-to-b from-violet-950/70 to-slate-900 p-1">
+      <nav aria-label="Chuyển bảng" className="flex w-10 shrink-0 flex-col bg-[#0c0e15] pl-0.5">
         {RAIL.map(([r, Icon]) => (
           <button key={r} onClick={() => setRail(r)} aria-pressed={rail === r}
-            className={`flex flex-col items-center gap-2 rounded-xl py-3 text-xs font-bold tracking-wide transition ${rail === r ? 'bg-gradient-to-b from-violet-500 to-fuchsia-600 text-white shadow-[0_0_14px_-2px_#a855f7]' : 'bg-white/5 text-violet-200/80 hover:bg-white/10'}`}>
-            <Icon size={15} />
-            <span className="rotate-180 [writing-mode:vertical-rl]">{r}</span>
+            className={`flex flex-col items-center gap-2 py-4 text-sm font-bold first:rounded-t-lg last:rounded-b-lg ${r === 'AI Chart' ? `bg-gradient-to-b from-violet-500 to-violet-700 text-white ${rail === r ? 'ring-2 ring-inset ring-white/60' : ''}` : rail === r ? 'bg-[#171b26] text-violet-400' : 'bg-[#35296b] text-violet-200 hover:bg-[#43348a]'}`}>
+            {r === 'AI Chart' && <Icon size={16} />}
+            <span className="[writing-mode:vertical-rl]">{r}</span>
           </button>
         ))}
       </nav>

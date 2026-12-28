@@ -150,14 +150,14 @@ export default function Home() {
   const onWatchlistTickerClick = (t: string) => { setActiveTab('watchlist'); handleSignalTickerClick(t); };
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 font-sans pb-24">
+    <div className={`text-slate-100 font-sans ${activeTab === 'chart' ? 'flex min-h-dvh flex-col bg-[#0c0e15] lg:h-dvh lg:overflow-hidden' : 'min-h-screen bg-slate-900 pb-24'}`}>
       <Header
         activeTab={activeTab} setActiveTab={t => { setOppFocus(null); changeTab(t); }}
         tickers={[...new Set(wl.watchlists.flatMap(w => w.tickers))].sort()} onSearch={onWatchlistTickerClick}
         tools={<HeaderTools bell={bell} notices={notices} alerts={alerts} onPickTicker={onBellPick} onPickAlert={onWatchlistTickerClick} />}
       />
 
-      <main className="w-full px-4 py-4 space-y-3">
+      <main className={activeTab === 'chart' ? 'min-h-0 w-full flex-1 p-1' : 'w-full px-4 py-4 space-y-3'}>
         <MarketStatusBar loading={sd.loading || (needsMaster && sd.masterLoading)} lastUpdated={viewUpdated} onRefresh={handleRefresh} hidden={activeTab !== 'watchlist'}/>
 
         {activeTab === 'ranking' && <RankingBoard data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} lastUpdated={viewUpdated} focus={rankFocus} />}

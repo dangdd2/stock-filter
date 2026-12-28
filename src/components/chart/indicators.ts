@@ -54,3 +54,198 @@ export const vwap = (bars: Bar[], n = 20): Values => bars.map((_, i) => {
   const w = bars.slice(i - n + 1, i + 1), vol = w.reduce((s, b) => s + b.volume, 0);
   return vol ? w.reduce((s, b) => s + (b.high + b.low + b.close) / 3 * b.volume, 0) / vol : null;
 });
+
+export type Plot = { v: Values; color?: string; bar?: boolean; dots?: boolean };
+export type Study = { name: string; pane?: boolean; run: (bars: Bar[]) => Plot[] };
+
+const BLUE = '#38bdf8', ORANGE = '#f59e0b', PURPLE = '#c084fc', GRAY = '#64748b', GREEN = '#089981', RED = '#f23645';
+type Series = (number | null)[];
+
+/** Tính trên đoạn có số (bỏ các ô trống ở đầu) rồi trả về đúng vị trí. */
+const after = (v: Series, f: (x: number[]) => Values): Values => {
+  const i = v.findIndex(x => x != null);
+  return i < 0 ? v.map(() => null) : [...v.slice(0, i).map(() => null), ...f(v.slice(i).map(x => x ?? 0))];
+};
+const zip = (a: Series, b: Series, f: (x: number, y: number) => number): Values =>
+  a.map((x, i) => { const y = b[i]; if (x == null || y == null) return null; const r = f(x, y); return Number.isFinite(r) ? r : null; });
+const sub = (a: Series, b: Series) => zip(a, b, (x, y) => x - y);
+const div = (a: Series, b: Series, k = 1) => zip(a, b, (x, y) => (y ? x / y * k : 0));
+const smooth = (v: Series, n: number) => after(v, x => sma(x, n));
+const expo = (v: Series, n: number) => after(v, x => ema(x, n));
+const sum = (v: Series, n: number) => after(v, x => roll(x, n, w => w.reduce((s, y) => s + y, 0)));
+const highest = (v: number[], n: number) => roll(v, n, w => Math.max(...w));
+const lowest = (v: number[], n: number) => roll(v, n, w => Math.min(...w));
+const shift = (v: Series, k: number): Values => v.map((_, i) => v[i - k] ?? null);
+/** Trung bình kiểu Wilder. */
+const rma = (v: number[], n: number): Values => {
+  let prev = 0;
+  return v.map((x, i) => { prev += (x - prev) / Math.min(i + 1, n); return i < n - 1 ? null : prev; });
+};
+const wma = (v: number[], n: number) => roll(v, n, w => w.reduce((s, x, i) => s + x * (i + 1), 0) / (n * (n + 1) / 2));
+const stdev = (w: number[]) => { const m = mean(w); return Math.sqrt(mean(w.map(x => (x - m) ** 2))); };
+
+const C = (b: Bar[]) => b.map(x => x.close);
+const H = (b: Bar[]) => b.map(x => x.high);
+const L = (b: Bar[]) => b.map(x => x.low);
+const V = (b: Bar[]) => b.map(x => x.volume);
+const median = (b: Bar[]) => b.map(x => (x.high + x.low) / 2);
+const typical = (b: Bar[]) => b.map(x => (x.high + x.low + x.close) / 3);
+const trueRange = (b: Bar[]) => b.map((x, i) => (i ? Math.max(x.high - x.low, Math.abs(x.high - b[i - 1].close), Math.abs(x.low - b[i - 1].close)) : x.high - x.low));
+const atr = (b: Bar[], n: number) => rma(trueRange(b), n);
+const flow = (b: Bar[]) => b.map(x => (x.high === x.low ? 0 : ((x.close - x.low) - (x.high - x.close)) / (x.high - x.low) * x.volume));
+const cumulate = (v: number[]) => v.reduce<number[]>((o, x, i) => { o.push((o[i - 1] ?? 0) + x); return o; }, []);
+const change = (v: number[], n = 1) => v.map((x, i) => (i < n ? 0 : x - v[i - n]));
+
+const bands = (mid: Values, width: Values, k: number): Plot[] => [
+  { v: zip(mid, width, (m, w) => m + k * w), color: GRAY }, { v: mid, color: ORANGE }, { v: zip(mid, width, (m, w) => m - k * w), color: GRAY },
+];
+const channel = (b: Bar[], n: number): Plot[] => {
+  const hi = highest(H(b), n), lo = lowest(L(b), n);
+  return [{ v: hi, color: GREEN }, { v: zip(hi, lo, (x, y) => (x + y) / 2), color: GRAY }, { v: lo, color: RED }];
+};
+const oscillator = (v: Values): Plot[] => [{ v, bar: true }];
+
+function parabolic(b: Bar[]): Values {
+  let up = true, sar = b[0]?.low ?? 0, ep = b[0]?.high ?? 0, af = 0.02;
+  return b.map((x, i) => {
+    if (!i) return null;
+    sar += af * (ep - sar);
+    sar = up ? Math.min(sar, b[i - 1].low, b[i - 2]?.low ?? b[i - 1].low) : Math.max(sar, b[i - 1].high, b[i - 2]?.high ?? b[i - 1].high);
+    if (up ? x.low < sar : x.high > sar) { up = !up; sar = ep; ep = up ? x.high : x.low; af = 0.02; }
+    else if (up ? x.high > ep : x.low < ep) { ep = up ? x.high : x.low; af = Math.min(0.2, af + 0.02); }
+    return sar;
+  });
+}
+
+function superTrend(b: Bar[]): Plot[] {
+  const a = atr(b, 10), mid = median(b);
+  const up: Values = [], down: Values = [];
+  let upper = Infinity, lower = -Infinity, trend = 1;
+  b.forEach((x, i) => {
+    const r = a[i];
+    if (r == null) { up.push(null); down.push(null); return; }
+    const prev = b[i - 1].close, nu = mid[i] + 3 * r, nl = mid[i] - 3 * r;
+    const oldUpper = upper, oldLower = lower;
+    upper = nu < upper || prev > upper ? nu : upper;
+    lower = nl > lower || prev < lower ? nl : lower;
+    if (x.close > oldUpper) trend = 1; else if (x.close < oldLower) trend = -1;
+    up.push(trend > 0 ? lower : null); down.push(trend < 0 ? upper : null);
+  });
+  return [{ v: up, color: GREEN, dots: true }, { v: down, color: RED, dots: true }];
+}
+
+function directional(b: Bar[], n = 14): Plot[] {
+  const plus = b.map((x, i) => { if (!i) return 0; const u = x.high - b[i - 1].high, d = b[i - 1].low - x.low; return u > d && u > 0 ? u : 0; });
+  const minus = b.map((x, i) => { if (!i) return 0; const u = x.high - b[i - 1].high, d = b[i - 1].low - x.low; return d > u && d > 0 ? d : 0; });
+  const tr = atr(b, n), pdi = div(rma(plus, n), tr, 100), mdi = div(rma(minus, n), tr, 100);
+  const dx = zip(pdi, mdi, (p, m) => (p + m ? Math.abs(p - m) / (p + m) * 100 : 0));
+  return [{ v: after(dx, x => rma(x, n)), color: ORANGE }, { v: pdi, color: GREEN }, { v: mdi, color: RED }];
+}
+
+const smi = (b: Bar[]) => {
+  const d = change(C(b));
+  const twice = (v: number[]) => ema(ema(v, 20), 5);
+  return div(twice(d), twice(d.map(Math.abs)));
+};
+/** Độ biến động năm hoá (%) của cửa sổ 20 phiên. */
+const annual = (v: number[], f: (w: number[]) => number) => roll(v, 20, w => f(w) * Math.sqrt(252) * 100);
+const logReturns = (b: Bar[]) => b.map((x, i) => (i ? Math.log(x.close / b[i - 1].close) : 0));
+
+export const STUDIES: Record<string, Study> = {
+  vol: { name: 'Khối lượng', run: () => [] }, // vẽ riêng ở đáy khung giá
+  ma10: { name: 'MA 10', run: b => [{ v: sma(C(b), 10), color: '#22d3ee' }] },
+  ma20: { name: 'MA 20', run: b => [{ v: sma(C(b), 20), color: ORANGE }] },
+  ma50: { name: 'MA 50', run: b => [{ v: sma(C(b), 50), color: BLUE }] },
+  ma100: { name: 'MA 100', run: b => [{ v: sma(C(b), 100), color: PURPLE }] },
+  ma200: { name: 'MA 200', run: b => [{ v: sma(C(b), 200), color: '#f472b6' }] },
+  ema9: { name: 'EMA 9', run: b => [{ v: ema(C(b), 9), color: '#a3e635' }] },
+  ema21: { name: 'EMA 21', run: b => [{ v: ema(C(b), 21), color: '#fb923c' }] },
+  ema50: { name: 'EMA 50', run: b => [{ v: ema(C(b), 50), color: '#60a5fa' }] },
+  ema200: { name: 'EMA 200', run: b => [{ v: ema(C(b), 200), color: '#e879f9' }] },
+  wma: { name: 'WMA 20 (trung bình trọng số)', run: b => [{ v: wma(C(b), 20), color: '#fde047' }] },
+  hma: { name: 'Hull Moving Average', run: b => [{ v: after(sub(zip(wma(C(b), 10), wma(C(b), 10), x => 2 * x), wma(C(b), 20)), x => wma(x, 4)), color: '#4ade80' }] },
+  vwma: { name: 'VWMA 20 (trung bình theo khối lượng)', run: b => [{ v: div(sum(b.map(x => x.close * x.volume), 20), sum(V(b), 20)), color: '#5eead4' }] },
+  dema: { name: 'Double EMA', run: b => { const a = ema(C(b), 20); return [{ v: zip(a, ema(a, 20), (x, y) => 2 * x - y), color: '#fca5a5' }]; } },
+  tema: { name: 'Triple EMA', run: b => { const a = ema(C(b), 20), c = ema(a, 20), d = ema(c, 20); return [{ v: a.map((x, i) => 3 * x - 3 * c[i] + d[i]), color: '#fdba74' }]; } },
+  vwap: { name: 'VWAP 20 phiên', run: b => [{ v: vwap(b), color: '#2dd4bf' }] },
+  bb: { name: 'Bollinger Bands', run: b => bands(sma(C(b), 20), roll(C(b), 20, stdev), 2) },
+  keltner: { name: 'Kênh Keltner', run: b => bands(ema(C(b), 20), atr(b, 10), 2) },
+  donchian: { name: 'Kênh Donchian', run: b => channel(b, 20) },
+  hl52: { name: '52 Week High/Low', run: b => channel(b, Math.min(250, b.length)) },
+  envelope: { name: 'Đường bao giá (Envelope)', run: b => { const m = sma(C(b), 20); return bands(m, m.map(x => (x == null ? null : x * 0.025)), 1); } },
+  ichimoku: { name: 'Mây Ichimoku', run: b => {
+    const mid = (n: number) => zip(highest(H(b), n), lowest(L(b), n), (x, y) => (x + y) / 2);
+    const tenkan = mid(9), kijun = mid(26);
+    return [{ v: tenkan, color: BLUE }, { v: kijun, color: RED }, { v: shift(zip(tenkan, kijun, (x, y) => (x + y) / 2), 26), color: GREEN }, { v: shift(mid(52), 26), color: ORANGE }, { v: C(b).map((_, i) => b[i + 26]?.close ?? null), color: PURPLE }];
+  } },
+  psar: { name: 'Parabolic SAR', run: b => [{ v: parabolic(b), color: BLUE, dots: true }] },
+  supertrend: { name: 'SuperTrend', run: superTrend },
+  kroll: { name: 'Chiến lược Chande Kroll Stop', run: b => {
+    const a = atr(b, 10);
+    const hi = zip(highest(H(b), 10), a, (h, r) => h - r), lo = zip(lowest(L(b), 10), a, (l, r) => l + r);
+    return [{ v: after(hi, x => highest(x, 9)), color: ORANGE }, { v: after(lo, x => lowest(x, 9)), color: BLUE }];
+  } },
+
+  rsi: { name: 'RSI 14', pane: true, run: b => [{ v: rsi(C(b)), color: PURPLE }] },
+  stochrsi: { name: 'Stochastic RSI', pane: true, run: b => {
+    const r = rsi(C(b));
+    const k = smooth(after(r, x => zip(sub(x, lowest(x, 14)), sub(highest(x, 14), lowest(x, 14)), (n, d) => (d ? n / d * 100 : 50))), 3);
+    return [{ v: k, color: BLUE }, { v: smooth(k, 3), color: ORANGE }];
+  } },
+  macd: { name: 'MACD', pane: true, run: b => {
+    const m = sub(ema(C(b), 12), ema(C(b), 26)), s = expo(m, 9);
+    return [{ v: sub(m, s), bar: true }, { v: m, color: BLUE }, { v: s, color: ORANGE }];
+  } },
+  stoch: { name: 'Stochastic', pane: true, run: b => { const k = stochastic(b); return [{ v: k, color: BLUE }, { v: smooth(k, 3), color: ORANGE }]; } },
+  adx: { name: 'ADX and DI', pane: true, run: b => directional(b) },
+  dmi: { name: 'Chuyển động Định hướng', pane: true, run: b => directional(b).slice(1) },
+  aroon: { name: 'Aroon', pane: true, run: b => {
+    const since = (v: number[], pick: (...n: number[]) => number) => roll(v, 15, w => (w.lastIndexOf(pick(...w)) / 14) * 100);
+    return [{ v: since(H(b), Math.max), color: ORANGE }, { v: since(L(b), Math.min), color: BLUE }];
+  } },
+  ao: { name: 'Awesome Oscillator', pane: true, run: b => oscillator(sub(sma(median(b), 5), sma(median(b), 34))) },
+  ac: { name: 'Accelerator Oscillator', pane: true, run: b => { const a = sub(sma(median(b), 5), sma(median(b), 34)); return oscillator(sub(a, smooth(a, 5))); } },
+  atr: { name: 'ATR (biên độ thực trung bình)', pane: true, run: b => [{ v: atr(b, 14), color: RED }] },
+  chaikinvol: { name: 'Biến động Chaikin', pane: true, run: b => { const e = ema(b.map(x => x.high - x.low), 10); return [{ v: e.map((x, i) => (i < 10 || !e[i - 10] ? null : (x / e[i - 10] - 1) * 100)), color: BLUE }]; } },
+  cmf: { name: 'Dòng tiền Chaikin (CMF)', pane: true, run: b => [{ v: div(sum(flow(b), 20), sum(V(b), 20)), color: GREEN }] },
+  chaikinosc: { name: 'Dao động Chaikin', pane: true, run: b => { const a = cumulate(flow(b)); return [{ v: sub(ema(a, 3), ema(a, 10)), color: BLUE }]; } },
+  adl: { name: 'Tích luỹ/Phân phối (A/D)', pane: true, run: b => [{ v: cumulate(flow(b)), color: BLUE }] },
+  volcc: { name: 'Biến động Close-to-Close', pane: true, run: b => [{ v: annual(logReturns(b), stdev), color: BLUE }] },
+  volzero: { name: 'Biến động không theo xu hướng Close-to-Close', pane: true, run: b => [{ v: annual(logReturns(b), w => Math.sqrt(mean(w.map(x => x * x)))), color: ORANGE }] },
+  volohlc: { name: 'Biến động O-H-L-C', pane: true, run: b => {
+    const gk = b.map(x => 0.5 * Math.log(x.high / x.low) ** 2 - (2 * Math.LN2 - 1) * Math.log(x.close / x.open) ** 2);
+    return [{ v: annual(gk, w => Math.sqrt(Math.max(0, mean(w)))), color: PURPLE }];
+  } },
+  klinger: { name: 'Biến động giá Klinger', pane: true, run: b => {
+    const tp = typical(b), signed = b.map((x, i) => (i && tp[i] >= tp[i - 1] ? x.volume : -x.volume));
+    const k = sub(ema(signed, 34), ema(signed, 55));
+    return [{ v: k, color: BLUE }, { v: expo(k, 13), color: GREEN }];
+  } },
+  smi: { name: 'Chỉ báo / Dao động SMI Ergodic', pane: true, run: b => { const s = smi(b), sig = expo(s, 5); return [{ v: sub(s, sig), bar: true }, { v: s, color: BLUE }, { v: sig, color: ORANGE }]; } },
+  bbw: { name: 'Chỉ báo Bollinger Bands Width', pane: true, run: b => [{ v: div(roll(C(b), 20, stdev), sma(C(b), 20), 4), color: BLUE }] },
+  percentb: { name: 'Bollinger %B', pane: true, run: b => [{ v: zip(sub(C(b), bollinger(C(b), -2)), sub(bollinger(C(b), 2), bollinger(C(b), -2)), (n, d) => (d ? n / d : 0.5)), color: BLUE }] },
+  uo: { name: 'Chỉ báo Dao động cuối cùng UO', pane: true, run: b => {
+    const low = b.map((x, i) => Math.min(x.low, b[i - 1]?.close ?? x.low));
+    const bp = b.map((x, i) => x.close - low[i]), tr = trueRange(b);
+    const avg = (n: number) => div(sum(bp, n), sum(tr, n));
+    const a = avg(7), c = avg(14), d = avg(28);
+    return [{ v: d.map((z, i) => (z == null ? null : (4 * a[i]! + 2 * c[i]! + z) / 7 * 100)), color: RED }];
+  } },
+  cci: { name: 'CCI (chỉ số kênh hàng hoá)', pane: true, run: b => [{ v: roll(typical(b), 20, w => { const m = mean(w), d = mean(w.map(x => Math.abs(x - m))); return d ? (w[w.length - 1] - m) / (0.015 * d) : 0; }), color: BLUE }] },
+  willr: { name: 'Williams %R', pane: true, run: b => [{ v: zip(sub(highest(H(b), 14), C(b)), sub(highest(H(b), 14), lowest(L(b), 14)), (n, d) => (d ? -100 * n / d : -50)), color: PURPLE }] },
+  mfi: { name: 'MFI (chỉ số dòng tiền)', pane: true, run: b => {
+    const tp = typical(b);
+    const side = (s: number) => sum(b.map((x, i) => (i && Math.sign(tp[i] - tp[i - 1]) === s ? tp[i] * x.volume : 0)), 14);
+    return [{ v: zip(side(1), side(-1), (p, n) => (p + n ? 100 * p / (p + n) : 50)), color: PURPLE }];
+  } },
+  roc: { name: 'ROC (tốc độ thay đổi)', pane: true, run: b => [{ v: C(b).map((x, i, a) => (i < 9 ? null : (x / a[i - 9] - 1) * 100)), color: BLUE }] },
+  mom: { name: 'Momentum', pane: true, run: b => [{ v: change(C(b), 10).map((x, i) => (i < 10 ? null : x)), color: BLUE }] },
+  cmo: { name: 'Chande Momentum Oscillator', pane: true, run: b => { const d = change(C(b)); return [{ v: div(sum(d, 9), sum(d.map(Math.abs), 9), 100), color: BLUE }]; } },
+  ppo: { name: 'PPO (dao động giá %)', pane: true, run: b => [{ v: div(sub(ema(C(b), 12), ema(C(b), 26)), ema(C(b), 26), 100), color: BLUE }] },
+  trix: { name: 'TRIX', pane: true, run: b => { const t = ema(ema(ema(C(b).map(Math.log), 18), 18), 18); return [{ v: change(t).map(x => x * 10000), color: RED }]; } },
+  dpo: { name: 'DPO (dao động khử xu hướng)', pane: true, run: b => [{ v: sub(C(b), shift(sma(C(b), 21), 11)), color: GREEN }] },
+  obv: { name: 'OBV', pane: true, run: b => [{ v: obv(b), color: '#2dd4bf' }] },
+  pvt: { name: 'Price Volume Trend', pane: true, run: b => [{ v: cumulate(b.map((x, i) => (i ? (x.close / b[i - 1].close - 1) * x.volume : 0))), color: BLUE }] },
+  force: { name: 'Elder Force Index', pane: true, run: b => [{ v: ema(change(C(b)).map((x, i) => x * b[i].volume), 13), color: RED }] },
+  chop: { name: 'Choppiness Index', pane: true, run: b => [{ v: zip(sum(trueRange(b), 14), sub(highest(H(b), 14), lowest(L(b), 14)), (s, r) => (r ? 100 * Math.log10(s / r) / Math.log10(14) : 0)), color: BLUE }] },
+};

@@ -9,14 +9,14 @@ import {
 } from 'lucide-react';
 import SidePanel from '@/components/chart/SidePanel';
 import DrawingLayer, { type Api, type Drawing, type Tool } from '@/components/chart/DrawingLayer';
-import { bollinger, ema, group, heikin, obv, rsi, sma, stochastic, vwap, type Bar, type Frame, type Values } from '@/components/chart/indicators';
+import { STUDIES, group, heikin, type Bar, type Frame } from '@/components/chart/indicators';
+import IndicatorDialog from '@/components/chart/IndicatorDialog';
 import type { UseWatchlistsReturn } from '@/hooks/useWatchlists';
 import type { StockIndicatorResult } from '@/types';
 
 const RANGES = [['5 Năm', 0], ['1 Năm', 250], ['6 Tháng', 130], ['1 Tháng', 22], ['1 Tuần', 5]] as const;
 const TYPES = { candle: 'Nến', hollow: 'Nến rỗng', heikin: 'Heikin Ashi', bar: 'Thanh OHLC', line: 'Đường', area: 'Vùng', baseline: 'Đường cơ sở' };
-const INDICATORS = { vol: 'Khối lượng', ma20: 'MA 20', ma50: 'MA 50', ma200: 'MA 200', ema9: 'EMA 9', ema21: 'EMA 21', vwap: 'VWAP 20', bb: 'Bollinger', rsi: 'RSI 14', macd: 'MACD', stoch: 'Stochastic', obv: 'OBV' };
-type Ind = keyof typeof INDICATORS;
+type Ind = string;
 const TEMPLATES: [string, Ind[]][] = [['Mặc định', ['vol', 'ma20', 'ma50']], ['Xu hướng dài', ['vol', 'ma50', 'ma200']], ['Động lượng', ['vol', 'ema9', 'ema21', 'rsi', 'macd']], ['Dao động', ['bb', 'stoch', 'vol']], ['Chỉ nến', []]];
 const GROUPS: { title: string; items: [Tool, string, typeof Minus][] }[] = [
   { title: 'Con trỏ', items: [['cursor', 'Chữ thập', Crosshair], ['eraser', 'Tẩy (bấm vào hình)', Eraser]] },
@@ -68,6 +68,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
   const [drawings, setDrawings] = useState(loadDrawings);
   const [redo, setRedo] = useState<Drawing[]>([]);
   const [menu, setMenu] = useState('');
+  const [picking, setPicking] = useState(false);
   const [corp, setCorp] = useState({ symbol: '', name: '', board: '' });
   const [hover, setHover] = useState<Bar | null>(null);
   const [now, setNow] = useState('');
@@ -113,33 +114,26 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
     main.setData(list.map(b => ({ time: at(b), open: b.open, high: b.high, low: b.low, close: b.close, value: b.close })));
 
     const quiet = { lineWidth: 1 as const, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
-    const line = (values: Values, color: string, pane = 0) => chart.addSeries(LineSeries, { ...quiet, color, ...(pane === 0 && { priceFormat }) }, pane)
-      .setData(values.flatMap((v, i) => (v == null ? [] : [{ time: at(list[i]), value: v }])));
-    const has = (k: Ind) => inds.includes(k);
-    const closes = raw.map(b => b.close);
-    if (has('vol')) {
+    if (inds.includes('vol')) {
       const vol = chart.addSeries(HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
       vol.setData(raw.map(b => ({ time: at(b), value: b.volume, color: b.close >= b.open ? '#08998180' : '#f2364580' })));
       chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
     }
-    if (has('ma20')) line(sma(closes, 20), '#f59e0b');
-    if (has('ma50')) line(sma(closes, 50), '#38bdf8');
-    if (has('ma200')) line(sma(closes, 200), '#f472b6');
-    if (has('ema9')) line(ema(closes, 9), '#a3e635');
-    if (has('ema21')) line(ema(closes, 21), '#fb923c');
-    if (has('vwap')) line(vwap(raw), '#2dd4bf');
-    if (has('bb')) { line(bollinger(closes, 2), '#64748b'); line(bollinger(closes, -2), '#64748b'); }
     let pane = 1;
-    if (has('rsi')) line(rsi(closes), '#c084fc', pane++);
-    if (has('macd')) {
-      const slow = ema(closes, 26), macd = ema(closes, 12).map((v, i) => v - slow[i]);
-      line(macd, '#38bdf8', pane); line(ema(macd, 9), '#f59e0b', pane++);
+    for (const id of inds) {
+      const study = STUDIES[id];
+      const plots = study?.run(raw) ?? [];
+      if (!plots.length) continue;
+      const where = study.pane ? pane++ : 0;
+      const format = where === 0 ? { priceFormat } : {};
+      for (const p of plots) {
+        const points = p.v.flatMap((v, i) => (v == null || !Number.isFinite(v) ? [] : [{ time: at(list[i]), value: v, ...(p.bar && { color: v >= 0 ? '#08998199' : '#f2364599' }) }]));
+        const series = p.bar
+          ? chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, where)
+          : chart.addSeries(LineSeries, { ...quiet, ...format, color: p.color, ...(p.dots && { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 1.5 }) }, where);
+        series.setData(points);
+      }
     }
-    if (has('stoch')) {
-      const k = stochastic(raw);
-      line(k, '#38bdf8', pane); line(sma(k.map(v => v ?? 50), 3), '#f59e0b', pane++);
-    }
-    if (has('obv')) line(obv(raw), '#2dd4bf', pane++);
     if (compare) {
       // lấy giá đóng cửa mới nhất của mã so sánh tính đến hết mỗi nến
       let j = 0;
@@ -244,7 +238,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
   );
 
   return (
-    <div ref={root} className="grid h-full gap-1 bg-[#0c0e15] lg:grid-cols-[minmax(0,1fr)_clamp(360px,29vw,560px)] lg:grid-rows-[minmax(0,1fr)]">
+    <div ref={root} className="relative grid h-full gap-1 bg-[#0c0e15] lg:grid-cols-[minmax(0,1fr)_clamp(360px,29vw,560px)] lg:grid-rows-[minmax(0,1fr)]">
       <section className="flex h-[80dvh] min-h-0 flex-col rounded-lg border border-violet-400/60 bg-[#171b26] lg:h-full">
         <div className="flex items-center gap-1 rounded-t-lg bg-[#222644] px-2 py-1.5">
           {tabs.map(t => (
@@ -269,11 +263,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
             {(Object.keys(TYPES) as (keyof typeof TYPES)[]).map(k => <button key={k} className={item(type === k)} onClick={() => { set({ type: k }); setMenu(''); }}>{TYPES[k]}</button>)}
           </div>)}
           <Sep />
-          {drop('ind', <><span className="italic">ƒx</span>Các chỉ báo</>, 'Các chỉ báo', <div className={`${pop} left-0 top-full mt-1`}>
-            {(Object.keys(INDICATORS) as Ind[]).map(k => (
-              <label key={k} className={item()}><input type="checkbox" checked={inds.includes(k)} onChange={() => set({ inds: inds.includes(k) ? inds.filter(x => x !== k) : [...inds, k] })} />{INDICATORS[k]}</label>
-            ))}
-          </div>)}
+          <button onClick={() => { setMenu(''); setTool('cursor'); setPicking(true); }} aria-expanded={picking} className={btn(picking)}><span className="italic">ƒx</span>Các chỉ báo</button>
           {drop('tpl', <><LayoutTemplate size={14} />Mẫu chỉ báo</>, 'Mẫu chỉ báo', <div className={`${pop} left-0 top-full mt-1`}>
             {[...TEMPLATES, ...(mine ? [['Mẫu của tôi', mine] as [string, Ind[]]] : [])].map(([name, list]) => <button key={name} className={item()} onClick={() => { set({ inds: list }); setMenu(''); }}>{name}</button>)}
             <button className={`${item()} border-t border-slate-700`} onClick={() => { setMine(inds); save('prochart:template', inds); setMenu(''); }}><Save size={14} />Lưu thành mẫu của tôi</button>
@@ -340,7 +330,14 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
                 </span>}
               </p>
               {inds.includes('vol') && shown && <p>Khối lượng <span style={{ color: change >= 0 ? '#089981' : '#f23645' }}>{short(shown.volume)}</span></p>}
-              <p className="text-xs text-slate-400">{inds.filter(k => k !== 'vol').map(k => INDICATORS[k]).join(' · ')}{compare && ` · so với ${compare.symbol}`}</p>
+              <div className="flex max-w-xl flex-wrap gap-1 text-xs text-slate-300">
+                {inds.filter(k => k !== 'vol' && STUDIES[k]).map(k => (
+                  <span key={k} className="pointer-events-auto flex items-center gap-1 rounded bg-slate-800/80 px-1.5">
+                    {STUDIES[k].name}<button onClick={() => set({ inds: inds.filter(x => x !== k) })} aria-label={`Gỡ ${STUDIES[k].name}`}><X size={11} /></button>
+                  </span>
+                ))}
+                {compare && <span className="px-1.5">so với {compare.symbol}</span>}
+              </div>
             </div>
             {watermark && <p className="pointer-events-none absolute inset-0 z-[1] grid place-content-center text-7xl font-black text-white/5">{symbol}</p>}
             {!own.length && <p className="absolute inset-0 grid place-content-center text-sm text-slate-400">{bars.symbol === symbol && bars.error ? `Không tải được biểu đồ ${symbol}.` : 'Đang tải biểu đồ...'}</p>}
@@ -358,6 +355,9 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
           <button onClick={() => api.current?.chart.priceScale('right').applyOptions({ autoScale: true })} className={`${btn()} !text-blue-500`}>tự động</button>
         </div>
       </section>
+
+      {picking && <IndicatorDialog active={inds} onClose={() => setPicking(false)} onClear={() => set({ inds: [] })}
+        onToggle={id => set({ inds: inds.includes(id) ? inds.filter(x => x !== id) : [...inds, id] })} />}
 
       <SidePanel symbol={symbol} data={data} wl={wl} onOpen={open} onInfo={setCorp} />
     </div>

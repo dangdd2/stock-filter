@@ -51,7 +51,7 @@ export default function OpportunityCard({ data, onOpen }: Props) {
                   <tr key={o.ticker} onClick={() => onOpen(o.ticker)} className="border-t border-slate-700 cursor-pointer hover:bg-slate-700/50">
                     <td className="px-2 py-1.5"><button className="font-bold text-violet-300">{o.ticker}</button></td>
                     <td className={`px-2 ${STAGE[o.status]![1]}`}>{STAGE[o.status]![0]}</td>
-                    <td className="px-2"><span className="flex items-center gap-1.5"><SetupIcon type={o.type} />{SETUPS[o.type]}</span></td>
+                    <td className="px-2"><span className="flex items-center gap-1.5" title={SETUPS[o.type]}><SetupIcon type={o.type} /><span className="sr-only 2xl:not-sr-only">{SETUPS[o.type]}</span></span></td>
                     <td className="px-2 text-right font-semibold text-emerald-400">{gain(o.remainPct)}</td>
                   </tr>
                 ))}

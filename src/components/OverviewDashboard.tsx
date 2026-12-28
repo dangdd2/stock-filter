@@ -47,8 +47,8 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
   ];
 
   return (
-    <div className="grid gap-3 items-start xl:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_360px]">
-      <div className="flex min-w-0 flex-col gap-3 max-h-[calc(100dvh-6rem)] xl:sticky xl:top-20">
+    <div className="grid gap-3 items-start xl:min-h-0 xl:flex-1 xl:items-stretch xl:grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(270px,360px)]">
+      <div className="flex min-w-0 flex-col gap-3 xl:min-h-0">
         <div role="tablist" className="flex gap-1 rounded-xl border border-slate-700 bg-slate-800 p-1">
           {AREAS.map(([id, label]) => (
             <button key={id} role="tab" aria-selected={area === id} onClick={() => setArea(id)}
@@ -69,18 +69,20 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
         </div>
       </div>
 
-      <div className="space-y-3 min-w-0">
+      <div className="flex min-w-0 flex-col gap-3 xl:min-h-0 xl:overflow-y-auto">
         <OpportunityCard data={data} onOpen={onOpenOpportunity} />
-        <section className={card}>
+        <section className={`${card} flex flex-col xl:min-h-[24rem] xl:flex-1`}>
           <div role="tablist" className="flex gap-1 mb-3">
             {TABS.map(([id, label]) => (
               <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
                 className={`rounded-md px-3 py-1.5 text-sm font-semibold ${tab === id ? 'bg-slate-700' : 'text-slate-400'}`}>{label}</button>
             ))}
           </div>
+          {/* chỉ phần nội dung cuộn, thanh tab đứng yên */}
+          <div key={tab} className="min-h-0 flex-1 xl:overflow-y-auto">
           {tab === 'heatmap' && (
-            <div className="overflow-x-auto">
-              <div className="relative h-[620px] min-w-[480px]">
+            <div className="h-full overflow-x-auto">
+              <div className="relative h-[620px] min-w-[480px] xl:h-full xl:min-h-[18rem]">
                 {layout(sectors, { x: 0, y: 0, w: 100, h: 100 }).map(({ s, ...area }) => (
                   <div key={s.name} className="absolute flex flex-col overflow-hidden border-2 border-slate-800"
                     style={{ left: `${area.x}%`, top: `${area.y}%`, width: `${area.w}%`, height: `${area.h}%` }}>
@@ -132,10 +134,11 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
               ))}
             </div>
           )}
+          </div>
         </section>
       </div>
 
-      <aside className="space-y-3 min-w-0 xl:col-span-2 2xl:col-span-1">
+      <aside className="space-y-3 min-w-0 xl:min-h-0 xl:overflow-y-auto">
         <MarketPulse data={data} sectors={sectors} onTickerClick={onTickerClick} />
         <section className={card}>
           <h2 className="font-bold mb-2">Mã có tín hiệu kỹ thuật</h2>

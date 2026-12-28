@@ -25,7 +25,7 @@ export default function AiNewsPanel({ tickers, mine, onTickerClick }: Props) {
       </div>
       {!data && <p role="status" className="text-sm text-slate-400">{failed ? 'Không tải được tin.' : 'Đang tải và tóm tắt tin...'}</p>}
       {data && !items.length && <p className="text-sm text-slate-400">Không có tin nào khớp.</p>}
-      <div className="max-h-[620px] overflow-y-auto">
+      <div className="max-h-[620px] overflow-y-auto xl:max-h-none xl:overflow-visible">
         {items.map(a => (
           <article key={a.id} className="border-t border-slate-700 py-3">
             <p className="text-xs text-slate-400"><b className="text-violet-300">{new Date(a.publishedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</b> {a.relativeTime}, {a.sourceName}{a.ai && ', AI tóm tắt'}</p>

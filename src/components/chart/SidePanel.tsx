@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useState } from 'react';
+import { Info, NotebookPen, Star } from 'lucide-react';
+import WatchlistTab from '@/components/chart/WatchlistTab';
 import { tone } from '@/lib/treemap';
+import type { UseWatchlistsReturn } from '@/hooks/useWatchlists';
 import type { StockIndicatorResult } from '@/types';
 
 type Level = { price: number; volume: number };
@@ -17,7 +20,7 @@ const num = (v: number, d = 2) => v.toLocaleString('en-US', { maximumFractionDig
 const px = (v: number) => (v ? (v >= 1000 ? v / 1000 : v).toFixed(2) : '—');
 const clock = (t: number) => new Date(t * 1000).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 const TABS = ['Thông tin', 'Sổ lệnh', 'Cung cầu', 'Bài viết'] as const;
-const RAIL = ['Thông tin', 'Watchlist', 'Ghi chú'] as const;
+const RAIL = [['Thông tin', Info], ['Watchlist', Star], ['Ghi chú', NotebookPen]] as const;
 const GREEN = '#10b981', RED = '#f43f5e';
 
 const Row = ({ k, children }: { k: string; children: React.ReactNode }) => (
@@ -80,10 +83,10 @@ function SupplyDemand({ ticks }: { ticks: Tick[] }) {
   );
 }
 
-interface Props { symbol: string; data: StockIndicatorResult[]; watchlist: string[]; onOpen: (t: string) => void }
+interface Props { symbol: string; data: StockIndicatorResult[]; wl: UseWatchlistsReturn; onOpen: (t: string) => void }
 
-export default function SidePanel({ symbol, data, watchlist, onOpen }: Props) {
-  const [rail, setRail] = useState<(typeof RAIL)[number]>('Thông tin');
+export default function SidePanel({ symbol, data, wl, onOpen }: Props) {
+  const [rail, setRail] = useState<(typeof RAIL)[number][0]>('Thông tin');
   const [tab, setTab] = useState<(typeof TABS)[number]>('Thông tin');
   const [sub, setSub] = useState<'all' | 'foreign'>('all');
   const [state, setState] = useState<{ symbol: string; board?: Board; news?: News[] | null }>({ symbol: '' });
@@ -120,27 +123,20 @@ export default function SidePanel({ symbol, data, watchlist, onOpen }: Props) {
   return (
     <aside className="flex h-[calc(100dvh-7rem)] min-h-[480px] overflow-hidden rounded-xl border border-slate-700 bg-slate-800">
       <div className="flex min-w-0 flex-1 flex-col p-3">
-        <div className="flex justify-between gap-2">
+        {rail !== 'Watchlist' && <div className="flex justify-between gap-2">
           <div className="min-w-0">
             <p className="truncate font-bold">{q?.name || symbol}</p>
             <p className="text-sm font-bold text-violet-400">{q?.board ? `${q.board}: ` : ''}{symbol}</p>
           </div>
           <p className="text-right font-bold tabular-nums" style={{ color: tone(pct) }}>{px(price)}<span className="block text-xs">{diff > 0 ? '+' : ''}{num(price >= 1000 ? diff / 1000 : diff)} ({num(pct)}%)</span></p>
-        </div>
+        </div>}
 
         {rail === 'Thông tin' && <div className="my-2 grid grid-cols-4 gap-1">
           {TABS.map(t => <button key={t} onClick={() => setTab(t)} className={`rounded py-1.5 text-xs font-bold ${tab === t ? 'bg-slate-700 text-violet-300' : 'bg-slate-900/50'}`}>{t}</button>)}
         </div>}
 
         <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-          {rail === 'Watchlist' && watchlist.map(t => {
-            const d = data.find(x => x.ticker === t);
-            return (
-              <button key={t} onClick={() => onOpen(t)} className="flex w-full justify-between border-b border-slate-700 py-1.5 text-sm hover:bg-slate-700">
-                <b>{t}</b><span style={{ color: tone(d?.changePct ?? 0) }}>{d ? `${px(d.price)} (${num(d.changePct ?? 0)}%)` : '—'}</span>
-              </button>
-            );
-          })}
+          {rail === 'Watchlist' && <WatchlistTab wl={wl} data={data} symbol={symbol} onOpen={onOpen} />}
           {rail === 'Ghi chú' && <textarea value={noteText} aria-label={`Ghi chú ${symbol}`} placeholder={`Ghi chú cho ${symbol}, lưu trên trình duyệt này`}
             onChange={e => { setNote({ symbol, text: e.target.value }); try { localStorage.setItem(`note:${symbol}`, e.target.value); } catch { /* bộ nhớ bị chặn */ } }}
             className="mt-3 h-64 w-full rounded-lg bg-slate-900 p-2 text-sm" />}
@@ -213,8 +209,14 @@ export default function SidePanel({ symbol, data, watchlist, onOpen }: Props) {
           )) : <Empty text={cur.news === undefined ? 'Đang tải...' : cur.news ? 'Chưa có bài viết.' : 'Không lấy được bài viết.'} />)}
         </div>
       </div>
-      <nav className="flex w-7 flex-col gap-1 bg-violet-950/60 py-1">
-        {RAIL.map(r => <button key={r} onClick={() => setRail(r)} className={`rounded-l py-3 text-xs font-bold [writing-mode:vertical-rl] ${rail === r ? 'bg-violet-600 text-white' : 'text-violet-200'}`}>{r}</button>)}
+      <nav aria-label="Chuyển bảng" className="flex w-11 shrink-0 flex-col gap-2 border-l border-violet-500/30 bg-gradient-to-b from-violet-950/70 to-slate-900 p-1">
+        {RAIL.map(([r, Icon]) => (
+          <button key={r} onClick={() => setRail(r)} aria-pressed={rail === r}
+            className={`flex flex-col items-center gap-2 rounded-xl py-3 text-xs font-bold tracking-wide transition ${rail === r ? 'bg-gradient-to-b from-violet-500 to-fuchsia-600 text-white shadow-[0_0_14px_-2px_#a855f7]' : 'bg-white/5 text-violet-200/80 hover:bg-white/10'}`}>
+            <Icon size={15} />
+            <span className="rotate-180 [writing-mode:vertical-rl]">{r}</span>
+          </button>
+        ))}
       </nav>
     </aside>
   );

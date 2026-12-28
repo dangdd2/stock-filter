@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CandlestickSeries, AreaSeries, HistogramSeries, LineSeries, PriceScaleMode, createChart, type IChartApi, type ISeriesApi, type UTCTimestamp } from 'lightweight-charts';
 import { Camera, Crosshair, Eye, EyeOff, Maximize, Minus, Plus, Redo2, Trash2, TrendingUp, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import SidePanel from '@/components/chart/SidePanel';
+import type { UseWatchlistsReturn } from '@/hooks/useWatchlists';
 import type { StockIndicatorResult } from '@/types';
 
 type Bar = { time: number; open: number; high: number; low: number; close: number; volume: number };
@@ -37,8 +38,8 @@ const sma = (bars: Bar[], n: number) => bars.slice(n - 1).map((b, i) => ({
 
 const btn = (on = false) => `rounded-md px-2 py-1 text-xs font-semibold ${on ? 'bg-violet-600 text-white' : 'text-slate-400 hover:bg-slate-700'}`;
 
-export default function ProChart({ data, watchlist }: { data: StockIndicatorResult[]; watchlist: string[] }) {
-  const [tabs, setTabs] = useState<string[]>(() => load('prochart:tabs', [watchlist[0] ?? 'VCB']));
+export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; wl: UseWatchlistsReturn }) {
+  const [tabs, setTabs] = useState<string[]>(() => load('prochart:tabs', [wl.activeWatchlist?.tickers[0] ?? 'VCB']));
   const [symbol, setSymbol] = useState(() => tabs[0] ?? 'VCB');
   const [query, setQuery] = useState('');
   const [bars, setBars] = useState<{ symbol: string; list: Bar[]; error?: boolean }>({ symbol: '', list: [] });
@@ -262,7 +263,7 @@ export default function ProChart({ data, watchlist }: { data: StockIndicatorResu
         </div>
       </section>
 
-      <SidePanel symbol={symbol} data={data} watchlist={watchlist} onOpen={open} />
+      <SidePanel symbol={symbol} data={data} wl={wl} onOpen={open} />
     </div>
   );
 }

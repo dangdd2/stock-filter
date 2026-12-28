@@ -162,7 +162,7 @@ export default function Home() {
 
         {activeTab === 'ranking' && <RankingBoard data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} lastUpdated={viewUpdated} focus={rankFocus} />}
         {activeTab === 'macro' && <MacroBoard />}
-        {activeTab === 'chart' && <ProChart data={allData} watchlist={wl.activeWatchlist?.tickers ?? []} />}
+        {activeTab === 'chart' && <ProChart data={allData} wl={wl} />}
         {activeTab === 'gold' && <GoldBoard />}
         {activeTab === 'events' && <CompanyEventsPanel />}
         {activeTab === 'opportunity' && <OpportunityPanel key={oppFocus?.nonce ?? 0} initialQuery={oppFocus?.ticker} data={allData} onTickerClick={onWatchlistTickerClick} />}

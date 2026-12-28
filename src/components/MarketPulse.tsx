@@ -16,7 +16,9 @@ function Gauge({ title, ratio, value, note, color }: { title: string; ratio: num
     <div className="text-center">
       <p className="text-sm font-semibold">{title}</p>
       <svg viewBox="0 0 100 58" className="w-full" aria-hidden="true">
+        <g style={{ filter: `drop-shadow(0 0 3px ${color})` }}>
         {COLORS.map((c, i) => <path key={c} d="M8 52 A42 42 0 0 1 92 52" fill="none" stroke={c} strokeWidth="9" pathLength="100" strokeDasharray="19 100" strokeDashoffset={-i * 20} />)}
+        </g>
         <path d="M17 52 L27 48 L27 56 Z" fill="#fff" transform={`rotate(${Math.min(1, Math.max(0, ratio)) * 180} 50 52)`} />
         <text x="50" y="52" textAnchor="middle" fontSize="15" fontWeight="700" fill="currentColor">{value}</text>
       </svg>
@@ -75,7 +77,7 @@ export default function MarketPulse({ data, sectors, onTickerClick }: Props) {
         <div className="grid grid-cols-3 gap-2">
           <div className="text-center">
             <p className="text-sm font-semibold">Xu hướng</p>
-            <p className="text-4xl leading-relaxed" aria-hidden="true">{up > down ? '🐂' : down > up ? '🐻' : '⚖️'}</p>
+            <p className="text-5xl leading-snug" aria-hidden="true" style={up === down ? undefined : { filter: `grayscale(1) sepia(1) saturate(8) hue-rotate(${up > down ? '90deg' : '-50deg'}) drop-shadow(0 0 8px ${tone(up - down)})` }}>{up > down ? '🐂' : down > up ? '🐻' : '⚖️'}</p>
             <p className="font-bold" style={{ color: tone(up - down) }}>{up > down ? 'TĂNG' : down > up ? 'GIẢM' : 'ĐI NGANG'}</p>
           </div>
           <Gauge title="Tâm lý" ratio={mood / 100} value={String(mood)} note={moodNote} color={tone(mood - 50)} />

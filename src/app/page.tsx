@@ -35,10 +35,11 @@ import ChatbotWidget              from '@/components/ChatbotWidget';
 import MacroBoard                from '@/components/MacroBoard';
 import GoldBoard                 from '@/components/GoldBoard';
 import RankingBoard              from '@/components/RankingBoard';
+import ProChart                  from '@/components/ProChart';
 import { BarChart2, X } from 'lucide-react';
 
 // Các tab đọc dữ liệu cả rổ (allData): Refresh / tự làm mới phải tải lại cả rổ, không chỉ watchlist đang chọn
-const MASTER_TABS: ActiveTab[] = ['ranking', 'sentiment', 'multicharts', 'screener', 'overview', 'opportunity', 'strength'];
+const MASTER_TABS: ActiveTab[] = ['ranking', 'sentiment', 'multicharts', 'screener', 'overview', 'opportunity', 'strength', 'chart'];
 
 export default function Home() {
   const wl = useWatchlists();
@@ -161,6 +162,7 @@ export default function Home() {
 
         {activeTab === 'ranking' && <RankingBoard data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} lastUpdated={viewUpdated} focus={rankFocus} />}
         {activeTab === 'macro' && <MacroBoard />}
+        {activeTab === 'chart' && <ProChart data={allData} watchlist={wl.activeWatchlist?.tickers ?? []} />}
         {activeTab === 'gold' && <GoldBoard />}
         {activeTab === 'events' && <CompanyEventsPanel />}
         {activeTab === 'opportunity' && <OpportunityPanel key={oppFocus?.nonce ?? 0} initialQuery={oppFocus?.ticker} data={allData} onTickerClick={onWatchlistTickerClick} />}

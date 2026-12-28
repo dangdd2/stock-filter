@@ -1,69 +1,83 @@
 "use client";
 
 import { useEffect, useRef, useState } from 'react';
-import { CandlestickSeries, AreaSeries, HistogramSeries, LineSeries, PriceScaleMode, createChart, type IChartApi, type ISeriesApi, type UTCTimestamp } from 'lightweight-charts';
-import { Camera, Crosshair, Eye, EyeOff, Maximize, Minus, Plus, Redo2, Trash2, TrendingUp, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { AreaSeries, BarSeries, BaselineSeries, CandlestickSeries, HistogramSeries, LineSeries, PriceScaleMode, createChart, type UTCTimestamp } from 'lightweight-charts';
+import {
+  ArrowUpRight, Brush, Camera, Crosshair, Eraser, Eye, EyeOff, GitCommitVertical, Layers, LayoutTemplate, Lock, Magnet, Maximize, Minus, MoveDiagonal,
+  PencilLine, Plus, PlusCircle, Redo2, Ruler, Save, Search, Settings, Smile, Square, Trash2, TrendingDown, TrendingUp, Type, Undo2, Unlock, Waypoints, X, ZoomIn, ZoomOut,
+  AlignJustify, Spline, Rows3,
+} from 'lucide-react';
 import SidePanel from '@/components/chart/SidePanel';
+import DrawingLayer, { type Api, type Drawing, type Tool } from '@/components/chart/DrawingLayer';
+import { bollinger, ema, group, heikin, obv, rsi, sma, stochastic, vwap, type Bar, type Frame, type Values } from '@/components/chart/indicators';
 import type { UseWatchlistsReturn } from '@/hooks/useWatchlists';
 import type { StockIndicatorResult } from '@/types';
 
-type Bar = { time: number; open: number; high: number; low: number; close: number; volume: number };
-type Point = { time: number; price: number };
-type Line = [Point] | [Point, Point]; // 1 điểm: đường ngang, 2 điểm: đường xu hướng
+const RANGES = [['5 Năm', 0], ['1 Năm', 250], ['6 Tháng', 130], ['3 Tháng', 66], ['1 Tháng', 22], ['1 Tuần', 5]] as const;
+const TYPES = { candle: 'Nến', hollow: 'Nến rỗng', heikin: 'Heikin Ashi', bar: 'Thanh OHLC', line: 'Đường', area: 'Vùng', baseline: 'Đường cơ sở' };
+const INDICATORS = { vol: 'Khối lượng', ma20: 'MA 20', ma50: 'MA 50', ma200: 'MA 200', ema9: 'EMA 9', ema21: 'EMA 21', vwap: 'VWAP 20', bb: 'Bollinger', rsi: 'RSI 14', macd: 'MACD', stoch: 'Stochastic', obv: 'OBV' };
+type Ind = keyof typeof INDICATORS;
+const TEMPLATES: [string, Ind[]][] = [['Mặc định', ['vol', 'ma20', 'ma50']], ['Xu hướng dài', ['vol', 'ma50', 'ma200']], ['Động lượng', ['vol', 'ema9', 'ema21', 'rsi', 'macd']], ['Dao động', ['bb', 'stoch', 'vol']], ['Chỉ nến', []]];
+const GROUPS: { title: string; items: [Tool, string, typeof Minus][] }[] = [
+  { title: 'Con trỏ', items: [['cursor', 'Chữ thập', Crosshair], ['eraser', 'Tẩy (bấm vào hình)', Eraser]] },
+  { title: 'Đường', items: [['trend', 'Đường xu hướng', TrendingUp], ['ray', 'Tia', ArrowUpRight], ['extended', 'Đường kéo dài', MoveDiagonal], ['hline', 'Đường ngang', Minus], ['vline', 'Đường dọc', GitCommitVertical], ['channel', 'Kênh song song (3 điểm)', Rows3]] },
+  { title: 'Fibonacci', items: [['fib', 'Fibonacci thoái lui', AlignJustify]] },
+  { title: 'Mô hình', items: [['xabcd', 'XABCD (5 điểm)', Waypoints]] },
+  { title: 'Vị thế', items: [['long', 'Vị thế mua', TrendingUp], ['short', 'Vị thế bán', TrendingDown]] },
+  { title: 'Hình vẽ', items: [['brush', 'Cọ vẽ tay', Brush], ['rect', 'Hình chữ nhật', Square]] },
+  { title: 'Chữ', items: [['text', 'Ghi chữ', Type]] },
+];
+const EMOJIS = ['🚀', '🔥', '⭐', '✅', '❌', '⚠️', '🐂', '🐻', '⬆️', '⬇️'];
+const DEFAULTS = { frame: 'D' as Frame, type: 'candle' as keyof typeof TYPES, inds: TEMPLATES[0][1], grid: true, watermark: false };
 
-const RANGES = [['5 Năm', 0], ['1 Năm', 250], ['6 Tháng', 130], ['1 Tháng', 22], ['1 Tuần', 5]] as const;
 const num = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 const load = <T,>(key: string, def: T): T => {
   try { return JSON.parse(localStorage.getItem(key) ?? '') as T; } catch { return def; }
 };
 const save = (key: string, v: unknown) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* bộ nhớ bị chặn */ } };
 
-/** Gộp nến ngày thành nến tuần (bắt đầu thứ Hai) hoặc tháng. */
-function group(bars: Bar[], frame: 'D' | 'W' | 'M') {
-  if (frame === 'D') return bars;
-  const out = new Map<string, Bar>();
-  for (const b of bars) {
-    const d = new Date(b.time * 1000);
-    const key = frame === 'M' ? `${d.getUTCFullYear()}-${d.getUTCMonth()}` : String(Math.floor((b.time / 86400 + 3) / 7));
-    const g = out.get(key);
-    if (!g) out.set(key, { ...b });
-    else Object.assign(g, { high: Math.max(g.high, b.high), low: Math.min(g.low, b.low), close: b.close, volume: g.volume + b.volume });
-  }
-  return [...out.values()];
-}
+/** Hình vẽ của bản trước: mỗi đường là 1 hoặc 2 điểm. */
+const loadDrawings = (): Record<string, Drawing[]> => load('prochart:draw', Object.fromEntries(
+  Object.entries(load<Record<string, Drawing['pts'][]>>('prochart:lines', {}))
+    .map(([k, lines]) => [k, lines.map((pts, i): Drawing => ({ id: i + 1, kind: pts.length === 1 ? 'hline' : 'trend', pts }))])));
 
-const sma = (bars: Bar[], n: number) => bars.slice(n - 1).map((b, i) => ({
-  time: b.time as UTCTimestamp, value: bars.slice(i, i + n).reduce((s, x) => s + x.close, 0) / n,
-}));
-
-const btn = (on = false) => `rounded-md px-2 py-1 text-xs font-semibold ${on ? 'bg-violet-600 text-white' : 'text-slate-400 hover:bg-slate-700'}`;
+const btn = (on = false) => `flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold ${on ? 'bg-violet-600 text-white' : 'text-slate-300 hover:bg-slate-700'}`;
+const item = (on = false) => `flex w-full items-center gap-2 whitespace-nowrap rounded px-2 py-1.5 text-left text-sm ${on ? 'bg-violet-600 text-white' : 'hover:bg-slate-700'}`;
+const pop = 'absolute z-30 max-h-72 min-w-44 overflow-y-auto rounded-lg border border-slate-700 bg-slate-800 p-1 shadow-xl';
+const Sep = () => <span className="mx-0.5 h-5 w-px bg-slate-700" />;
 
 export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; wl: UseWatchlistsReturn }) {
   const [tabs, setTabs] = useState<string[]>(() => load('prochart:tabs', [wl.activeWatchlist?.tickers[0] ?? 'VCB']));
   const [symbol, setSymbol] = useState(() => tabs[0] ?? 'VCB');
-  const [query, setQuery] = useState('');
+  const [layout, setLayout] = useState(() => ({ ...DEFAULTS, ...load<Partial<typeof DEFAULTS>>('prochart:layout', {}) }));
+  const [mine, setMine] = useState<Ind[] | null>(() => load('prochart:template', null));
+  const [saved, setSaved] = useState(false);
   const [bars, setBars] = useState<{ symbol: string; list: Bar[]; error?: boolean }>({ symbol: '', list: [] });
-  const [frame, setFrame] = useState<'D' | 'W' | 'M'>('D');
-  const [area, setArea] = useState(false);
+  const [compare, setCompare] = useState<{ symbol: string; list: Bar[] } | null>(null);
+  const [percent, setPercent] = useState(false);
   const [log, setLog] = useState(false);
   const [range, setRange] = useState(130);
-  const [tool, setTool] = useState<'none' | 'h' | 'trend'>('none');
-  const [start, setStart] = useState<Point | null>(null);
-  const [drawings, setDrawings] = useState<Record<string, Line[]>>(() => load('prochart:lines', {}));
-  const [redo, setRedo] = useState<Line[]>([]);
-  const [shown_, setShown] = useState({ ma20: true, ma50: true, bb: false, rsi: false, macd: false });
-  const [percent, setPercent] = useState(false);
-  const [visible, setVisible] = useState(true);
-  const [now, setNow] = useState('');
-  const api = useRef<{ chart: IChartApi; main: ISeriesApi<'Area'> | ISeriesApi<'Candlestick'>; list: Bar[] } | null>(null);
+  const [tool, setTool] = useState<Tool>('cursor');
+  const [picked, setPicked] = useState<Record<string, Tool>>({});
+  const [emoji, setEmoji] = useState(EMOJIS[0]);
+  const [magnet, setMagnet] = useState(false);
+  const [keep, setKeep] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [drawings, setDrawings] = useState(loadDrawings);
+  const [redo, setRedo] = useState<Drawing[]>([]);
+  const [menu, setMenu] = useState('');
   const [hover, setHover] = useState<Bar | null>(null);
+  const [now, setNow] = useState('');
   const box = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
-  const shot = useRef<() => void>(() => {});
-  const click = useRef<(p: Point) => void>(() => {});
+  const area = useRef<HTMLDivElement>(null);
+  const api = useRef<Api | null>(null);
+  const { frame, type, inds, grid, watermark } = layout;
+  const set = (p: Partial<typeof DEFAULTS>) => { setLayout(l => ({ ...l, ...p })); setSaved(false); };
 
   useEffect(() => { save('prochart:tabs', tabs); }, [tabs]);
-  useEffect(() => { save('prochart:lines', drawings); }, [drawings]);
+  useEffect(() => { save('prochart:draw', drawings); }, [drawings]);
   useEffect(() => {
     let alive = true;
     fetch(`/api/chart/${symbol}?range=5y`)
@@ -74,94 +88,71 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
   }, [symbol]);
 
   useEffect(() => {
-    click.current = p => {
-      if (tool === 'none') return;
-      if (tool === 'trend' && !start) { setStart(p); return; }
-      if (start && start.time === p.time) return;
-      const line: Line = tool === 'h' ? [p] : [start!, p].sort((a, b) => a.time - b.time) as [Point, Point];
-      setDrawings(d => ({ ...d, [symbol]: [...(d[symbol] ?? []), line] }));
-      setRedo([]); setStart(null); setTool('none');
-    };
-  });
-
-  const lines = drawings[symbol];
-  useEffect(() => {
     if (!box.current || bars.symbol !== symbol || !bars.list.length) return;
-    const list = group(bars.list, frame);
+    const raw = group(bars.list, frame);
+    const list = type === 'heikin' ? heikin(raw) : raw;
+    const lines = grid ? '#1e293b' : 'transparent';
     const chart = createChart(box.current, {
       autoSize: true,
       layout: { background: { color: '#0f172a' }, textColor: '#94a3b8' },
-      grid: { vertLines: { color: '#1e293b' }, horzLines: { color: '#1e293b' } },
-      rightPriceScale: { mode: percent ? PriceScaleMode.Percentage : log ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal },
+      grid: { vertLines: { color: lines }, horzLines: { color: lines } },
+      rightPriceScale: { mode: percent || compare ? PriceScaleMode.Percentage : log ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal },
     });
     const at = (b: Bar) => b.time as UTCTimestamp;
-    const main = area
-      ? chart.addSeries(AreaSeries, { lineColor: '#a855f7', topColor: '#a855f766', bottomColor: '#a855f700' })
-      : chart.addSeries(CandlestickSeries, { upColor: '#10b981', downColor: '#f43f5e', wickUpColor: '#10b981', wickDownColor: '#f43f5e', borderVisible: false });
+    const up = '#10b981', downColor = '#f43f5e';
+    const candle = { upColor: type === 'hollow' ? 'transparent' : up, downColor, wickUpColor: up, wickDownColor: downColor, borderUpColor: up, borderDownColor: downColor, borderVisible: type === 'hollow' };
+    const main: Api['main'] = type === 'bar' ? chart.addSeries(BarSeries, { upColor: up, downColor })
+      : type === 'line' ? chart.addSeries(LineSeries, { color: '#a855f7' })
+      : type === 'area' ? chart.addSeries(AreaSeries, { lineColor: '#a855f7', topColor: '#a855f766', bottomColor: '#a855f700' })
+      : type === 'baseline' ? chart.addSeries(BaselineSeries, { baseValue: { type: 'price', price: list[Math.max(0, list.length - (range || list.length))].close } })
+      : chart.addSeries(CandlestickSeries, candle);
     main.setData(list.map(b => ({ time: at(b), open: b.open, high: b.high, low: b.low, close: b.close, value: b.close })));
-    const vol = chart.addSeries(HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
-    vol.setData(list.map(b => ({ time: at(b), value: b.volume, color: b.close >= b.open ? '#10b98166' : '#f43f5e66' })));
-    chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+
     const quiet = { lineWidth: 1 as const, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
-    if (shown_.ma20) chart.addSeries(LineSeries, { ...quiet, color: '#f59e0b' }).setData(sma(list, 20));
-    if (shown_.ma50) chart.addSeries(LineSeries, { ...quiet, color: '#38bdf8' }).setData(sma(list, 50));
-    const closes = list.map(b => b.close);
-    const line = (values: (number | null)[], color: string, pane = 0) => chart.addSeries(LineSeries, { ...quiet, color }, pane)
+    const line = (values: Values, color: string, pane = 0) => chart.addSeries(LineSeries, { ...quiet, color }, pane)
       .setData(values.flatMap((v, i) => (v == null ? [] : [{ time: at(list[i]), value: v }])));
-    if (shown_.bb) {
-      const band = (k: number) => closes.map((_, i) => {
-        if (i < 19) return null;
-        const w = closes.slice(i - 19, i + 1), m = w.reduce((s, v) => s + v, 0) / 20;
-        return m + k * Math.sqrt(w.reduce((s, v) => s + (v - m) ** 2, 0) / 20);
-      });
-      line(band(2), '#64748b'); line(band(-2), '#64748b');
+    const has = (k: Ind) => inds.includes(k);
+    const closes = raw.map(b => b.close);
+    if (has('vol')) {
+      const vol = chart.addSeries(HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
+      vol.setData(raw.map(b => ({ time: at(b), value: b.volume, color: b.close >= b.open ? '#10b98166' : '#f43f5e66' })));
+      chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
     }
+    if (has('ma20')) line(sma(closes, 20), '#f59e0b');
+    if (has('ma50')) line(sma(closes, 50), '#38bdf8');
+    if (has('ma200')) line(sma(closes, 200), '#f472b6');
+    if (has('ema9')) line(ema(closes, 9), '#a3e635');
+    if (has('ema21')) line(ema(closes, 21), '#fb923c');
+    if (has('vwap')) line(vwap(raw), '#2dd4bf');
+    if (has('bb')) { line(bollinger(closes, 2), '#64748b'); line(bollinger(closes, -2), '#64748b'); }
     let pane = 1;
-    if (shown_.rsi) {
-      let up = 0, down = 0;
-      line(closes.map((c, i) => {
-        if (!i) return null;
-        const d = c - closes[i - 1], k = Math.min(i, 14);
-        up += (Math.max(d, 0) - up) / k; down += (Math.max(-d, 0) - down) / k;
-        return i < 14 ? null : 100 - 100 / (1 + up / (down || 1e-9));
-      }), '#c084fc', pane++);
-    }
-    if (shown_.macd) {
-      const ema = (v: number[], n: number) => v.reduce<number[]>((o, x, i) => [...o, i ? o[i - 1] + (x - o[i - 1]) * 2 / (n + 1) : x], []);
+    if (has('rsi')) line(rsi(closes), '#c084fc', pane++);
+    if (has('macd')) {
       const slow = ema(closes, 26), macd = ema(closes, 12).map((v, i) => v - slow[i]);
-      line(macd, '#38bdf8', pane); line(ema(macd, 9), '#f59e0b', pane);
+      line(macd, '#38bdf8', pane); line(ema(macd, 9), '#f59e0b', pane++);
     }
+    if (has('stoch')) {
+      const k = stochastic(raw);
+      line(k, '#38bdf8', pane); line(sma(k.map(v => v ?? 50), 3), '#f59e0b', pane++);
+    }
+    if (has('obv')) line(obv(raw), '#2dd4bf', pane++);
+    if (compare) {
+      // lấy giá đóng cửa mới nhất của mã so sánh tính đến hết mỗi nến
+      let j = 0;
+      chart.addSeries(LineSeries, { color: '#facc15', lineWidth: 2, title: compare.symbol }).setData(list.flatMap((b, i) => {
+        const end = list[i + 1]?.time ?? Infinity;
+        while (j < compare.list.length && compare.list[j].time < end) j++;
+        return j ? [{ time: at(b), value: compare.list[j - 1].close }] : [];
+      }));
+    }
+    // thang % chỉ áp cho khung giá, các khung chỉ báo giữ giá trị gốc
+    for (let i = 1; i < pane; i++) chart.priceScale('right', i).applyOptions({ mode: PriceScaleMode.Normal });
     if (range && frame === 'D') chart.timeScale().setVisibleLogicalRange({ from: list.length - range, to: list.length + 3 });
     else chart.timeScale().fitContent();
-    chart.subscribeClick(p => {
-      const price = p.point ? main.coordinateToPrice(p.point.y) : null;
-      if (price != null && p.time != null) click.current({ time: p.time as number, price });
-    });
-    chart.subscribeCrosshairMove(p => setHover(list.find(b => b.time === p.time) ?? null));
-    shot.current = () => {
-      const a = document.createElement('a');
-      a.href = chart.takeScreenshot().toDataURL(); a.download = `${symbol}.png`; a.click();
-    };
+    chart.subscribeCrosshairMove(p => setHover(raw.find(b => b.time === p.time) ?? null));
     api.current = { chart, main, list };
-    return () => { shot.current = () => {}; api.current = null; chart.remove(); };
-  }, [bars, symbol, frame, area, log, percent, range, shown_]);
-
-  useEffect(() => {
-    if (!api.current || !visible) return;
-    const { chart, main, list } = api.current;
-    const snap = (t: number) => ([...list].reverse().find(x => x.time <= t) ?? list[0]).time as UTCTimestamp;
-    const undo: (() => void)[] = [];
-    for (const [a, b] of lines ?? []) {
-      if (!b) { const p = main.createPriceLine({ price: a.price, color: '#e879f9', lineWidth: 1 }); undo.push(() => main.removePriceLine(p)); continue; }
-      const from = snap(a.time), to = snap(b.time);
-      if (from === to) continue;
-      const series = chart.addSeries(LineSeries, { color: '#e879f9', priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
-      series.setData([{ time: from, value: a.price }, { time: to, value: b.price }]);
-      undo.push(() => chart.removeSeries(series));
-    }
-    // nếu biểu đồ đã bị huỷ thì không cần gỡ
-    return () => { if (api.current?.chart === chart) undo.forEach(f => f()); };
-  }, [bars, symbol, frame, area, log, percent, range, shown_, lines, visible]);
+    return () => { api.current = null; chart.remove(); };
+  }, [bars, symbol, frame, type, inds, grid, compare, log, percent, range]);
 
   useEffect(() => {
     const tick = () => setNow(new Date().toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }));
@@ -170,95 +161,186 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
     return () => clearInterval(id);
   }, []);
 
-  const zoom = (k: number) => {
-    const scale = api.current?.chart.timeScale(), r = scale?.getVisibleLogicalRange();
-    if (scale && r) scale.setVisibleLogicalRange({ from: r.to - (r.to - r.from) * k, to: r.to });
-  };
-  const undoLine = () => {
-    const last = drawings[symbol]?.at(-1);
-    if (!last) return;
-    setDrawings(d => ({ ...d, [symbol]: d[symbol].slice(0, -1) })); setRedo(r => [...r, last]);
-  };
-  const redoLine = () => {
-    const next = redo.at(-1);
-    if (!next) return;
-    setDrawings(d => ({ ...d, [symbol]: [...(d[symbol] ?? []), next] })); setRedo(r => r.slice(0, -1));
-  };
+  const lines = drawings[symbol] ?? [];
+  const write = (list: Drawing[]) => setDrawings(d => ({ ...d, [symbol]: list }));
+  const remove = (id: number) => write(lines.filter(x => x.id !== id));
+  const undoDraw = () => { const last = lines.at(-1); if (last && !locked) { write(lines.slice(0, -1)); setRedo(r => [...r, last]); } };
+  const redoDraw = () => { const next = redo.at(-1); if (next) { write([...lines, next]); setRedo(r => r.slice(0, -1)); } };
+
+  // Esc bỏ công cụ, Ctrl+Z / Ctrl+Y hoàn tác hình vẽ (không chen vào ô đang gõ)
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest('input, textarea, select')) return;
+      if (e.key === 'Escape') { setTool('cursor'); setMenu(''); }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undoDraw(); }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'y') { e.preventDefault(); redoDraw(); }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  });
 
   const open = (t: string) => {
     setTabs(x => (x.includes(t) ? x : [...x, t].slice(-6)));
-    setSymbol(t); setStart(null); setHover(null); setRedo([]);
+    setSymbol(t); setHover(null); setRedo([]); setCompare(null); setMenu('');
   };
   const close = (t: string) => {
     const rest = tabs.filter(x => x !== t);
     setTabs(rest);
     if (t === symbol) open(rest[0]);
   };
+  const addCompare = (t: string) => {
+    setMenu('');
+    fetch(`/api/chart/${t}?range=5y`).then(r => (r.ok ? r.json() : Promise.reject()))
+      .then((list: Bar[]) => setCompare({ symbol: t, list }))
+      .catch(() => setCompare(null));
+  };
+  const zoom = (k: number) => {
+    const scale = api.current?.chart.timeScale(), r = scale?.getVisibleLogicalRange();
+    if (scale && r) scale.setVisibleLogicalRange({ from: r.to - (r.to - r.from) * k, to: r.to });
+  };
+  /** Ảnh chụp gồm cả lớp hình vẽ. */
+  const screenshot = () => {
+    const chart = api.current?.chart, svg = area.current?.querySelector<SVGSVGElement>('svg.drawing-layer');
+    if (!chart || !svg || !box.current) return;
+    const canvas = chart.takeScreenshot(), k = canvas.width / box.current.clientWidth;
+    const done = () => { const a = document.createElement('a'); a.href = canvas.toDataURL(); a.download = `${symbol}.png`; a.click(); };
+    const copy = svg.cloneNode(true) as SVGSVGElement;
+    copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    const img = new Image();
+    img.onload = () => { canvas.getContext('2d')?.drawImage(img, 0, 0, svg.clientWidth * k, svg.clientHeight * k); done(); };
+    img.onerror = done;
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(copy.outerHTML)}`;
+  };
 
   const own = bars.symbol === symbol ? bars.list : [];
   const shown = hover ?? group(own, frame).at(-1);
+  const toggle = (id: string) => setMenu(m => (m === id ? '' : id));
+  const symbolForm = (submit: (t: string) => void, label: string) => (
+    <form className={`${pop} left-0 top-full mt-1 flex gap-1`} onSubmit={e => {
+      e.preventDefault();
+      const t = String(new FormData(e.currentTarget).get('t')).trim().toUpperCase();
+      if (/^[A-Z0-9]{3,10}$/.test(t)) submit(t);
+    }}>
+      <input autoFocus name="t" aria-label={label} placeholder={label} className="w-32 rounded bg-slate-900 px-2 py-1 text-xs uppercase" />
+      <button className="rounded bg-violet-600 px-2 text-xs font-bold text-white">OK</button>
+    </form>
+  );
+  const drop = (id: string, label: React.ReactNode, title: string, body: React.ReactNode, on = false) => (
+    <div className="relative">
+      <button onClick={() => toggle(id)} title={title} aria-label={title} aria-expanded={menu === id} className={btn(on || menu === id)}>{label}</button>
+      {menu === id && body}
+    </div>
+  );
+  const side = (title: string, Icon: typeof Minus, onClick: () => void, on = false) => (
+    <button onClick={onClick} title={title} aria-label={title} aria-pressed={on} className={btn(on)}><Icon size={17} /></button>
+  );
 
   return (
     <div ref={root} className="grid gap-2 bg-slate-900 lg:grid-cols-[minmax(0,1fr)_390px]">
-      <section className="flex h-[calc(100dvh-7rem)] min-h-[480px] flex-col overflow-hidden rounded-xl border border-violet-500/40 bg-slate-900 shadow-[0_0_30px_-8px_#a855f7]">
-        <div className="flex flex-wrap items-center gap-1 border-b border-slate-800 bg-violet-950/40 px-2 py-1.5">
+      <section className="flex h-[calc(100dvh-7rem)] min-h-[560px] flex-col rounded-xl border border-violet-500/40 bg-slate-900 shadow-[0_0_30px_-8px_#a855f7]">
+        <div className="flex items-center gap-1 rounded-t-xl border-b border-slate-800 bg-violet-950/40 px-2 py-1.5">
           {tabs.map(t => (
             <span key={t} className={`flex items-center rounded-md ${t === symbol ? 'bg-slate-700' : ''}`}>
               <button onClick={() => open(t)} className="px-2 py-1 text-sm font-bold">{t}</button>
               {tabs.length > 1 && <button onClick={() => close(t)} aria-label={`Đóng ${t}`} className="pr-1 text-slate-400"><X size={12} /></button>}
             </span>
           ))}
-          <form className="flex items-center gap-1" onSubmit={e => { e.preventDefault(); const t = query.trim().toUpperCase(); if (/^[A-Z0-9]{3,10}$/.test(t)) { open(t); setQuery(''); } }}>
-            <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Thêm mã" aria-label="Thêm mã" className="w-24 rounded-md bg-slate-800 px-2 py-1 text-xs uppercase" />
-            <button aria-label="Mở mã" className={btn()}><Plus size={14} /></button>
-          </form>
+          {drop('add', <Plus size={14} />, 'Mở thêm mã', symbolForm(open, 'Mã cần mở'))}
         </div>
-        <div className="flex flex-wrap items-center gap-1 border-b border-slate-800 px-2 py-1">
-          <select value={frame} onChange={e => setFrame(e.target.value as 'D' | 'W' | 'M')} aria-label="Khung thời gian" className="rounded-md bg-slate-800 px-2 py-1 text-xs">
-            <option value="D">Ngày</option><option value="W">Tuần</option><option value="M">Tháng</option>
-          </select>
-          <select value={area ? 'area' : 'candle'} onChange={e => setArea(e.target.value === 'area')} aria-label="Kiểu biểu đồ" className="rounded-md bg-slate-800 px-2 py-1 text-xs">
-            <option value="candle">Nến</option><option value="area">Vùng</option>
-          </select>
-          <details className="relative">
-            <summary className={`${btn()} cursor-pointer list-none`}>ƒx Các chỉ báo</summary>
-            <div className="absolute left-0 z-20 mt-1 w-40 rounded-lg border border-slate-700 bg-slate-800 p-2 text-sm shadow-xl">
-              {([['ma20', 'MA 20'], ['ma50', 'MA 50'], ['bb', 'Bollinger'], ['rsi', 'RSI 14'], ['macd', 'MACD']] as const).map(([k, l]) => (
-                <label key={k} className="flex gap-2 py-1"><input type="checkbox" checked={shown_[k]} onChange={() => setShown(v => ({ ...v, [k]: !v[k] }))} />{l}</label>
-              ))}
-            </div>
-          </details>
-          <button onClick={undoLine} aria-label="Hoàn tác hình vẽ" className={btn()}><Undo2 size={14} /></button>
-          <button onClick={redoLine} aria-label="Làm lại hình vẽ" className={btn()}><Redo2 size={14} /></button>
-          <span className="ml-auto flex gap-1">
-            <button onClick={() => shot.current()} aria-label="Chụp ảnh" className={btn()}><Camera size={14} /></button>
-            <button onClick={() => root.current?.requestFullscreen?.()} aria-label="Toàn màn hình" className={btn()}><Maximize size={14} /></button>
+
+        <div className="flex flex-wrap items-center gap-0.5 border-b border-slate-800 px-2 py-1">
+          {drop('find', <><Search size={14} /><b>{symbol}</b></>, 'Tìm mã', symbolForm(open, 'Tìm mã'))}
+          {drop('compare', <PlusCircle size={16} />, 'So sánh mã', compare
+            ? <div className={`${pop} left-0 top-full mt-1`}><button className={item()} onClick={() => { setCompare(null); setMenu(''); }}><X size={14} />Bỏ so sánh {compare.symbol}</button></div>
+            : symbolForm(addCompare, 'So sánh với'), !!compare)}
+          <Sep />
+          {drop('frame', <b>{frame}</b>, 'Khung thời gian', <div className={`${pop} left-0 top-full mt-1`}>
+            {([['D', 'Ngày'], ['W', 'Tuần'], ['M', 'Tháng']] as const).map(([v, l]) => <button key={v} className={item(frame === v)} onClick={() => { set({ frame: v }); setMenu(''); }}>{l}</button>)}
+          </div>)}
+          {drop('type', <><Spline size={15} />{TYPES[type]}</>, 'Kiểu biểu đồ', <div className={`${pop} left-0 top-full mt-1`}>
+            {(Object.keys(TYPES) as (keyof typeof TYPES)[]).map(k => <button key={k} className={item(type === k)} onClick={() => { set({ type: k }); setMenu(''); }}>{TYPES[k]}</button>)}
+          </div>)}
+          <Sep />
+          {drop('ind', <><span className="italic">ƒx</span>Các chỉ báo</>, 'Các chỉ báo', <div className={`${pop} left-0 top-full mt-1`}>
+            {(Object.keys(INDICATORS) as Ind[]).map(k => (
+              <label key={k} className={item()}><input type="checkbox" checked={inds.includes(k)} onChange={() => set({ inds: inds.includes(k) ? inds.filter(x => x !== k) : [...inds, k] })} />{INDICATORS[k]}</label>
+            ))}
+          </div>)}
+          {drop('tpl', <><LayoutTemplate size={14} />Mẫu chỉ báo</>, 'Mẫu chỉ báo', <div className={`${pop} left-0 top-full mt-1`}>
+            {[...TEMPLATES, ...(mine ? [['Mẫu của tôi', mine] as [string, Ind[]]] : [])].map(([name, list]) => <button key={name} className={item()} onClick={() => { set({ inds: list }); setMenu(''); }}>{name}</button>)}
+            <button className={`${item()} border-t border-slate-700`} onClick={() => { setMine(inds); save('prochart:template', inds); setMenu(''); }}><Save size={14} />Lưu thành mẫu của tôi</button>
+          </div>)}
+          <Sep />
+          <button onClick={undoDraw} title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác" className={btn()}><Undo2 size={15} /></button>
+          <button onClick={redoDraw} title="Làm lại (Ctrl+Y)" aria-label="Làm lại" className={btn()}><Redo2 size={15} /></button>
+          <span className="ml-auto flex items-center gap-0.5">
+            <button onClick={() => { save('prochart:layout', layout); setSaved(true); }} title="Lưu khung, kiểu và chỉ báo làm mặc định" className={btn()}><Save size={14} />{saved ? 'Đã lưu' : 'Lưu'}</button>
+            {drop('set', <Settings size={15} />, 'Cài đặt biểu đồ', <div className={`${pop} right-0 top-full mt-1`}>
+              <label className={item()}><input type="checkbox" checked={grid} onChange={() => set({ grid: !grid })} />Lưới</label>
+              <label className={item()}><input type="checkbox" checked={watermark} onChange={() => set({ watermark: !watermark })} />Chìm tên mã</label>
+              <button className={item()} onClick={() => { set(DEFAULTS); setMenu(''); }}>Khôi phục mặc định</button>
+            </div>)}
+            <button onClick={() => (document.fullscreenElement ? document.exitFullscreen() : root.current?.requestFullscreen?.())} title="Toàn màn hình" aria-label="Toàn màn hình" className={btn()}><Maximize size={15} /></button>
+            <button onClick={screenshot} title="Chụp ảnh" aria-label="Chụp ảnh" className={btn()}><Camera size={15} /></button>
           </span>
         </div>
+
         <div className="flex min-h-0 flex-1">
-          <div className="flex flex-col gap-1 border-r border-slate-800 p-1">
-            <button onClick={() => { setTool('none'); setStart(null); }} title="Con trỏ" className={btn(tool === 'none')}><Crosshair size={16} /></button>
-            <button onClick={() => { setTool(tool === 'h' ? 'none' : 'h'); setStart(null); }} title="Đường ngang" className={btn(tool === 'h')}><Minus size={16} /></button>
-            <button onClick={() => { setTool(tool === 'trend' ? 'none' : 'trend'); setStart(null); }} title="Đường xu hướng" className={btn(tool === 'trend')}><TrendingUp size={16} /></button>
-            <button onClick={() => zoom(0.7)} title="Phóng to" className={btn()}><ZoomIn size={16} /></button>
-            <button onClick={() => zoom(1.4)} title="Thu nhỏ" className={btn()}><ZoomOut size={16} /></button>
-            <button onClick={() => setVisible(v => !v)} title="Ẩn hoặc hiện hình vẽ" className={btn()}>{visible ? <Eye size={16} /> : <EyeOff size={16} />}</button>
-            <button onClick={() => setDrawings(d => ({ ...d, [symbol]: [] }))} title="Xoá hình vẽ của mã này" className={btn()}><Trash2 size={16} /></button>
+          <div className="flex flex-col items-center gap-0.5 border-r border-slate-800 p-1">
+            {GROUPS.map(g => {
+              const current = g.items.find(i => i[0] === picked[g.title]) ?? g.items[0];
+              const [id, name, Icon] = current, on = g.items.some(i => i[0] === tool);
+              const choose = (t: Tool) => { setTool(t); setPicked(p => ({ ...p, [g.title]: t })); setHidden(false); setMenu(''); };
+              return (
+                <div key={g.title} className="relative flex items-center">
+                  <button onClick={() => choose(id)} title={name} aria-label={name} className={btn(on)}><Icon size={17} /></button>
+                  {g.items.length > 1 && <button onClick={() => toggle(g.title)} aria-label={`Thêm công cụ ${g.title}`} className="absolute -right-1 bottom-0 text-[9px] text-slate-400">▸</button>}
+                  {menu === g.title && <div className={`${pop} left-full top-0 ml-2`}>
+                    {g.items.map(([t, label, I]) => <button key={t} className={item(tool === t)} onClick={() => choose(t)}><I size={15} />{label}</button>)}
+                  </div>}
+                </div>
+              );
+            })}
+            {drop('emoji', <Smile size={17} />, 'Biểu tượng', <div className={`${pop} left-full top-0 ml-2 grid grid-cols-5`}>
+              {EMOJIS.map(e => <button key={e} className="rounded p-1 text-xl hover:bg-slate-700" onClick={() => { setEmoji(e); setTool('emoji'); setHidden(false); setMenu(''); }}>{e}</button>)}
+            </div>, tool === 'emoji')}
+            <span className="my-0.5 h-px w-6 bg-slate-700" />
+            {side('Thước đo', Ruler, () => setTool(t => (t === 'measure' ? 'cursor' : 'measure')), tool === 'measure')}
+            {side('Phóng to vùng chọn', ZoomIn, () => setTool(t => (t === 'zoom' ? 'cursor' : 'zoom')), tool === 'zoom')}
+            {side('Thu nhỏ', ZoomOut, () => zoom(1.4))}
+            <span className="my-0.5 h-px w-6 bg-slate-700" />
+            {side('Nam châm: bám vào giá mở, cao, thấp, đóng', Magnet, () => setMagnet(v => !v), magnet)}
+            {side('Giữ công cụ để vẽ liên tiếp', PencilLine, () => setKeep(v => !v), keep)}
+            {side('Khoá hình vẽ', locked ? Lock : Unlock, () => setLocked(v => !v), locked)}
+            {side('Ẩn hoặc hiện hình vẽ', hidden ? EyeOff : Eye, () => setHidden(v => !v), hidden)}
+            {side('Xoá tất cả hình vẽ của mã này', Trash2, () => { if (!locked && lines.length) { setRedo([...lines].reverse()); write([]); } })}
+            {drop('tree', <Layers size={17} />, 'Danh sách hình vẽ', <div className={`${pop} bottom-0 left-full ml-2`}>
+              {!lines.length && <p className="px-2 py-1 text-xs text-slate-400">Chưa có hình vẽ.</p>}
+              {lines.map((d, i) => <div key={d.id} className="flex items-center justify-between gap-3 px-2 py-1 text-sm">
+                <span className="whitespace-nowrap">{i + 1}. {GROUPS.flatMap(g => g.items).find(x => x[0] === d.kind)?.[1] ?? d.text ?? d.kind}</span>
+                <button disabled={locked} onClick={() => remove(d.id)} aria-label={`Xoá hình ${i + 1}`} className="text-rose-400 disabled:opacity-40"><X size={14} /></button>
+              </div>)}
+            </div>)}
           </div>
-          <div className="relative min-w-0 flex-1">
+
+          <div ref={area} className="relative min-w-0 flex-1">
             <p className="pointer-events-none absolute left-2 top-1 z-10 text-xs text-slate-300">
-              <b>{symbol}</b> {shown && `O ${num(shown.open)}  H ${num(shown.high)}  L ${num(shown.low)}  C ${num(shown.close)}`} {shown_.ma20 && <span className="text-amber-400">MA20 </span>}{shown_.ma50 && <span className="text-sky-400">MA50</span>}
-              {tool !== 'none' && <span className="block text-fuchsia-300">{tool === 'h' ? 'Bấm vào mức giá' : start ? 'Bấm điểm thứ hai' : 'Bấm điểm thứ nhất'}</span>}
+              <b>{symbol}</b> {shown && `O ${num(shown.open)}  H ${num(shown.high)}  L ${num(shown.low)}  C ${num(shown.close)}`}
+              <span className="block text-slate-400">{inds.filter(k => k !== 'vol').map(k => INDICATORS[k]).join(' · ')}{compare && ` · so với ${compare.symbol}`}</span>
             </p>
+            {watermark && <p className="pointer-events-none absolute inset-0 z-[1] grid place-content-center text-7xl font-black text-white/5">{symbol}</p>}
             {!own.length && <p className="absolute inset-0 grid place-content-center text-sm text-slate-400">{bars.symbol === symbol && bars.error ? `Không tải được biểu đồ ${symbol}.` : 'Đang tải biểu đồ...'}</p>}
             <div ref={box} className="absolute inset-0" />
+            {!!own.length && <DrawingLayer key={symbol} api={api} tool={tool} drawings={lines} emoji={emoji} magnet={magnet} locked={locked} hidden={hidden}
+              onAdd={d => { write([...lines, d]); setRedo([]); }} onRemove={remove} onDone={() => { if (!keep) setTool('cursor'); }} />}
           </div>
         </div>
-        <div className="flex gap-1 border-t border-slate-800 px-2 py-1">
-          {RANGES.map(([label, n]) => <button key={label} onClick={() => { setFrame('D'); setRange(n); }} className={btn(frame === 'D' && range === n)}>{label}</button>)}
-          <span className="ml-auto self-center text-xs tabular-nums text-slate-400">{now} (UTC+7)</span>
-          <button onClick={() => { setPercent(v => !v); setLog(false); }} className={btn(percent)}>%</button>
-          <button onClick={() => { setLog(v => !v); setPercent(false); }} className={btn(log)}>log</button>
+
+        <div className="flex flex-wrap items-center gap-1 border-t border-slate-800 px-2 py-1">
+          {RANGES.map(([label, n]) => <button key={label} onClick={() => { set({ frame: 'D' }); setRange(n); }} className={btn(frame === 'D' && range === n)}>{label}</button>)}
+          <span className="ml-auto text-xs tabular-nums text-slate-400">{now} (UTC+7)</span>
+          <button onClick={() => { setPercent(v => !v); setLog(false); }} className={btn(percent || !!compare)}>%</button>
+          <button onClick={() => { setLog(v => !v); setPercent(false); }} className={btn(log && !compare)}>log</button>
           <button onClick={() => api.current?.chart.priceScale('right').applyOptions({ autoScale: true })} className={btn()}>tự động</button>
         </div>
       </section>

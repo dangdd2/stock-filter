@@ -12,7 +12,8 @@ export async function GET(
 ) {
   const { ticker } = await params;
   const symbol = ticker.toUpperCase();
-  const range = req.nextUrl.searchParams.get('range') === '2y' ? '2y' : '6mo';
+  const q = req.nextUrl.searchParams.get('range');
+  const range = q === '2y' || q === '5y' ? q : '6mo';
   const key = `${symbol}:${range}`;
 
   const hit = cache.get(key);

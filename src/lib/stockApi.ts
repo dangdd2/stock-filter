@@ -7,7 +7,7 @@ import type { PrevSessionMetrics } from '@/types';
 const yf = new YahooFinance({ suppressNotices: ['yahooSurvey'] });
 
 /** Lấy dữ liệu chart 6 tháng từ Yahoo; thử lần lượt các mã (.VN, và .HN cho nhóm HNX chuyển sàn). */
-export async function fetchYahooChart(ticker: string, range: '6mo' | '2y' = '6mo') {
+export async function fetchYahooChart(ticker: string, range: '6mo' | '2y' | '5y' = '6mo') {
   let lastError: Error = new Error(`No data for ${ticker}`);
   for (const symbol of yahooSymbolCandidates(ticker)) {
     try {
@@ -354,7 +354,7 @@ export interface StockChartData {
   obv: number | null;
 }
 
-export async function fetchStockChartData(ticker: string, range: '6mo' | '2y' = '6mo'): Promise<StockChartData[]> {
+export async function fetchStockChartData(ticker: string, range: '6mo' | '2y' | '5y' = '6mo'): Promise<StockChartData[]> {
   try {
     const { result } = await fetchYahooChart(ticker, range);
 

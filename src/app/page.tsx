@@ -157,7 +157,7 @@ export default function Home() {
       />
 
       <main className="w-full px-4 py-4 space-y-3">
-        <MarketStatusBar loading={sd.loading || (needsMaster && sd.masterLoading)} lastUpdated={viewUpdated} onRefresh={handleRefresh}/>
+        <MarketStatusBar loading={sd.loading || (needsMaster && sd.masterLoading)} lastUpdated={viewUpdated} onRefresh={handleRefresh} hidden={activeTab !== 'watchlist'}/>
 
         {activeTab === 'ranking' && <RankingBoard data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} lastUpdated={viewUpdated} focus={rankFocus} />}
         {activeTab === 'macro' && <MacroBoard />}

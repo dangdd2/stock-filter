@@ -31,7 +31,7 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
     value: d.price * d.volume / 1e9, price: d.price, change: d.change ?? null,
     volume: d.volume, avg: d.avgVolume20d ?? null, rel: d.relVolume ?? null,
   })).sort((a, b) => b.value - a.value);
-  if (!rows.length) return <div className={`${card} text-slate-400`}>Đang chờ dữ liệu. Bấm Refresh nếu chưa thấy gì.</div>;
+  if (!rows.length) return <div className={`${card} text-slate-400`}>Đang chờ dữ liệu. Tải lại trang nếu chưa thấy gì.</div>;
 
   const sectors = Array.from(new Set(rows.map(r => r.sector))).map(name => {
     const items = rows.filter(r => r.sector === name);

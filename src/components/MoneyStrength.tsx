@@ -125,7 +125,7 @@ export default function MoneyStrength({ data, watchlists, onTickerClick }: Props
     return Array.from(g, ([name, s]) => ({ name, pct: s.v ? s.w / s.v : 0 }));
   }, [stocks]);
 
-  if (!stocks.length) return <div className={`${card} p-3 text-slate-400`}>Đang chờ dữ liệu. Bấm Refresh nếu chưa thấy gì.</div>;
+  if (!stocks.length) return <div className={`${card} p-3 text-slate-400`}>Đang chờ dữ liệu. Tải lại trang nếu chưa thấy gì.</div>;
 
   const saveMine = (next: string[]) => {
     setMine(next);

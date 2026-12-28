@@ -205,7 +205,7 @@ export default function MultiChart({ data, watchlists, onTickerClick }: Props) {
     return (
       <div className="bg-slate-800 border border-slate-700 rounded-xl p-12 text-center">
         <LayoutGrid size={36} className="mx-auto mb-3 text-slate-600" />
-        <p className="text-slate-400">Chưa có dữ liệu. Nhấn Refresh để tải.</p>
+        <p className="text-slate-400">Chưa có dữ liệu. Tải lại trang để thử lại.</p>
       </div>
     );
   }

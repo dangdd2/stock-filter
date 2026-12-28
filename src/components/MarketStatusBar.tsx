@@ -17,9 +17,10 @@ interface Props {
   loading: boolean;
   lastUpdated: Date | null;
   onRefresh: () => void;
+  hidden?: boolean; // chỉ ẩn giao diện, bộ đếm tự làm mới vẫn chạy
 }
 
-export default function MarketStatusBar({ loading, lastUpdated, onRefresh }: Props) {
+export default function MarketStatusBar({ loading, lastUpdated, onRefresh, hidden }: Props) {
   const [status,       setStatus]       = useState<MarketStatus>(getMarketStatus());
   const [autoInterval, setAutoInterval] = useState<number | null>(DEFAULT_AUTO_MIN); // minutes, null = off
   const [countdown,    setCountdown]    = useState<number>(DEFAULT_AUTO_MIN * 60);     // seconds until next auto-refresh
@@ -76,6 +77,8 @@ export default function MarketStatusBar({ loading, lastUpdated, onRefresh }: Pro
   };
 
   const dotPulse = status.isTrading ? 'animate-pulse' : '';
+
+  if (hidden) return null;
 
   return (
     <div className="bg-slate-800/80 border border-slate-700 rounded-xl px-4 py-2.5 flex flex-wrap items-center gap-3 text-xs">

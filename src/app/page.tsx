@@ -117,7 +117,7 @@ export default function Home() {
     const [moved] = reordered.splice(tableDragIdx, 1);
     reordered.splice(toIdx, 0, moved);
     setRowData(reordered);
-    wl.reorderTickers(tableDragIdx, toIdx, reordered.map(r => r.ticker));
+    wl.reorderTickers(tableDragIdx, toIdx, rowData.map(r => r.ticker));
     setTableDragIdx(null); setTableDragOverIdx(null);
   };
 

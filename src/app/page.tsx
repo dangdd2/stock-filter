@@ -50,7 +50,6 @@ export default function Home() {
   const [macdFilter,   setMacdFilter]   = useState<MacdFilter>('ALL');
   const [stochFilter,  setStochFilter]  = useState<StochFilter>('ALL');
   const [expandedTicker, setExpandedTicker] = useState<string | null>(null);
-  const [modalInitialTab, setModalInitialTab] = useState<'chart' | 'analysis'>('chart');
   const [activeTab,    setActiveTab]    = useState<ActiveTab>('overview');
   const [rankFocus,   setRankFocus]    = useState<{ ticker: string; nonce: number } | null>(null);
 
@@ -102,7 +101,6 @@ export default function Home() {
 
   const handleSignalTickerClick = (ticker: string) => {
     if (sd.data.some(d => d.ticker === ticker)) {
-      setModalInitialTab('chart');
       setExpandedTicker(p => p === ticker ? null : ticker);
       setTimeout(() => document.getElementById(`row-${ticker}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
     } else {
@@ -191,11 +189,7 @@ export default function Home() {
             sellSignals={sellSignals}
             onIgnoreTicker={(t) => setIgnoredSignalTickers(p => [...p, t])}
             expandedTicker={expandedTicker}
-            onOpenChart={(ticker) => { setModalInitialTab('chart'); setExpandedTicker(p => p === ticker ? null : ticker); }}
-            onOpenAi={(ticker, item) => { setModalInitialTab('analysis'); setExpandedTicker(ticker); ai.runAnalysis(item); }}
             onTickerClick={handleSignalTickerClick}
-            aiTicker={ai.aiTicker}
-            aiLoading={ai.aiLoading}
             tableDragIdx={tableDragIdx}
             tableDragOverIdx={tableDragOverIdx}
             onTableDragStart={setTableDragIdx}
@@ -246,7 +240,6 @@ export default function Home() {
                 onClose={closeModal}
                 item={detailItem}
                 onRunAnalysis={() => ai.runAnalysis(detailItem)}
-                initialTab={modalInitialTab}
               />
             </div>
           </div>

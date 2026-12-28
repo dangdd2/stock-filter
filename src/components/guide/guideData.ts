@@ -78,7 +78,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
               },
               {
                 title: 'Đọc tín hiệu và phân tích',
-                desc: 'Panel "Khuyến Nghị Cổ Phiếu" hiển thị tín hiệu MUA/BÁN tự động. Click vào bất kỳ cổ phiếu nào để xem biểu đồ hoặc nhấn icon Brain để chạy AI Analysis.',
+                desc: 'Panel "Khuyến Nghị Cổ Phiếu" hiển thị tín hiệu MUA/BÁN tự động. Click vào bất kỳ cổ phiếu nào để mở chi tiết gồm biểu đồ và AI Analysis.',
               },
             ],
           },
@@ -244,9 +244,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           {
             type: 'steps',
             items: [
-              { title: 'Mở biểu đồ', desc: 'Click icon 📊 (BarChart2) trên cột Actions của bất kỳ row nào. Biểu đồ mở ngay bên dưới row đó.' },
+              { title: 'Mở biểu đồ', desc: 'Click một mã trong panel Khuyến Nghị Cổ Phiếu hoặc tìm mã trên header. Biểu đồ mở trong cửa sổ chi tiết.' },
               { title: 'Toggle chỉ báo', desc: 'Ba nút MA10 / MA20 / BB ở góc phải trên biểu đồ để bật/tắt từng đường.' },
-              { title: 'Đóng biểu đồ', desc: 'Click lại icon X trên cùng row, hoặc click row khác để mở biểu đồ mới.' },
+              { title: 'Đóng biểu đồ', desc: 'Bấm nút X ở góc cửa sổ chi tiết hoặc phím Esc.' },
             ],
           },
           {
@@ -283,7 +283,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           {
             type: 'steps',
             items: [
-              { title: 'Mở AI Analysis', desc: 'Click icon 🧠 (Brain) màu tím trên cột Actions. AI sẽ nhận dữ liệu chỉ báo hiện tại và stream phân tích.' },
+              { title: 'Mở AI Analysis', desc: 'Mở chi tiết mã, chọn tab Phân Tích AI rồi bấm Bắt đầu phân tích.' },
               { title: 'Chờ streaming', desc: 'Phân tích được stream từng từ — thường mất 15–30 giây. Dòng đầu tiên luôn là khuyến nghị: BUY / SELL / HOLD / OBSERVABLE.' },
               { title: 'Đọc kịch bản', desc: 'Bảng "Kịch Bản Giao Dịch" có đầy đủ: Điểm vào / Dừng lỗ / Mục tiêu 1-2-3 / Tỷ lệ R:R / Độ tin cậy.' },
             ],

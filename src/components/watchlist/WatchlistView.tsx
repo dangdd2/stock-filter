@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import { format } from 'date-fns';
 import {
   BarChart2, MoreVertical, RefreshCcw, Settings2, Plus, Filter, Info,
-  AlertCircle, GripVertical, X, Brain, RefreshCw, Trash2,
+  AlertCircle, GripVertical, Trash2,
 } from 'lucide-react';
 import { MASTER_ID, type RsiFilter, type MacdFilter, type StochFilter, type StockIndicatorResult, type Watchlist } from '@/types';
 import Sparkline from '@/components/Sparkline';
@@ -26,11 +26,7 @@ interface Props {
   sellSignals: SignalEntry[];
   onIgnoreTicker: (ticker: string) => void;
   expandedTicker: string | null;
-  onOpenChart: (ticker: string) => void;
-  onOpenAi: (ticker: string, item: StockIndicatorResult) => void;
   onTickerClick: (ticker: string) => void;
-  aiTicker: string | null;
-  aiLoading: boolean;
   tableDragIdx: number | null;
   tableDragOverIdx: number | null;
   onTableDragStart: (idx: number) => void;
@@ -43,8 +39,7 @@ export default function WatchlistView({
   wl, rowData, loading, error, filteredCount,
   rsiFilter, setRsiFilter, macdFilter, setMacdFilter, stochFilter, setStochFilter,
   buySignals, sellSignals, onIgnoreTicker,
-  expandedTicker, onOpenChart, onOpenAi, onTickerClick,
-  aiTicker, aiLoading,
+  expandedTicker, onTickerClick,
   tableDragIdx, tableDragOverIdx, onTableDragStart, onTableDragOver, onTableDrop, onTableDragEnd,
 }: Props) {
   return (
@@ -141,7 +136,7 @@ export default function WatchlistView({
                     <td className="px-4 py-4"><div className="flex items-center gap-2"><div className="h-6 w-16 bg-slate-700 rounded"/><div className="h-3 w-14 bg-slate-700 rounded"/></div></td>
                     <td className="px-4 py-4"><div className="h-7 w-16 bg-slate-700 rounded-md"/></td>
                     {Array.from({ length: 9 }).map((_, j) => <td key={j} className="px-4 py-4"><div className="h-3 w-10 bg-slate-700 rounded"/></td>)}
-                    <td className="px-4 py-4 text-right"><div className="flex justify-end gap-2"><div className="h-7 w-7 bg-slate-700 rounded-md"/><div className="h-7 w-7 bg-slate-700 rounded-md"/><div className="h-7 w-7 bg-slate-700 rounded-md"/></div></td>
+                    <td className="px-4 py-4 text-right"><div className="flex justify-end gap-2"><div className="h-7 w-7 bg-slate-700 rounded-md"/></div></td>
                   </tr>
                 )) : rowData.length === 0 ? (
                   <tr><td colSpan={14} className="px-6 py-12 text-center text-slate-500">
@@ -172,8 +167,6 @@ export default function WatchlistView({
                         <td className="px-4 py-4">{item.stochK != null && item.stochD != null ? (<div className={`inline-flex flex-col px-2 py-0.5 rounded-md font-mono text-xs tabular-nums ${zoneBadge(stochZone)}`}><span className="font-bold">K: {item.stochK.toFixed(1)}</span><span className="text-[9px] opacity-70 leading-none mt-0.5">D: {item.stochD.toFixed(1)}</span></div>) : <span className="text-slate-500 text-xs">-</span>}</td>
                         <td className="px-4 py-4">{item.macdHistogram != null ? (() => { const pos = item.macdHistogram! > 0; return <div className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md font-mono text-xs font-bold tabular-nums ${pos ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-300' : 'bg-rose-500/15 border border-rose-500/30 text-rose-300'}`}><span>{pos ? '▲' : '▼'}</span><span>{item.macdHistogram!.toFixed(1)}</span></div>; })() : <span className="text-slate-500 text-xs">-</span>}</td>
                         <td className="px-4 py-4 text-right"><div className="flex justify-end gap-2">
-                          <button onClick={() => onOpenChart(item.ticker)} className={`p-1.5 rounded-md transition-colors border ${isExpanded ? 'bg-slate-700 text-slate-200 border-slate-600' : 'bg-blue-500/10 text-blue-400 border-blue-500/20'}`}>{isExpanded ? <X size={16}/> : <BarChart2 size={16}/>}</button>
-                          <button onClick={() => onOpenAi(item.ticker, item)} disabled={aiLoading && aiTicker !== item.ticker} className={`p-1.5 rounded-md transition-colors border ${aiTicker === item.ticker ? 'bg-violet-500/20 text-violet-300 border-violet-500/30' : 'bg-violet-500/10 text-violet-400 border-violet-500/20 hover:bg-violet-500/20'} disabled:opacity-40`}>{aiLoading && aiTicker === item.ticker ? <RefreshCw size={16} className="animate-spin"/> : <Brain size={16}/>}</button>
                           <button onClick={() => wl.removeTicker(item.ticker)} className="p-1.5 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-md transition-colors"><Trash2 size={16}/></button>
                         </div></td>
                       </tr>

@@ -50,7 +50,7 @@ export default function Home() {
   const [stochFilter,  setStochFilter]  = useState<StochFilter>('ALL');
   const [expandedTicker, setExpandedTicker] = useState<string | null>(null);
   const [modalInitialTab, setModalInitialTab] = useState<'chart' | 'analysis'>('chart');
-  const [activeTab,    setActiveTab]    = useState<ActiveTab>('watchlist');
+  const [activeTab,    setActiveTab]    = useState<ActiveTab>('overview');
   const [rankFocus,   setRankFocus]    = useState<{ ticker: string; nonce: number } | null>(null);
 
   // Close ticker detail / AI modal on Escape

@@ -60,11 +60,12 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
         {area === 'world' && <WorldPanel />}
         {area === 'macro' && <MacroBoard compact />}
         {area === 'vn' && <>
-        <IndexPanel data={data} onTickerClick={onTickerClick} />
+        <IndexPanel data={data} onTickerClick={onTickerClick}>
         <section className={card}>
           <h2 className="font-bold mb-2">Thị trường live <span className="text-xs font-normal text-slate-400">Top 50 thanh khoản</span></h2>
           <LiveMarket data={data} onTickerClick={onTickerClick} />
         </section>
+        </IndexPanel>
         </>}
         </div>
       </div>

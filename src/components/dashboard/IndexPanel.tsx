@@ -23,7 +23,7 @@ function cumulative(today: Bar[], prev: Bar[]) {
   return times.map(t => ({ t, today: t <= last ? upTo(today, t) : null, prev: upTo(prev, t) }));
 }
 
-export default function IndexPanel({ data, onTickerClick }: { data: StockIndicatorResult[]; onTickerClick: (t: string) => void }) {
+export default function IndexPanel({ data, onTickerClick, children }: { data: StockIndicatorResult[]; onTickerClick: (t: string) => void; children?: React.ReactNode }) {
   const [indices, setIndices] = useState<IndexIntraday[]>([]);
   const [failed, setFailed] = useState(false);
   const [active, setActive] = useState('VNINDEX');
@@ -42,15 +42,19 @@ export default function IndexPanel({ data, onTickerClick }: { data: StockIndicat
   const vn = indices.find(i => i.name === 'VNINDEX');
   const cur = indices.find(i => i.name === active) ?? indices[0];
   if (!cur) return (
+    <>
     <section className="bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm text-slate-400" role="status">
       {failed ? 'Không lấy được chỉ số. Hệ thống sẽ thử lại sau 1 phút.' : 'Đang tải chỉ số...'}
     </section>
+    {children}
+    </>
   );
   const last = cur.today[cur.today.length - 1].c;
   const color = tone(last - cur.ref);
   const day = new Date(cur.date * 1000).toLocaleDateString('vi-VN', { timeZone: 'UTC' });
 
   return (
+    <>
     <section className="bg-slate-800 border border-slate-700 rounded-xl p-3 space-y-2">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {indices.map(i => {
@@ -90,8 +94,12 @@ export default function IndexPanel({ data, onTickerClick }: { data: StockIndicat
           </LineChart>
         </ResponsiveContainer>
       </div>
+    </section>
+    {children}
+    <section className="bg-slate-800 border border-slate-700 rounded-xl p-3 space-y-2">
       {vn && <ImpactChart data={data} ref_={vn.ref} />}
       <ForeignPanel onTickerClick={onTickerClick} />
     </section>
+    </>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { ArrowDownAZ, ArrowDownWideNarrow, MoreVertical, Plus, Settings2 } from 'lucide-react';
+import { ArrowDownAZ, ArrowDownWideNarrow, GripVertical, MoreVertical, Plus, Settings2 } from 'lucide-react';
 import { getSector } from '@/lib/sectors';
 import { tone } from '@/lib/treemap';
 import type { UseWatchlistsReturn } from '@/hooks/useWatchlists';
@@ -9,6 +9,11 @@ import { MASTER_ID, type StockIndicatorResult } from '@/types';
 
 type News = { id: string; date: string; time: string; title: string; url: string };
 const NEWS_TICKERS = 15;
+const SORTS = {
+  manual: { label: 'Thứ tự tự sắp (kéo thả)', Icon: GripVertical, next: 'name' },
+  name: { label: 'Đang xếp theo tên', Icon: ArrowDownAZ, next: 'change' },
+  change: { label: 'Đang xếp theo % thay đổi', Icon: ArrowDownWideNarrow, next: 'manual' },
+} as const;
 const px = (v: number) => (v >= 1000 ? v / 1000 : v).toFixed(2);
 
 function RelatedNews({ tickers }: { tickers: string[] }) {
@@ -40,15 +45,25 @@ interface Props { wl: UseWatchlistsReturn; data: StockIndicatorResult[]; symbol:
 
 export default function WatchlistTab({ wl, data, symbol, onOpen }: Props) {
   const [view, setView] = useState<'list' | 'news'>('list');
-  const [byChange, setByChange] = useState(false);
+  const [sort, setSort] = useState<keyof typeof SORTS>('manual');
+  const [drag, setDrag] = useState<number | null>(null);
+  const [over, setOver] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState('');
   const [menu, setMenu] = useState<string | null>(null);
 
   const editable = wl.activeWatchlistId !== MASTER_ID;
   const quotes = new Map(data.map(d => [d.ticker, d]));
-  const tickers = [...(wl.activeWatchlist?.tickers ?? [])].sort((a, b) =>
-    byChange ? (quotes.get(b)?.changePct ?? -Infinity) - (quotes.get(a)?.changePct ?? -Infinity) : a.localeCompare(b));
+  const saved = wl.activeWatchlist?.tickers ?? [];
+  const tickers = sort === 'manual' ? saved : [...saved].sort((a, b) =>
+    sort === 'change' ? (quotes.get(b)?.changePct ?? -Infinity) - (quotes.get(a)?.changePct ?? -Infinity) : a.localeCompare(b));
+  const { label: sortLabel, Icon: SortIcon, next: nextSort } = SORTS[sort];
+  const endDrag = () => { setDrag(null); setOver(null); };
+  // Thả khi đang xếp theo tên / %: lấy thứ tự đang thấy làm thứ tự mới rồi chuyển về tự sắp
+  const drop = (to: number) => {
+    if (drag !== null && drag !== to) { wl.reorderTickers(drag, to, tickers); setSort('manual'); }
+    endDrag();
+  };
   const count = [1, 0, -1].map(s => tickers.filter(t => { const q = quotes.get(t), p = q?.price ? q.changePct : null; return p != null && Math.sign(p) === s; }).length);
   const colors = ['#10b981', '#f59e0b', '#f43f5e'];
 
@@ -88,8 +103,8 @@ export default function WatchlistTab({ wl, data, symbol, onOpen }: Props) {
             </div>
           </div>
           <button onClick={() => setAdding(v => !v)} disabled={!editable} title={editable ? 'Thêm mã' : 'All Tickers được gộp tự động'} aria-label="Thêm mã vào watchlist" className={`${icon} disabled:opacity-40`}><Plus size={16} /></button>
-          <button onClick={() => setByChange(v => !v)} title={byChange ? 'Đang xếp theo % thay đổi' : 'Đang xếp theo tên'} aria-label="Đổi cách xếp" className={icon}>
-            {byChange ? <ArrowDownWideNarrow size={16} /> : <ArrowDownAZ size={16} />}
+          <button onClick={() => setSort(nextSort)} title={sortLabel} aria-label="Đổi cách xếp" className={icon}>
+            <SortIcon size={16} />
           </button>
         </div>
         {adding && editable && <form onSubmit={add} className="flex gap-1">
@@ -97,10 +112,14 @@ export default function WatchlistTab({ wl, data, symbol, onOpen }: Props) {
           <button className="rounded-lg bg-violet-600 px-3 text-sm font-bold text-white">Thêm</button>
         </form>}
         <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto pb-16">
-          {tickers.map(t => {
+          {tickers.map((t, i) => {
             const d = quotes.get(t);
             return (
-              <li key={t} className={`flex items-center rounded-lg border ${t === symbol ? 'border-violet-500 bg-violet-500/15' : 'border-transparent bg-slate-900/40 hover:bg-slate-700/60'}`}>
+              <li key={t} draggable
+                onDragStart={e => { e.dataTransfer.setData('text/plain', t); e.dataTransfer.effectAllowed = 'move'; setDrag(i); }}
+                onDragOver={e => { if (drag !== null) { e.preventDefault(); setOver(i); } }}
+                onDrop={e => { e.preventDefault(); drop(i); }} onDragEnd={endDrag}
+                className={`flex cursor-grab items-center rounded-lg border ${drag === i ? 'opacity-40 ' : ''}${over === i && drag !== null && drag !== i ? (drag < i ? 'border-b-2 !border-b-violet-400 ' : 'border-t-2 !border-t-violet-400 ') : ''}${t === symbol ? 'border-violet-500 bg-violet-500/15' : 'border-transparent bg-slate-900/40 hover:bg-slate-700/60'}`}>
                 <button onClick={() => onOpen(t)} className="flex min-w-0 flex-1 items-center justify-between gap-2 px-2 py-1.5 text-left">
                   <span className="min-w-0"><b className="text-violet-300">{t}</b><span className="block truncate text-[11px] font-bold uppercase text-slate-400">{getSector(t)}</span></span>
                   <span className="shrink-0 text-right tabular-nums" style={{ color: tone(d?.changePct ?? 0) }}>

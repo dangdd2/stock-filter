@@ -1,0 +1,96 @@
+"use client";
+
+import { useEffect, useState } from 'react';
+import type { Logical } from 'lightweight-charts';
+import { MARKS, type ChartEvent } from '@/lib/chartEvents';
+import type { Api } from './DrawingLayer';
+
+const SIZE = 20, STEP = 23, MAX = 6;
+const day = (t: number) => new Date(t * 1000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+const vnDate = (d: string) => d.split('-').reverse().join('-');
+
+type Mark = { key: string; x: number; y: number; events: ChartEvent[]; letter: string; color: string };
+
+/** Vị trí các dấu sự kiện theo khung nhìn hiện tại của biểu đồ. */
+function place(a: Api, events: ChartEvent[]): Mark[] {
+  const days = a.list.map(b => day(b.time));
+  const byBar = new Map<number, ChartEvent[]>();
+  for (const e of events) {
+    // nến cuối cùng bắt đầu không sau ngày công bố (đúng cả khung tuần, tháng)
+    let i = days.length - 1;
+    while (i >= 0 && days[i] > e.date) i--;
+    if (i >= 0) byBar.set(i, [...(byBar.get(i) ?? []), e]);
+  }
+  const width = a.chart.timeScale().width(), height = a.chart.panes()[0].getHeight();
+  const marks: Mark[] = [];
+  for (const [i, list] of byBar) {
+    const x = a.chart.timeScale().logicalToCoordinate(i as Logical);
+    if (x == null || x < 0 || x > width) continue;
+    const top = list.filter(e => MARKS[e.kind].top);
+    const high = a.main.priceToCoordinate(a.list[i].high);
+    if (top.length && high != null) {
+      const extra = top.length - MAX;
+      top.slice(0, MAX).forEach((e, n) => marks.push({
+        key: e.id, x, y: Math.max(SIZE, high - 18 - n * STEP), events: top,
+        letter: extra > 0 && n === MAX - 1 ? `+${extra + 1}` : MARKS[e.kind].letter, color: MARKS[e.kind].color,
+      }));
+    }
+    // sự kiện doanh nghiệp nằm sát đáy, mỗi loại một dấu
+    const bottom = list.filter(e => !MARKS[e.kind].top);
+    [...new Set(bottom.map(e => e.kind))].forEach((k, n) => marks.push({
+      key: `${i}-${k}`, x, y: height - 14 - n * STEP, events: bottom.filter(e => e.kind === k), letter: MARKS[k].letter, color: MARKS[k].color,
+    }));
+  }
+  return marks;
+}
+
+export default function EventLayer({ api, events }: { api: React.RefObject<Api | null>; events: ChartEvent[] }) {
+  const [marks, setMarks] = useState<Mark[]>([]);
+  const [open, setOpen] = useState('');
+
+  // Cập nhật khi người dùng kéo, thu phóng hoặc đổi thang giá
+  useEffect(() => {
+    let frame = 0, last = '';
+    const watch = () => {
+      const next = api.current ? place(api.current, events) : [];
+      const key = next.map(m => `${m.key}:${Math.round(m.x)}:${Math.round(m.y)}`).join();
+      if (key !== last) { last = key; setMarks(next); }
+      frame = requestAnimationFrame(watch);
+    };
+    watch();
+    return () => cancelAnimationFrame(frame);
+  }, [api, events]);
+
+  const active = marks.find(m => m.key === open);
+  const width = api.current?.chart.timeScale().width() ?? 0;
+
+  return (
+    <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden">
+      {marks.map(m => (
+        <button key={m.key} aria-label={`${m.events.length} sự kiện ngày ${vnDate(m.events[0].date)}`}
+          onMouseEnter={() => setOpen(m.key)} onFocus={() => setOpen(m.key)} onClick={() => setOpen(m.key)}
+          className="pointer-events-auto absolute grid place-content-center rounded-full border border-white/30 text-[10px] font-bold text-white"
+          style={{ left: m.x - SIZE / 2, top: m.y - SIZE / 2, width: SIZE, height: SIZE, background: m.color }}>
+          {m.letter}
+        </button>
+      ))}
+      {active && (
+        <div onMouseLeave={() => setOpen('')}
+          className="pointer-events-auto absolute max-h-64 w-72 overflow-y-auto rounded-lg border border-slate-600 bg-slate-800 p-3 text-xs shadow-2xl"
+          style={{
+            left: active.x + 310 > width ? Math.max(4, active.x - 298) : active.x + SIZE / 2,
+            ...(MARKS[active.events[0].kind].top ? { top: Math.max(4, active.y - SIZE / 2) } : { bottom: 36 }),
+          }}>
+          <button onClick={() => setOpen('')} aria-label="Đóng" className="float-right text-slate-400">✕</button>
+          {active.events.map(e => (
+            <a key={e.id} href={e.url} target="_blank" rel="noopener noreferrer" className="mb-2 block last:mb-0 hover:text-violet-300">
+              <span className="text-slate-400">{vnDate(e.date)} · <b style={{ color: MARKS[e.kind].color }}>{MARKS[e.kind].label}</b></span>
+              <span className="block font-semibold text-slate-100">{e.title}</span>
+              {e.detail && <span className="block text-slate-300">{e.detail}</span>}
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

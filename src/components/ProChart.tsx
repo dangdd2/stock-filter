@@ -13,6 +13,7 @@ import { STUDIES, group, heikin, type Bar, type Frame } from '@/components/chart
 import EventLayer from '@/components/chart/EventLayer';
 import { FIB_TOOLS } from '@/components/chart/fibGann';
 import { MARKS, type ChartEvent, type MarkKind } from '@/lib/chartEvents';
+import SymbolSearch from '@/components/chart/SymbolSearch';
 import IndicatorDialog from '@/components/chart/IndicatorDialog';
 import type { UseWatchlistsReturn } from '@/hooks/useWatchlists';
 import type { StockIndicatorResult } from '@/types';
@@ -72,6 +73,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
   const [redo, setRedo] = useState<Drawing[]>([]);
   const [menu, setMenu] = useState('');
   const [picking, setPicking] = useState(false);
+  const [search, setSearch] = useState<string | null>(null); // chuỗi gõ sẵn khi mở hộp tìm mã
   const [corp, setCorp] = useState({ symbol: '', name: '', board: '' });
   const [events, setEvents] = useState<{ symbol: string; list: ChartEvent[]; error?: boolean }>({ symbol: '', list: [] });
   const [off, setOff] = useState<MarkKind[]>(() => load('prochart:events-off', []));
@@ -184,7 +186,9 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
   // Esc bỏ công cụ, Ctrl+Z / Ctrl+Y hoàn tác hình vẽ (không chen vào ô đang gõ)
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea, select')) return;
+      if (search !== null || picking || (e.target as HTMLElement).closest('input, textarea, select, [contenteditable=true], [role=dialog]')) return;
+      // đang ở biểu đồ mà gõ chữ hoặc số thì mở hộp tìm mã
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && /^[a-z0-9]$/i.test(e.key)) { e.preventDefault(); setMenu(''); setTool('cursor'); setSearch(e.key.toUpperCase()); return; }
       if (e.key === 'Escape') { setTool('cursor'); setMenu(''); }
       if (e.altKey && e.code === 'KeyF') { e.preventDefault(); setTool('fib'); setPicked(p => ({ ...p, Fibonacci: 'fib' })); setHidden(false); setMenu(''); }
       if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undoDraw(); }
@@ -264,11 +268,11 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
               {tabs.length > 1 && <button onClick={() => close(t)} aria-label={`Đóng ${t}`} className="pr-1 text-slate-400"><X size={12} /></button>}
             </span>
           ))}
-          {drop('add', <Plus size={14} />, 'Mở thêm mã', symbolForm(open, 'Mã cần mở'))}
+          <button onClick={() => { setMenu(''); setTool('cursor'); setSearch(''); }} title="Mở thêm mã" aria-label="Mở thêm mã" className={btn()}><Plus size={14} /></button>
         </div>
 
         <div className="flex flex-wrap items-center gap-1 border-b-4 border-[#2a2e39] px-2 py-1.5 [&_button]:text-sm">
-          {drop('find', <><Search size={14} /><b>{symbol}</b></>, 'Tìm mã', symbolForm(open, 'Tìm mã'))}
+          <button onClick={() => { setMenu(''); setTool('cursor'); setSearch(''); }} title="Tìm mã" aria-label="Tìm mã" className={btn(search !== null)}><Search size={14} /><b>{symbol}</b></button>
           {drop('compare', <PlusCircle size={16} />, 'So sánh mã', compare
             ? <div className={`${pop} left-0 top-full mt-1`}><button className={item()} onClick={() => { setCompare(null); setMenu(''); }}><X size={14} />Bỏ so sánh {compare.symbol}</button></div>
             : symbolForm(addCompare, 'So sánh với'), !!compare)}
@@ -385,6 +389,9 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
           <button onClick={() => api.current?.chart.priceScale('right').applyOptions({ autoScale: true })} className={`${btn()} !text-blue-500`}>tự động</button>
         </div>
       </section>
+
+      {search !== null && <SymbolSearch initial={search} suggestions={wl.activeWatchlist?.tickers ?? []}
+        onPick={t => { open(t); setSearch(null); }} onClose={() => setSearch(null)} />}
 
       {picking && <IndicatorDialog active={inds} onClose={() => setPicking(false)} onClear={() => set({ inds: [] })}
         onToggle={id => set({ inds: inds.includes(id) ? inds.filter(x => x !== id) : [...inds, id] })} />}

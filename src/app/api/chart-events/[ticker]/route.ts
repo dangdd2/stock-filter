@@ -31,7 +31,7 @@ const cafefUrl = (ticker: string) =>
 const CAFEF_HEADERS = { 'User-Agent': 'Mozilla/5.0', Referer: 'https://cafef.vn/' };
 
 /** Chỉ khi chạy dev: trả dữ liệu thô của các nguồn giao dịch nội bộ để đối chiếu định dạng. */
-async function diagnose(ticker: string) {
+async function diagnose(ticker: string, q: string) {
   const day = (d: Date) => d.toISOString().slice(0, 10);
   const sources = {
     cafef: cafefUrl(ticker),
@@ -43,7 +43,13 @@ async function diagnose(ticker: string) {
         headers: name === 'cafef' ? CAFEF_HEADERS : { 'User-Agent': 'Mozilla/5.0', Origin: 'https://trading.vietcap.com.vn', Referer: 'https://trading.vietcap.com.vn/' },
         cache: 'no-store', signal: AbortSignal.timeout(10_000),
       });
-      return [name, { url, status: res.status, body: (await res.text()).slice(0, 4000) }];
+      const text = await res.text();
+      let body = text.slice(0, 4000);
+      if (q && name === 'cafef') {
+        const rows: unknown[] = JSON.parse(text)?.Data?.Data ?? [];
+        body = JSON.stringify(rows.filter(r => JSON.stringify(r).toLowerCase().includes(q)));
+      }
+      return [name, { url, status: res.status, body }];
     } catch (e) {
       return [name, { url, error: String(e) }];
     }
@@ -84,7 +90,7 @@ async function vndirect(ticker: string): Promise<{ events: ChartEvent[]; docs: D
 export async function GET(req: NextRequest, { params }: { params: Promise<{ ticker: string }> }) {
   const ticker = (await params).ticker.toUpperCase();
   if (!/^[A-Z0-9]{3}$/.test(ticker)) return NextResponse.json([]);
-  if (process.env.NODE_ENV !== 'production' && req.nextUrl.searchParams.has('debug')) return NextResponse.json(await diagnose(ticker));
+  if (process.env.NODE_ENV !== 'production' && req.nextUrl.searchParams.has('debug')) return NextResponse.json(await diagnose(ticker, (req.nextUrl.searchParams.get('q') ?? '').toLowerCase()));
   const hit = cache.get(ticker);
   if (hit && Date.now() - hit.at < TTL) return NextResponse.json(hit.items);
 

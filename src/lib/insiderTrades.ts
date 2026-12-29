@@ -1,4 +1,4 @@
-// Giao dịch đã thực hiện của người nội bộ, người liên quan và cổ đông lớn là cá nhân, lấy từ CafeF.
+// Giao dịch đã thực hiện của người nội bộ, người liên quan và cổ đông lớn (cả cá nhân, quỹ, tổ chức), lấy từ CafeF.
 import type { ChartEvent } from '@/lib/chartEvents';
 
 export type CafefRow = Partial<{
@@ -17,17 +17,14 @@ export function cafefDate(v?: string): string {
   return /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : '';
 }
 
-// quỹ, công ty không liên quan tới lãnh đạo thì bỏ
-const ORG = /công ty|ctcp|tnhh|quỹ|ngân hàng|tập đoàn|fund|limited|ltd|pte|inc\b|capital|investment|holdings?|jsc|gmbh|b\.v/i;
-
 export function fromCafef(rows: CafefRow[]): ChartEvent[] {
   return rows.flatMap((r, i) => {
-    // cổ đông lớn là cá nhân có thể không có chức vụ (vd. người nhà của cổ đông), vẫn phải giữ
+    // cổ đông lớn (người nhà, quỹ, tổ chức) thường không có chức vụ, vẫn phải giữ
     const own = r.TransactionManPosition?.trim(), rel = r.RelatedManPosition?.trim();
     const related = r.RelatedMan?.trim();
     const date = cafefDate(r.RealEndDate) || cafefDate(r.PublishedDate);
     const name = r.TransactionMan?.trim();
-    if (!name || !date || (!own && !rel && ORG.test(name))) return [];
+    if (!name || !date) return [];
     const link = [related, rel].filter(Boolean).join(' - ');
     const who = own ? `${name} (${own})` : link ? `${name} (liên quan ${link})` : name;
     return ([['buy', 'Mua', r.RealBuyVolume], ['sell', 'Bán', r.RealSellVolume]] as const).flatMap(([kind, verb, raw]) => {

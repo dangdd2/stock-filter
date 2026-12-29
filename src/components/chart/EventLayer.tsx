@@ -47,7 +47,7 @@ function place(a: Api, events: ChartEvent[]): Mark[] {
   return marks;
 }
 
-export default function EventLayer({ api, events }: { api: React.RefObject<Api | null>; events: ChartEvent[] }) {
+export default function EventLayer({ api, events, links }: { api: React.RefObject<Api | null>; events: ChartEvent[]; links: boolean }) {
   const [marks, setMarks] = useState<Mark[]>([]);
   const [open, setOpen] = useState('');
 
@@ -91,7 +91,7 @@ export default function EventLayer({ api, events }: { api: React.RefObject<Api |
               {/* sự kiện doanh nghiệp có con số thì chỉ hiện con số; mua/bán hiện ai và khối lượng */}
               {(MARKS[e.kind].top || !e.detail) && <span className="block font-semibold text-slate-100">{e.title}</span>}
               {e.detail && <b style={{ color: MARKS[e.kind].color }}>{e.detail}</b>}
-              {e.url && !MARKS[e.kind].top && (!e.detail || e.detail.includes('công bố chưa ghi')) && (
+              {links && e.url && (MARKS[e.kind].top || !e.detail || e.detail.includes('công bố chưa ghi')) && (
                 <a href={e.url} target="_blank" rel="noopener noreferrer" className="mt-1 block text-blue-400 underline">
                   {/\.pdf($|\?)/i.test(e.url) ? 'Mở file PDF' : 'Mở công bố'}
                 </a>

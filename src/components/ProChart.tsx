@@ -8,12 +8,13 @@ import {
 import { BrushIcon, ClosedLockIcon, CrossIcon, DrawLockIcon, EyeIcon, EyeOffIcon, FibIcon, LayersIcon, MagnetIcon, OpenLockIcon, PatternIcon, PositionIcon, RulerIcon, SmileIcon, TextIcon, TrashIcon, TrendIcon, ZoomIcon } from '@/components/chart/toolbarIcons';
 import SidePanel from '@/components/chart/SidePanel';
 import DrawingLayer, { type Api, type Drawing, type Tool } from '@/components/chart/DrawingLayer';
-import { STUDIES, TUNES, group, heikin, type Bar, type Frame } from '@/components/chart/indicators';
+import { STUDIES, TUNES, series as priceSeries, group, heikin, type Bar, type Frame } from '@/components/chart/indicators';
 import EventLayer from '@/components/chart/EventLayer';
 import { FIB_TOOLS } from '@/components/chart/fibGann';
 import { MARKS, type ChartEvent, type MarkKind } from '@/lib/chartEvents';
 import SymbolSearch from '@/components/chart/SymbolSearch';
 import IndicatorLegend, { type IndConfig } from '@/components/chart/IndicatorLegend';
+import IndicatorSettings from '@/components/chart/IndicatorSettings';
 import IndicatorDialog from '@/components/chart/IndicatorDialog';
 import type { UseWatchlistsReturn } from '@/hooks/useWatchlists';
 import type { StockIndicatorResult } from '@/types';
@@ -87,6 +88,9 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
   // ẩn/hiện, tham số và màu của từng chỉ báo
   const [cfg, setCfg] = useState<Record<string, IndConfig>>(() => load('prochart:ind-config', {}));
   useEffect(() => { save('prochart:ind-config', cfg); }, [cfg]);
+  const [tuning, setTuning] = useState(''); // chỉ báo đang mở hộp cài đặt
+  const [links, setLinks] = useState<boolean>(() => load('prochart:event-links', true));
+  useEffect(() => { save('prochart:event-links', links); }, [links]);
   const set = (p: Partial<typeof DEFAULTS>) => { setLayout(l => ({ ...l, ...p })); setSaved(false); };
 
   useEffect(() => { save('prochart:tabs', tabs); }, [tabs]);
@@ -137,7 +141,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
     const quiet = { lineWidth: 1 as const, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
     if (inds.includes('vol') && !cfg.vol?.hidden) {
       const vol = chart.addSeries(HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
-      vol.setData(raw.map(b => ({ time: at(b), value: b.volume, color: b.close >= b.open ? '#08998180' : '#f2364580' })));
+      vol.setData(raw.map(b => ({ time: at(b), value: b.volume, color: `${b.close >= b.open ? cfg.vol?.lines?.[0]?.color ?? '#089981' : cfg.vol?.lines?.[1]?.color ?? '#f23645'}80` })));
       chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
     }
     let pane = 1;
@@ -145,17 +149,28 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
       const study = STUDIES[id];
       const tune = TUNES[id], c = cfg[id];
       if (c?.hidden) continue;
-      const plots = (tune ? tune.run(raw, tune.params.map(([, v], i) => c?.p?.[i] ?? v)) : study?.run(raw)) ?? [];
+      const plots = (tune ? tune.run(raw, tune.params.map(([, v], i) => c?.p?.[i] ?? v), priceSeries(raw, c?.src)) : study?.run(raw)) ?? [];
       if (!plots.length) continue;
       const where = study.pane ? pane++ : 0;
       const format = where === 0 ? { priceFormat } : {};
-      for (const p of plots) {
-        const points = p.v.flatMap((v, i) => (v == null || !Number.isFinite(v) ? [] : [{ time: at(list[i]), value: v, ...(p.bar && { color: v >= 0 ? '#08998199' : '#f2364599' }) }]));
+      const offset = c?.offset ?? 0;
+      let leveled = false;
+      plots.forEach((p, n) => {
+        const line = c?.lines?.[n];
+        if (line?.off) return;
+        const points = list.flatMap((b, i) => {
+          const v = p.v[i - offset];
+          return v == null || !Number.isFinite(v) ? [] : [{ time: at(b), value: v, ...(p.bar && { color: v >= 0 ? '#08998199' : '#f2364599' }) }];
+        });
         const series = p.bar
           ? chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, where)
-          : chart.addSeries(LineSeries, { ...quiet, ...format, color: c?.color ?? p.color, ...(p.dots && { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 1.5 }) }, where);
+          : chart.addSeries(LineSeries, { ...quiet, ...format, color: line?.color ?? p.color, lineWidth: line?.width ?? 1, lineStyle: [0, 1, 2][line?.style ?? 0], ...(p.dots && { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 1.5 }) }, where);
         series.setData(points);
-      }
+        if (!leveled && tune?.levels) {
+          leveled = true;
+          tune.levels.forEach((v, k) => series.createPriceLine({ price: c?.levels?.[k] ?? v, color: '#64748b', lineWidth: 1, lineStyle: 2, axisLabelVisible: false }));
+        }
+      });
     }
     if (compare) {
       // lấy giá đóng cửa mới nhất của mã so sánh tính đến hết mỗi nến
@@ -300,6 +315,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
               <input type="checkbox" checked={!off.includes(k)} onChange={() => setOff(o => (o.includes(k) ? o.filter(x => x !== k) : [...o, k]))} />
               <b style={{ color: MARKS[k].color }}>{MARKS[k].letter}</b>{MARKS[k].label}
             </label>)}
+            <label className={`${item()} border-t border-slate-700`}><input type="checkbox" checked={links} onChange={() => setLinks(v => !v)} />Link file công bố</label>
             {events.symbol === symbol && (events.error || !events.list.length) && <p className="px-2 py-1 text-xs text-slate-400">{events.error ? 'Không tải được sự kiện.' : 'Chưa có sự kiện.'}</p>}
           </div>)}
           <Sep />
@@ -387,6 +403,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
                 config={cfg}
                 onConfig={(id, c) => setCfg(x => ({ ...x, [id]: c }))}
                 onRemove={id => set({ inds: inds.filter(x => x !== id) })}
+                onSettings={id => { setMenu(''); setTool('cursor'); setTuning(id); }}
                 onClear={() => set({ inds: [] })}
               />
               {compare && <p className="text-xs text-slate-300">so với {compare.symbol}</p>}
@@ -396,7 +413,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
             <div ref={box} className="absolute inset-0" />
             {!!own.length && <DrawingLayer key={symbol} api={api} tool={tool} drawings={lines} emoji={emoji} magnet={magnet} locked={locked} hidden={hidden}
               onAdd={d => { write([...lines, d]); setRedo([]); }} onRemove={remove} onDone={() => { if (!keep) setTool('cursor'); }} />}
-            {!!own.length && <EventLayer key={`${symbol}-events`} api={api} events={marked} />}
+            {!!own.length && <EventLayer links={links} key={`${symbol}-events`} api={api} events={marked} />}
           </div>
         </div>
 
@@ -411,6 +428,9 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
 
       {search !== null && <SymbolSearch initial={search} suggestions={wl.activeWatchlist?.tickers ?? []}
         onPick={t => { open(t); setSearch(null); }} onClose={() => setSearch(null)} />}
+
+      {tuning && inds.includes(tuning) && <IndicatorSettings key={tuning} id={tuning} config={cfg[tuning] ?? {}}
+        onChange={c => setCfg(x => ({ ...x, [tuning]: c }))} onClose={() => setTuning('')} />}
 
       {picking && <IndicatorDialog active={inds} onClose={() => setPicking(false)} onClear={() => set({ inds: [] })}
         onToggle={id => set({ inds: inds.includes(id) ? inds.filter(x => x !== id) : [...inds, id] })} />}

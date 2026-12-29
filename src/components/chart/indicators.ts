@@ -105,26 +105,26 @@ const channel = (b: Bar[], n: number): Plot[] => {
 };
 const oscillator = (v: Values): Plot[] => [{ v, bar: true }];
 
-function parabolic(b: Bar[]): Values {
-  let up = true, sar = b[0]?.low ?? 0, ep = b[0]?.high ?? 0, af = 0.02;
+function parabolic(b: Bar[], step = 0.02, max = 0.2): Values {
+  let up = true, sar = b[0]?.low ?? 0, ep = b[0]?.high ?? 0, af = step;
   return b.map((x, i) => {
     if (!i) return null;
     sar += af * (ep - sar);
     sar = up ? Math.min(sar, b[i - 1].low, b[i - 2]?.low ?? b[i - 1].low) : Math.max(sar, b[i - 1].high, b[i - 2]?.high ?? b[i - 1].high);
-    if (up ? x.low < sar : x.high > sar) { up = !up; sar = ep; ep = up ? x.high : x.low; af = 0.02; }
-    else if (up ? x.high > ep : x.low < ep) { ep = up ? x.high : x.low; af = Math.min(0.2, af + 0.02); }
+    if (up ? x.low < sar : x.high > sar) { up = !up; sar = ep; ep = up ? x.high : x.low; af = step; }
+    else if (up ? x.high > ep : x.low < ep) { ep = up ? x.high : x.low; af = Math.min(max, af + step); }
     return sar;
   });
 }
 
-function superTrend(b: Bar[]): Plot[] {
-  const a = atr(b, 10), mid = median(b);
+function superTrend(b: Bar[], n = 10, k = 3): Plot[] {
+  const a = atr(b, n), mid = median(b);
   const up: Values = [], down: Values = [];
   let upper = Infinity, lower = -Infinity, trend = 1;
   b.forEach((x, i) => {
     const r = a[i];
     if (r == null) { up.push(null); down.push(null); return; }
-    const prev = b[i - 1].close, nu = mid[i] + 3 * r, nl = mid[i] - 3 * r;
+    const prev = b[i - 1].close, nu = mid[i] + k * r, nl = mid[i] - k * r;
     const oldUpper = upper, oldLower = lower;
     upper = nu < upper || prev > upper ? nu : upper;
     lower = nl > lower || prev < lower ? nl : lower;
@@ -142,13 +142,13 @@ function directional(b: Bar[], n = 14): Plot[] {
   return [{ v: after(dx, x => rma(x, n)), color: ORANGE }, { v: pdi, color: GREEN }, { v: mdi, color: RED }];
 }
 
-const smi = (b: Bar[]) => {
+const smi = (b: Bar[], long = 20, shortLen = 5) => {
   const d = change(C(b));
-  const twice = (v: number[]) => ema(ema(v, 20), 5);
+  const twice = (v: number[]) => ema(ema(v, long), shortLen);
   return div(twice(d), twice(d.map(Math.abs)));
 };
 /** Độ biến động năm hoá (%) của cửa sổ 20 phiên. */
-const annual = (v: number[], f: (w: number[]) => number) => roll(v, 20, w => f(w) * Math.sqrt(252) * 100);
+const annual = (v: number[], f: (w: number[]) => number, n = 20) => roll(v, n, w => f(w) * Math.sqrt(252) * 100);
 const logReturns = (b: Bar[]) => b.map((x, i) => (i ? Math.log(x.close / b[i - 1].close) : 0));
 
 export const STUDIES: Record<string, Study> = {
@@ -250,11 +250,29 @@ export const STUDIES: Record<string, Study> = {
   chop: { name: 'Choppiness Index', pane: true, run: b => [{ v: zip(sum(trueRange(b), 14), sub(highest(H(b), 14), lowest(L(b), 14)), (s, r) => (r ? 100 * Math.log10(s / r) / Math.log10(14) : 0)), color: BLUE }] },
 };
 
-/** Tên ngắn và tham số chỉnh được của các chỉ báo hay dùng; chỉ báo khác giữ tham số chuẩn. */
-export type Tune = { short: string; params: [label: string, value: number][]; run: (bars: Bar[], p: number[]) => Plot[] };
-const length = (n: number): Tune['params'] => [['Số phiên', n]];
+export const SOURCES = { close: 'Đóng cửa', open: 'Mở cửa', high: 'Cao nhất', low: 'Thấp nhất', hl2: '(Cao + Thấp) / 2', hlc3: '(C + T + Đ) / 3', ohlc4: '(M + C + T + Đ) / 4' };
+export type Source = keyof typeof SOURCES;
+export const series = (b: Bar[], s: Source = 'close') =>
+  b.map(x => (s === 'hl2' ? (x.high + x.low) / 2 : s === 'hlc3' ? (x.high + x.low + x.close) / 3 : s === 'ohlc4' ? (x.open + x.high + x.low + x.close) / 4 : x[s]));
+
+/** [tên, mặc định, bước]; không ghi bước nghĩa là số nguyên. */
+type Param = [label: string, value: number, step?: number];
+export type Tune = {
+  short?: string;
+  params: Param[];
+  lines: string[];       // tên từng đường, theo đúng thứ tự vẽ
+  source?: boolean;      // cho chọn nguồn giá
+  levels?: number[];     // mức tham chiếu trên khung phụ
+  run: (bars: Bar[], p: number[], v: number[]) => Plot[];
+};
+
+const len = (n: number, label = 'Số phiên'): Param => [label, n];
+const one = (v: Values, color: string): Plot[] => [{ v, color }];
 const average = (short: string, n: number, color: string, f: (v: number[], n: number) => Values): Tune =>
-  ({ short, params: length(n), run: (b, [k]) => [{ v: f(C(b), k), color }] });
+  ({ short, source: true, params: [len(n)], lines: [short], run: (_, [k], v) => one(f(v, k), color) });
+const band = ['Dải trên', 'Đường giữa', 'Dải dưới'];
+const annualized = (color: string, input: (b: Bar[]) => number[], f: (w: number[]) => number): Tune =>
+  ({ params: [len(20)], lines: ['Độ biến động'], run: (b, [n]) => one(annual(input(b), f, n), color) });
 
 export const TUNES: Record<string, Tune> = {
   ma10: average('MA', 10, '#22d3ee', sma), ma20: average('MA', 20, ORANGE, sma), ma50: average('MA', 50, BLUE, sma),
@@ -262,10 +280,96 @@ export const TUNES: Record<string, Tune> = {
   ema9: average('EMA', 9, '#a3e635', ema), ema21: average('EMA', 21, '#fb923c', ema),
   ema50: average('EMA', 50, '#60a5fa', ema), ema200: average('EMA', 200, '#e879f9', ema),
   wma: average('WMA', 20, '#fde047', wma),
-  bb: { short: 'BB', params: [['Số phiên', 20], ['Độ lệch chuẩn', 2]], run: (b, [n, k]) => bands(sma(C(b), n), roll(C(b), n, stdev), k) },
-  rsi: { short: 'RSI', params: length(14), run: (b, [n]) => [{ v: rsi(C(b), n), color: PURPLE }] },
-  macd: { short: 'MACD', params: [['Nhanh', 12], ['Chậm', 26], ['Tín hiệu', 9]], run: (b, [f, s, g]) => {
-    const m = sub(ema(C(b), f), ema(C(b), s)), signal = expo(m, g);
+  hma: average('HMA', 20, '#4ade80', (v, n) => {
+    const half = wma(v, Math.max(1, Math.floor(n / 2))), full = wma(v, n);
+    return after(zip(half, full, (a, b) => 2 * a - b), x => wma(x, Math.max(1, Math.floor(Math.sqrt(n)))));
+  }),
+  vwma: { short: 'VWMA', source: true, params: [len(20)], lines: ['VWMA'], run: (b, [n], v) => one(div(sum(v.map((x, i) => x * b[i].volume), n), sum(V(b), n)), '#5eead4') },
+  dema: average('DEMA', 20, '#fca5a5', (v, n) => { const a = ema(v, n); return zip(a, ema(a, n), (x, y) => 2 * x - y); }),
+  tema: average('TEMA', 20, '#fdba74', (v, n) => { const a = ema(v, n), c = ema(a, n), d = ema(c, n); return a.map((x, i) => 3 * x - 3 * c[i] + d[i]); }),
+  vwap: { short: 'VWAP', params: [len(20)], lines: ['VWAP'], run: (b, [n]) => one(vwap(b, n), '#2dd4bf') },
+
+  bb: { short: 'BB', source: true, params: [len(20), ['Độ lệch chuẩn', 2, 0.1]], lines: band, run: (_, [n, k], v) => bands(sma(v, n), roll(v, n, stdev), k) },
+  keltner: { short: 'KC', source: true, params: [len(20), len(10, 'Số phiên ATR'), ['Hệ số', 2, 0.1]], lines: band, run: (b, [n, a, k], v) => bands(ema(v, n), atr(b, a), k) },
+  donchian: { short: 'DC', params: [len(20)], lines: band, run: (b, [n]) => channel(b, n) },
+  hl52: { params: [len(250)], lines: ['Cao nhất', 'Đường giữa', 'Thấp nhất'], run: (b, [n]) => channel(b, Math.min(n, b.length)) },
+  envelope: { short: 'ENV', source: true, params: [len(20), ['Phần trăm', 2.5, 0.1]], lines: band, run: (_, [n, pct], v) => { const m = sma(v, n); return bands(m, m.map(x => (x == null ? null : x * pct / 100)), 1); } },
+  ichimoku: {
+    short: 'Ichimoku', params: [len(9, 'Chuyển đổi (Tenkan)'), len(26, 'Cơ sở (Kijun)'), len(52, 'Span B'), len(26, 'Độ dịch chuyển')],
+    lines: ['Tenkan-sen', 'Kijun-sen', 'Senkou Span A', 'Senkou Span B', 'Chikou Span'],
+    run: (b, [t, k, s, d]) => {
+      const mid = (n: number) => zip(highest(H(b), n), lowest(L(b), n), (x, y) => (x + y) / 2);
+      const tenkan = mid(t), kijun = mid(k);
+      return [{ v: tenkan, color: BLUE }, { v: kijun, color: RED }, { v: shift(zip(tenkan, kijun, (x, y) => (x + y) / 2), d), color: GREEN }, { v: shift(mid(s), d), color: ORANGE }, { v: C(b).map((_, i) => b[i + d]?.close ?? null), color: PURPLE }];
+    },
+  },
+  psar: { short: 'SAR', params: [['Bước tăng', 0.02, 0.01], ['Tối đa', 0.2, 0.01]], lines: ['SAR'], run: (b, [a, m]) => [{ v: parabolic(b, a, m), color: BLUE, dots: true }] },
+  supertrend: { params: [len(10, 'Số phiên ATR'), ['Hệ số', 3, 0.1]], lines: ['Xu hướng tăng', 'Xu hướng giảm'], run: (b, [n, k]) => superTrend(b, n, k) },
+  kroll: { short: 'Chande Kroll', params: [len(10, 'Số phiên ATR'), ['Hệ số', 1, 0.1], len(9, 'Số phiên chốt')], lines: ['Stop bán', 'Stop mua'], run: (b, [n, k, q]) => {
+    const a = atr(b, n);
+    const hi = zip(highest(H(b), n), a, (h, r) => h - k * r), lo = zip(lowest(L(b), n), a, (l, r) => l + k * r);
+    return [{ v: after(hi, x => highest(x, q)), color: ORANGE }, { v: after(lo, x => lowest(x, q)), color: BLUE }];
+  } },
+
+  rsi: { short: 'RSI', source: true, params: [len(14)], lines: ['RSI'], levels: [70, 30], run: (_, [n], v) => one(rsi(v, n), PURPLE) },
+  stochrsi: { short: 'Stoch RSI', source: true, params: [len(14, 'Số phiên RSI'), len(14, 'Số phiên Stoch'), len(3, 'Làm mượt %K'), len(3, 'Làm mượt %D')], lines: ['%K', '%D'], levels: [80, 20], run: (_, [n, m, a, c], v) => {
+    const k = smooth(after(rsi(v, n), x => zip(sub(x, lowest(x, m)), sub(highest(x, m), lowest(x, m)), (p, d) => (d ? p / d * 100 : 50))), a);
+    return [{ v: k, color: BLUE }, { v: smooth(k, c), color: ORANGE }];
+  } },
+  macd: { short: 'MACD', source: true, params: [len(12, 'Nhanh'), len(26, 'Chậm'), len(9, 'Tín hiệu')], lines: ['Histogram', 'MACD', 'Tín hiệu'], run: (_, [f, s, g], v) => {
+    const m = sub(ema(v, f), ema(v, s)), signal = expo(m, g);
     return [{ v: sub(m, signal), bar: true }, { v: m, color: BLUE }, { v: signal, color: ORANGE }];
   } },
+  stoch: { short: 'Stoch', params: [len(14, '%K'), len(3, '%D')], lines: ['%K', '%D'], levels: [80, 20], run: (b, [n, d]) => { const k = stochastic(b, n); return [{ v: k, color: BLUE }, { v: smooth(k, d), color: ORANGE }]; } },
+  adx: { short: 'ADX', params: [len(14)], lines: ['ADX', '+DI', '-DI'], run: (b, [n]) => directional(b, n) },
+  dmi: { short: 'DMI', params: [len(14)], lines: ['+DI', '-DI'], run: (b, [n]) => directional(b, n).slice(1) },
+  aroon: { params: [len(14)], lines: ['Aroon Up', 'Aroon Down'], run: (b, [n]) => {
+    const since = (v: number[], pick: (...x: number[]) => number) => roll(v, n + 1, w => (w.lastIndexOf(pick(...w)) / n) * 100);
+    return [{ v: since(H(b), Math.max), color: ORANGE }, { v: since(L(b), Math.min), color: BLUE }];
+  } },
+  ao: { short: 'AO', params: [len(5, 'Nhanh'), len(34, 'Chậm')], lines: ['Histogram'], run: (b, [f, s]) => oscillator(sub(sma(median(b), f), sma(median(b), s))) },
+  ac: { short: 'AC', params: [len(5, 'Nhanh'), len(34, 'Chậm'), len(5, 'Làm mượt')], lines: ['Histogram'], run: (b, [f, s, g]) => { const a = sub(sma(median(b), f), sma(median(b), s)); return oscillator(sub(a, smooth(a, g))); } },
+  atr: { short: 'ATR', params: [len(14)], lines: ['ATR'], run: (b, [n]) => one(atr(b, n), RED) },
+  chaikinvol: { params: [len(10, 'Số phiên EMA'), len(10, 'Số phiên so sánh')], lines: ['Biến động'], run: (b, [n, m]) => { const e = ema(b.map(x => x.high - x.low), n); return one(e.map((x, i) => (i < m || !e[i - m] ? null : (x / e[i - m] - 1) * 100)), BLUE); } },
+  cmf: { short: 'CMF', params: [len(20)], lines: ['CMF'], run: (b, [n]) => one(div(sum(flow(b), n), sum(V(b), n)), GREEN) },
+  chaikinosc: { params: [len(3, 'Nhanh'), len(10, 'Chậm')], lines: ['Dao động'], run: (b, [f, s]) => { const a = cumulate(flow(b)); return one(sub(ema(a, f), ema(a, s)), BLUE); } },
+  volcc: annualized(BLUE, logReturns, stdev),
+  volzero: annualized(ORANGE, logReturns, w => Math.sqrt(mean(w.map(x => x * x)))),
+  volohlc: annualized(PURPLE, b => b.map(x => 0.5 * Math.log(x.high / x.low) ** 2 - (2 * Math.LN2 - 1) * Math.log(x.close / x.open) ** 2), w => Math.sqrt(Math.max(0, mean(w)))),
+  klinger: { params: [len(34, 'Nhanh'), len(55, 'Chậm'), len(13, 'Tín hiệu')], lines: ['Klinger', 'Tín hiệu'], run: (b, [f, s, g]) => {
+    const tp = typical(b), signed = b.map((x, i) => (i && tp[i] >= tp[i - 1] ? x.volume : -x.volume));
+    const k = sub(ema(signed, f), ema(signed, s));
+    return [{ v: k, color: BLUE }, { v: expo(k, g), color: GREEN }];
+  } },
+  smi: { short: 'SMI', params: [len(20, 'Dài'), len(5, 'Ngắn'), len(5, 'Tín hiệu')], lines: ['Histogram', 'SMI', 'Tín hiệu'], run: (b, [l, sh, g]) => { const s = smi(b, l, sh), sig = expo(s, g); return [{ v: sub(s, sig), bar: true }, { v: s, color: BLUE }, { v: sig, color: ORANGE }]; } },
+  bbw: { short: 'BBW', source: true, params: [len(20), ['Độ lệch chuẩn', 2, 0.1]], lines: ['Độ rộng'], run: (_, [n, k], v) => one(div(roll(v, n, stdev), sma(v, n), 2 * k), BLUE) },
+  percentb: { short: '%B', source: true, params: [len(20), ['Độ lệch chuẩn', 2, 0.1]], lines: ['%B'], levels: [1, 0], run: (_, [n, k], v) => {
+    const at = (m: number) => roll(v, n, w => mean(w) + m * stdev(w));
+    return one(zip(sub(v, at(-k)), sub(at(k), at(-k)), (p, d) => (d ? p / d : 0.5)), BLUE);
+  } },
+  uo: { short: 'UO', params: [len(7, 'Ngắn'), len(14, 'Vừa'), len(28, 'Dài')], lines: ['UO'], levels: [70, 30], run: (b, [x1, x2, x3]) => {
+    const low = b.map((x, i) => Math.min(x.low, b[i - 1]?.close ?? x.low));
+    const bp = b.map((x, i) => x.close - low[i]), tr = trueRange(b);
+    const avg = (n: number) => div(sum(bp, n), sum(tr, n));
+    const a = avg(x1), c = avg(x2), d = avg(x3);
+    return one(d.map((z, i) => (z == null || a[i] == null || c[i] == null ? null : (4 * a[i]! + 2 * c[i]! + z) / 7 * 100)), RED);
+  } },
+  cci: { short: 'CCI', params: [len(20)], lines: ['CCI'], levels: [100, -100], run: (b, [n]) => one(roll(typical(b), n, w => { const m = mean(w), d = mean(w.map(x => Math.abs(x - m))); return d ? (w[w.length - 1] - m) / (0.015 * d) : 0; }), BLUE) },
+  willr: { short: '%R', params: [len(14)], lines: ['%R'], levels: [-20, -80], run: (b, [n]) => one(zip(sub(highest(H(b), n), C(b)), sub(highest(H(b), n), lowest(L(b), n)), (p, d) => (d ? -100 * p / d : -50)), PURPLE) },
+  mfi: { short: 'MFI', params: [len(14)], lines: ['MFI'], levels: [80, 20], run: (b, [n]) => {
+    const tp = typical(b);
+    const side = (s: number) => sum(b.map((x, i) => (i && Math.sign(tp[i] - tp[i - 1]) === s ? tp[i] * x.volume : 0)), n);
+    return one(zip(side(1), side(-1), (p, m) => (p + m ? 100 * p / (p + m) : 50)), PURPLE);
+  } },
+  roc: { short: 'ROC', source: true, params: [len(9)], lines: ['ROC'], run: (_, [n], v) => one(v.map((x, i) => (i < n ? null : (x / v[i - n] - 1) * 100)), BLUE) },
+  mom: { short: 'MOM', source: true, params: [len(10)], lines: ['Momentum'], run: (_, [n], v) => one(change(v, n).map((x, i) => (i < n ? null : x)), BLUE) },
+  cmo: { short: 'CMO', source: true, params: [len(9)], lines: ['CMO'], run: (_, [n], v) => { const d = change(v); return one(div(sum(d, n), sum(d.map(Math.abs), n), 100), BLUE); } },
+  ppo: { short: 'PPO', source: true, params: [len(12, 'Nhanh'), len(26, 'Chậm')], lines: ['PPO'], run: (_, [f, s], v) => one(div(sub(ema(v, f), ema(v, s)), ema(v, s), 100), BLUE) },
+  trix: { short: 'TRIX', source: true, params: [len(18)], lines: ['TRIX'], run: (_, [n], v) => { const t = ema(ema(ema(v.map(Math.log), n), n), n); return one(change(t).map(x => x * 10000), RED); } },
+  dpo: { short: 'DPO', source: true, params: [len(21)], lines: ['DPO'], run: (_, [n], v) => one(sub(v, shift(sma(v, n), Math.floor(n / 2) + 1)), GREEN) },
+  force: { short: 'EFI', params: [len(13)], lines: ['EFI'], run: (b, [n]) => one(ema(change(C(b)).map((x, i) => x * b[i].volume), n), RED) },
+  chop: { short: 'CHOP', params: [len(14)], lines: ['CHOP'], run: (b, [n]) => one(zip(sum(trueRange(b), n), sub(highest(H(b), n), lowest(L(b), n)), (s, r) => (r && n > 1 ? 100 * Math.log10(s / r) / Math.log10(n) : 0)), BLUE) },
+  obv: { params: [], lines: ['OBV'], run: b => one(obv(b), '#2dd4bf') },
+  pvt: { params: [], lines: ['PVT'], run: b => STUDIES.pvt.run(b) },
+  adl: { params: [], lines: ['A/D'], run: b => STUDIES.adl.run(b) },
 };

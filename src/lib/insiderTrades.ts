@@ -36,3 +36,20 @@ export function fromCafef(rows: CafefRow[]): ChartEvent[] {
     });
   });
 }
+
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+
+export interface Doc { title: string; text: string; date: string; url: string }
+
+/** CafeF không có file đính kèm: tìm công bố VNDirect nhắc đúng tên người giao dịch, gần ngày nhất (trong 45 ngày). */
+export function attachDocs(trades: ChartEvent[], docs: Doc[]): ChartEvent[] {
+  const all = docs.map(d => ({ ...d, body: plain(`${d.title} ${d.text}`), registering: /dang ky/.test(plain(d.title)) }));
+  return trades.map(t => {
+    const name = plain(t.title.split(' (')[0]).trim();
+    const days = (d: string) => Math.abs(Date.parse(d) - Date.parse(t.date)) / 86_400_000;
+    const best = all.filter(d => d.url && d.body.includes(name) && days(d.date) <= 45)
+      // ưu tiên báo cáo kết quả hơn thông báo đăng ký
+      .sort((a, b) => Number(a.registering) - Number(b.registering) || days(a.date) - days(b.date))[0];
+    return best ? { ...t, url: best.url } : t;
+  });
+}

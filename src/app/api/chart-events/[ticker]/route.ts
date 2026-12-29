@@ -5,7 +5,7 @@ import { vietcapQuarters } from '@/lib/vietcapFigures';
 import { fullText, toEvent, type RawNews } from '@/lib/companyEvents';
 import { toNotice } from '@/lib/stockNotices';
 import { MARKS, toChartEvent, type ChartEvent } from '@/lib/chartEvents';
-import { fromCafef, type CafefRow } from '@/lib/insiderTrades';
+import { attachDocs, fromCafef, type CafefRow, type Doc } from '@/lib/insiderTrades';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -66,7 +66,7 @@ async function cafef(ticker: string) {
   return items;
 }
 
-async function vndirect(ticker: string): Promise<ChartEvent[]> {
+async function vndirect(ticker: string): Promise<{ events: ChartEvent[]; docs: Doc[] }> {
   const q = `tagCodes:${ticker}~newsGroup:disclosure,rights_disclosure~locale:VN`;
   const res = await fetch(
     `https://api-finfo.vndirect.com.vn/v4/news?q=${q}&sort=newsDate:desc~newsTime:desc&size=500`,
@@ -74,10 +74,11 @@ async function vndirect(ticker: string): Promise<ChartEvent[]> {
   );
   if (!res.ok) throw new Error(`VNDirect trả lỗi ${res.status}`);
   const json: { data?: RawNews[] } = await res.json();
-  return fillDividends((json.data ?? []).flatMap(r => {
-    const notice = toNotice(toEvent(r, ticker), ticker);
-    return toChartEvent({ ...notice, summary: [fullText(r)] }) ?? [];
-  }));
+  const items = (json.data ?? []).map(r => ({ notice: toNotice(toEvent(r, ticker), ticker), text: fullText(r) }));
+  return {
+    events: fillDividends(items.flatMap(({ notice, text }) => toChartEvent({ ...notice, summary: [text] }) ?? [])),
+    docs: items.map(({ notice, text }) => ({ title: notice.title, text, date: notice.date, url: notice.url })),
+  };
 }
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ ticker: string }> }) {
@@ -95,10 +96,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
     return NextResponse.json({ error: 'Không lấy được sự kiện' }, { status: 502 });
   }
   const numbers = figures.status === 'fulfilled' ? figures.value : new Map<string, string>();
-  const own = (news.status === 'fulfilled' ? news.value : [])
+  const own = (news.status === 'fulfilled' ? news.value.events : [])
     .map(e => (e.kind === 'report' ? { ...e, detail: numbers.get(reportQuarter(e.title)) ?? '' } : e));
   // ĐHĐCĐ, giao dịch bổ sung, BCTC luôn từ VNDirect; mua/bán ưu tiên CafeF
-  const items = insiders.status === 'fulfilled' ? [...insiders.value, ...own.filter(e => !MARKS[e.kind].top)] : own;
+  const items = insiders.status === 'fulfilled' ? [...attachDocs(insiders.value, news.status === 'fulfilled' ? news.value.docs : []), ...own.filter(e => !MARKS[e.kind].top)] : own;
   // thiếu một nguồn thì không nhớ, để lần sau thử lại
   if (insiders.status === 'fulfilled' && news.status === 'fulfilled' && figures.status === 'fulfilled') cache.set(ticker, { at: Date.now(), items });
   return NextResponse.json(items);

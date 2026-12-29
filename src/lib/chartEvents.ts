@@ -1,13 +1,15 @@
 // Sự kiện gắn lên biểu đồ kỹ thuật, suy ra từ công bố thông tin (tiêu đề + tóm tắt).
 import type { StockNotice } from '@/lib/stockNotices';
+import { dividendText, extraVolume } from '@/lib/eventFigures';
 
-export type MarkKind = 'buy' | 'sell' | 'meeting' | 'extra' | 'report';
+export type MarkKind = 'buy' | 'sell' | 'meeting' | 'extra' | 'dividend' | 'report';
 
 export const MARKS: Record<MarkKind, { letter: string; label: string; color: string; top: boolean }> = {
   buy:     { letter: 'B', label: 'Lãnh đạo mua',       color: '#089981', top: true },
   sell:    { letter: 'S', label: 'Lãnh đạo bán',       color: '#f23645', top: true },
   meeting: { letter: 'E', label: 'ĐHĐCĐ',              color: '#2563eb', top: false },
   extra:   { letter: 'S', label: 'Giao dịch bổ sung',  color: '#ea580c', top: false },
+  dividend: { letter: 'D', label: 'Cổ tức',          color: '#c026d3', top: false },
   report:  { letter: 'F', label: 'BCTC',               color: '#16a34a', top: false },
 };
 
@@ -47,6 +49,8 @@ export function toChartEvent(n: StockNotice): ChartEvent | null {
     const { kind, detail } = insiderTrade(n.title, n.summary);
     return kind === 'insider' || /^Đăng ký/.test(detail) ? null : { ...base, kind, detail };
   }
-  if (EXTRA.test(n.title.normalize('NFC').toLowerCase())) return { ...base, kind: 'extra' };
+  const text = [n.title, ...n.summary].join('. ');
+  if (EXTRA.test(n.title.normalize('NFC').toLowerCase())) return { ...base, kind: 'extra', detail: extraVolume(text) };
+  if (n.kind === 'dividend') return { ...base, kind: 'dividend', detail: dividendText(text) };
   return n.kind === 'report' ? { ...base, kind: 'report' } : null;
 }

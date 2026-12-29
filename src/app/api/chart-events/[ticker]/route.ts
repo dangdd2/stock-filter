@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import YahooFinance from 'yahoo-finance2';
+import { quarterFigures, reportQuarter, type Quarter } from '@/lib/eventFigures';
 import { toEvent, type RawNews } from '@/lib/companyEvents';
 import { toNotice } from '@/lib/stockNotices';
 import { MARKS, toChartEvent, type ChartEvent } from '@/lib/chartEvents';
@@ -9,6 +11,14 @@ export const dynamic = 'force-dynamic';
 
 const cache = new Map<string, { at: number; items: unknown[] }>();
 const TTL = 15 * 60_000;
+const yf = new YahooFinance({ suppressNotices: ['yahooSurvey'] });
+
+async function quarters(ticker: string) {
+  const rows = await yf.fundamentalsTimeSeries(`${ticker}.VN`, {
+    period1: new Date(Date.now() - 6 * 365 * 86_400_000), type: 'quarterly', module: 'financials',
+  }, { validateResult: false });
+  return quarterFigures(rows as unknown as Quarter[]);
+}
 
 async function cafef(ticker: string) {
   const res = await fetch(
@@ -42,16 +52,19 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tic
   const hit = cache.get(ticker);
   if (hit && Date.now() - hit.at < TTL) return NextResponse.json(hit.items);
 
-  const [insiders, news] = await Promise.allSettled([cafef(ticker), vndirect(ticker)]);
+  const [insiders, news, figures] = await Promise.allSettled([cafef(ticker), vndirect(ticker), quarters(ticker)]);
+  if (figures.status === 'rejected') console.warn(`Yahoo BCTC ${ticker}:`, figures.reason);
   if (insiders.status === 'rejected') console.warn(`CafeF ${ticker}, mua/bán lấy từ VNDirect:`, insiders.reason);
   if (news.status === 'rejected') console.warn(`VNDirect ${ticker}:`, news.reason);
   if (insiders.status === 'rejected' && news.status === 'rejected') {
     return NextResponse.json({ error: 'Không lấy được sự kiện' }, { status: 502 });
   }
-  const own = news.status === 'fulfilled' ? news.value : [];
+  const numbers = figures.status === 'fulfilled' ? figures.value : new Map<string, string>();
+  const own = (news.status === 'fulfilled' ? news.value : [])
+    .map(e => (e.kind === 'report' ? { ...e, detail: numbers.get(reportQuarter(e.title)) ?? '' } : e));
   // ĐHĐCĐ, giao dịch bổ sung, BCTC luôn từ VNDirect; mua/bán ưu tiên CafeF
   const items = insiders.status === 'fulfilled' ? [...insiders.value, ...own.filter(e => !MARKS[e.kind].top)] : own;
   // thiếu một nguồn thì không nhớ, để lần sau thử lại
-  if (insiders.status === 'fulfilled' && news.status === 'fulfilled') cache.set(ticker, { at: Date.now(), items });
+  if (insiders.status === 'fulfilled' && news.status === 'fulfilled' && figures.status === 'fulfilled') cache.set(ticker, { at: Date.now(), items });
   return NextResponse.json(items);
 }

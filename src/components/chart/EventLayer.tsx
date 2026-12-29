@@ -41,7 +41,7 @@ function place(a: Api, events: ChartEvent[]): Mark[] {
     // sự kiện doanh nghiệp nằm sát đáy, mỗi loại một dấu
     const bottom = list.filter(e => !MARKS[e.kind].top);
     [...new Set(bottom.map(e => e.kind))].forEach((k, n) => marks.push({
-      key: `${i}-${k}`, x, y: height - 14 - n * STEP, events: bottom.filter(e => e.kind === k), letter: MARKS[k].letter, color: MARKS[k].color,
+      key: `${i}-${k}`, x, y: height - 14 - n * STEP, events: [...new Map(bottom.filter(e => e.kind === k).map(e => [e.detail || e.title, e])).values()], letter: MARKS[k].letter, color: MARKS[k].color,
     }));
   }
   return marks;
@@ -88,7 +88,8 @@ export default function EventLayer({ api, events }: { api: React.RefObject<Api |
           {active.events.map(e => (
             <div key={e.id} className="mb-2 last:mb-0">
               <span className="block text-slate-400">{vnDate(e.date)}</span>
-              <span className="block font-semibold text-slate-100">{e.title}</span>
+              {/* sự kiện doanh nghiệp có con số thì chỉ hiện con số; mua/bán hiện ai và khối lượng */}
+              {(MARKS[e.kind].top || !e.detail) && <span className="block font-semibold text-slate-100">{e.title}</span>}
               {e.detail && <b style={{ color: MARKS[e.kind].color }}>{e.detail}</b>}
             </div>
           ))}

@@ -1,0 +1,59 @@
+// Rút con số cho dấu sự kiện: khối lượng bổ sung, mức cổ tức, doanh thu và EPS theo quý.
+const vi = (n: number, d = 0) => n.toLocaleString('vi-VN', { maximumFractionDigits: d });
+const toNumber = (s: string) => Number(s.replace(/[.,](?=\d{3}(?!\d))/g, '').replace(',', '.'));
+
+const SHARES = /(\d{1,3}(?:[.,]\d{3})+|\d{4,})\s*(?:cp(?!\p{L})|cổ phiếu|cổ phần)/u;
+
+/** Khối lượng giao dịch bổ sung; ưu tiên con số đi sau chữ "bổ sung" hoặc "số lượng". */
+export function extraVolume(text: string): string {
+  const t = text.normalize('NFC').toLowerCase();
+  const at = t.search(/số lượng|khối lượng/);
+  const raw = (at >= 0 ? t.slice(at).match(SHARES) : null)?.[1] ?? t.match(SHARES)?.[1];
+  return raw ? `Giao dịch bổ sung - ${vi(toNumber(raw))} CP` : '';
+}
+
+/** Mức cổ tức: tiền (đồng/CP) hoặc cổ phiếu (tỷ lệ). */
+export function dividendText(text: string): string {
+  const t = text.normalize('NFC').toLowerCase();
+  const year = t.match(/cổ tức[^.;]{0,30}?năm\s*(20\d\d)/)?.[1];
+  const head = `Trả cổ tức${year ? ` năm ${year}` : ''}`;
+  const parts: string[] = [];
+  const cash = t.match(/(\d{1,3}(?:[.,]\d{3})+|\d{2,5})\s*(?:đồng|đ|vnđ)\s*(?:\/|trên|cho)?\s*(?:01|1|một)?\s*(?:cp(?!\p{L})|cổ phiếu|cổ phần)/u)?.[1];
+  const cashRate = t.match(/(?:bằng )?tiền(?: mặt)?[^%;]{0,40}?(\d+(?:[.,]\d+)?)\s*%/)?.[1];
+  if (cash) parts.push(`bằng tiền, ${vi(toNumber(cash))} đồng/CP`);
+  // mệnh giá 10.000 đồng: tỷ lệ 7% tương đương 700 đồng/CP
+  else if (cashRate) parts.push(`bằng tiền, ${vi(Number(cashRate.replace(',', '.')) * 100)} đồng/CP`);
+  const stock = t.match(/bằng cổ phiếu[^;]{0,60}?(\d+(?:[.,]\d+)?\s*%|\d[\d.]*\s*:\s*\d+(?:[.,]\d+)?)/)?.[1];
+  if (stock) parts.push(`bằng cổ phiếu, tỷ lệ ${stock.replace(/\s/g, '')}`);
+  return parts.length ? `${head} ${parts.join('; ')}` : '';
+}
+
+/** Quý mà công bố BCTC nói tới, dạng "3/2026". Không ghi rõ quý thì trả về rỗng (tránh gắn nhầm số). */
+export function reportQuarter(title: string): string {
+  const m = title.normalize('NFC').toLowerCase().match(/quý\s*(iv|i{1,3}|[1-4])(?![\p{L}\d])[^\d]{0,12}(20\d\d)/u);
+  if (!m) return '';
+  return `${({ i: 1, ii: 2, iii: 3, iv: 4 } as Record<string, number>)[m[1]] ?? m[1]}/${m[2]}`;
+}
+
+export type Quarter = { date: Date; totalRevenue?: number; dilutedEPS?: number; basicEPS?: number };
+
+/** "3/2026" → "BCTC Q3/2026: DT: … tỷ, EPS: … đ (+x% cùng kỳ)". */
+export function quarterFigures(rows: Quarter[]): Map<string, string> {
+  const key = (d: Date) => `${Math.floor(d.getUTCMonth() / 3) + 1}/${d.getUTCFullYear()}`;
+  const by = new Map(rows.map(r => [key(r.date), r]));
+  const out = new Map<string, string>();
+  for (const [q, r] of by) {
+    const [n, y] = q.split('/');
+    const eps = r.dilutedEPS ?? r.basicEPS;
+    const before = by.get(`${n}/${Number(y) - 1}`);
+    const old = before?.dilutedEPS ?? before?.basicEPS;
+    const parts: string[] = [];
+    if (r.totalRevenue != null) parts.push(`DT: ${vi(r.totalRevenue / 1e9, 2)} tỷ`);
+    if (eps != null) {
+      const growth = old ? (eps - old) / Math.abs(old) * 100 : null;
+      parts.push(`EPS: ${vi(eps)} đ${growth == null ? '' : ` (${growth > 0 ? '+' : ''}${vi(growth, 2)}% cùng kỳ)`}`);
+    }
+    if (parts.length) out.set(q, `BCTC Q${q}: ${parts.join(', ')}`);
+  }
+  return out;
+}

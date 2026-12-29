@@ -8,11 +8,12 @@ import {
 import { BrushIcon, ClosedLockIcon, CrossIcon, DrawLockIcon, EyeIcon, EyeOffIcon, FibIcon, LayersIcon, MagnetIcon, OpenLockIcon, PatternIcon, PositionIcon, RulerIcon, SmileIcon, TextIcon, TrashIcon, TrendIcon, ZoomIcon } from '@/components/chart/toolbarIcons';
 import SidePanel from '@/components/chart/SidePanel';
 import DrawingLayer, { type Api, type Drawing, type Tool } from '@/components/chart/DrawingLayer';
-import { STUDIES, group, heikin, type Bar, type Frame } from '@/components/chart/indicators';
+import { STUDIES, TUNES, group, heikin, type Bar, type Frame } from '@/components/chart/indicators';
 import EventLayer from '@/components/chart/EventLayer';
 import { FIB_TOOLS } from '@/components/chart/fibGann';
 import { MARKS, type ChartEvent, type MarkKind } from '@/lib/chartEvents';
 import SymbolSearch from '@/components/chart/SymbolSearch';
+import IndicatorLegend, { type IndConfig } from '@/components/chart/IndicatorLegend';
 import IndicatorDialog from '@/components/chart/IndicatorDialog';
 import type { UseWatchlistsReturn } from '@/hooks/useWatchlists';
 import type { StockIndicatorResult } from '@/types';
@@ -83,6 +84,9 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
   const area = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   const { frame, type, inds, grid, watermark } = layout;
+  // ẩn/hiện, tham số và màu của từng chỉ báo
+  const [cfg, setCfg] = useState<Record<string, IndConfig>>(() => load('prochart:ind-config', {}));
+  useEffect(() => { save('prochart:ind-config', cfg); }, [cfg]);
   const set = (p: Partial<typeof DEFAULTS>) => { setLayout(l => ({ ...l, ...p })); setSaved(false); };
 
   useEffect(() => { save('prochart:tabs', tabs); }, [tabs]);
@@ -131,7 +135,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
     main.setData(list.map(b => ({ time: at(b), open: b.open, high: b.high, low: b.low, close: b.close, value: b.close })));
 
     const quiet = { lineWidth: 1 as const, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
-    if (inds.includes('vol')) {
+    if (inds.includes('vol') && !cfg.vol?.hidden) {
       const vol = chart.addSeries(HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
       vol.setData(raw.map(b => ({ time: at(b), value: b.volume, color: b.close >= b.open ? '#08998180' : '#f2364580' })));
       chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
@@ -139,7 +143,9 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
     let pane = 1;
     for (const id of inds) {
       const study = STUDIES[id];
-      const plots = study?.run(raw) ?? [];
+      const tune = TUNES[id], c = cfg[id];
+      if (c?.hidden) continue;
+      const plots = (tune ? tune.run(raw, tune.params.map(([, v], i) => c?.p?.[i] ?? v)) : study?.run(raw)) ?? [];
       if (!plots.length) continue;
       const where = study.pane ? pane++ : 0;
       const format = where === 0 ? { priceFormat } : {};
@@ -147,7 +153,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
         const points = p.v.flatMap((v, i) => (v == null || !Number.isFinite(v) ? [] : [{ time: at(list[i]), value: v, ...(p.bar && { color: v >= 0 ? '#08998199' : '#f2364599' }) }]));
         const series = p.bar
           ? chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, where)
-          : chart.addSeries(LineSeries, { ...quiet, ...format, color: p.color, ...(p.dots && { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 1.5 }) }, where);
+          : chart.addSeries(LineSeries, { ...quiet, ...format, color: c?.color ?? p.color, ...(p.dots && { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 1.5 }) }, where);
         series.setData(points);
       }
     }
@@ -167,7 +173,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
     chart.subscribeCrosshairMove(p => setHover(raw.find(b => b.time === p.time) ?? null));
     api.current = { chart, main, list };
     return () => { api.current = null; chart.remove(); };
-  }, [bars, symbol, frame, type, inds, grid, compare, log, percent, range]);
+  }, [bars, symbol, frame, type, inds, grid, compare, log, percent, range, cfg]);
 
   useEffect(() => {
     const tick = () => setNow(new Date().toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }));
@@ -371,15 +377,19 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
                   O{price(shown.open)} H{price(shown.high)} L{price(shown.low)} C{price(shown.close)} {change >= 0 ? '+' : ''}{(change / (shown.close >= 1000 ? 1000 : 1)).toFixed(2)} ({before ? (change / before.close * 100).toFixed(2) : '0.00'}%)
                 </span>}
               </p>
-              {inds.includes('vol') && shown && <p>Khối lượng <span style={{ color: change >= 0 ? '#089981' : '#f23645' }}>{short(shown.volume)}</span></p>}
-              <div className="flex max-w-xl flex-wrap gap-1 text-xs text-slate-300">
-                {inds.filter(k => k !== 'vol' && STUDIES[k]).map(k => (
-                  <span key={k} className="pointer-events-auto flex items-center gap-1 rounded bg-slate-800/80 px-1.5">
-                    {STUDIES[k].name}<button onClick={() => set({ inds: inds.filter(x => x !== k) })} aria-label={`Gỡ ${STUDIES[k].name}`}><X size={11} /></button>
-                  </span>
-                ))}
-                {compare && <span className="px-1.5">so với {compare.symbol}</span>}
-              </div>
+              <IndicatorLegend
+                items={inds.filter(k => STUDIES[k]).map(k => ({
+                  id: k,
+                  name: TUNES[k]?.short ?? STUDIES[k].name,
+                  params: TUNES[k]?.params ?? [],
+                  value: k === 'vol' && shown && <span style={{ color: change >= 0 ? '#089981' : '#f23645' }}>{short(shown.volume)}</span>,
+                }))}
+                config={cfg}
+                onConfig={(id, c) => setCfg(x => ({ ...x, [id]: c }))}
+                onRemove={id => set({ inds: inds.filter(x => x !== id) })}
+                onClear={() => set({ inds: [] })}
+              />
+              {compare && <p className="text-xs text-slate-300">so với {compare.symbol}</p>}
             </div>
             {watermark && <p className="pointer-events-none absolute inset-0 z-[1] grid place-content-center text-7xl font-black text-white/5">{symbol}</p>}
             {!own.length && <p className="absolute inset-0 grid place-content-center text-sm text-slate-400">{bars.symbol === symbol && bars.error ? `Không tải được biểu đồ ${symbol}.` : 'Đang tải biểu đồ...'}</p>}

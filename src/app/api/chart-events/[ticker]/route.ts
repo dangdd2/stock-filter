@@ -26,10 +26,35 @@ async function quarters(ticker: string) {
   return quarterFigures(rows as unknown as Quarter[]);
 }
 
+const cafefUrl = (ticker: string) =>
+  `https://cafef.vn/du-lieu/Ajax/PageNew/DataHistory/GDCoDong.ashx?Symbol=${ticker}&StartDate=&EndDate=&PageIndex=1&PageSize=500`;
+const CAFEF_HEADERS = { 'User-Agent': 'Mozilla/5.0', Referer: 'https://cafef.vn/' };
+
+/** Chỉ khi chạy dev: trả dữ liệu thô của các nguồn giao dịch nội bộ để đối chiếu định dạng. */
+async function diagnose(ticker: string) {
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  const sources = {
+    cafef: cafefUrl(ticker),
+    vietcap: `https://iq.vietcap.com.vn/api/iq-insight-service/v1/events?ticker=${ticker}&fromDate=${day(new Date(Date.now() - 200 * 86_400_000))}&toDate=${day(new Date())}&page=0&size=50`,
+  };
+  const out = await Promise.all(Object.entries(sources).map(async ([name, url]) => {
+    try {
+      const res = await fetch(url, {
+        headers: name === 'cafef' ? CAFEF_HEADERS : { 'User-Agent': 'Mozilla/5.0', Origin: 'https://trading.vietcap.com.vn', Referer: 'https://trading.vietcap.com.vn/' },
+        cache: 'no-store', signal: AbortSignal.timeout(10_000),
+      });
+      return [name, { url, status: res.status, body: (await res.text()).slice(0, 4000) }];
+    } catch (e) {
+      return [name, { url, error: String(e) }];
+    }
+  }));
+  return Object.fromEntries(out);
+}
+
 async function cafef(ticker: string) {
   const res = await fetch(
-    `https://cafef.vn/du-lieu/Ajax/PageNew/DataHistory/GDCoDong.ashx?Symbol=${ticker}&StartDate=&EndDate=&PageIndex=1&PageSize=500`,
-    { headers: { 'User-Agent': 'Mozilla/5.0', Referer: 'https://cafef.vn/' }, cache: 'no-store', signal: AbortSignal.timeout(8_000) },
+    cafefUrl(ticker),
+    { headers: CAFEF_HEADERS, cache: 'no-store', signal: AbortSignal.timeout(8_000) },
   );
   if (!res.ok) throw new Error(`CafeF trả lỗi ${res.status}`);
   const json: { Data?: { Data?: CafefRow[] } } = await res.json();
@@ -55,9 +80,10 @@ async function vndirect(ticker: string): Promise<ChartEvent[]> {
   }));
 }
 
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ ticker: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ ticker: string }> }) {
   const ticker = (await params).ticker.toUpperCase();
   if (!/^[A-Z0-9]{3}$/.test(ticker)) return NextResponse.json([]);
+  if (process.env.NODE_ENV !== 'production' && req.nextUrl.searchParams.has('debug')) return NextResponse.json(await diagnose(ticker));
   const hit = cache.get(ticker);
   if (hit && Date.now() - hit.at < TTL) return NextResponse.json(hit.items);
 

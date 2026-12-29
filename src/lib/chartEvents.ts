@@ -5,8 +5,8 @@ import { dividendText, extraVolume } from '@/lib/eventFigures';
 export type MarkKind = 'buy' | 'sell' | 'meeting' | 'extra' | 'dividend' | 'report';
 
 export const MARKS: Record<MarkKind, { letter: string; label: string; color: string; top: boolean }> = {
-  buy:     { letter: 'B', label: 'Lãnh đạo mua',       color: '#089981', top: true },
-  sell:    { letter: 'S', label: 'Lãnh đạo bán',       color: '#f23645', top: true },
+  buy:     { letter: 'B', label: 'Nội bộ / cổ đông lớn mua',       color: '#089981', top: true },
+  sell:    { letter: 'S', label: 'Nội bộ / cổ đông lớn bán',       color: '#f23645', top: true },
   meeting: { letter: 'E', label: 'ĐHĐCĐ',              color: '#2563eb', top: false },
   extra:   { letter: 'S', label: 'Giao dịch bổ sung',  color: '#ea580c', top: false },
   dividend: { letter: 'D', label: 'Cổ tức',          color: '#c026d3', top: false },

@@ -249,3 +249,23 @@ export const STUDIES: Record<string, Study> = {
   force: { name: 'Elder Force Index', pane: true, run: b => [{ v: ema(change(C(b)).map((x, i) => x * b[i].volume), 13), color: RED }] },
   chop: { name: 'Choppiness Index', pane: true, run: b => [{ v: zip(sum(trueRange(b), 14), sub(highest(H(b), 14), lowest(L(b), 14)), (s, r) => (r ? 100 * Math.log10(s / r) / Math.log10(14) : 0)), color: BLUE }] },
 };
+
+/** Tên ngắn và tham số chỉnh được của các chỉ báo hay dùng; chỉ báo khác giữ tham số chuẩn. */
+export type Tune = { short: string; params: [label: string, value: number][]; run: (bars: Bar[], p: number[]) => Plot[] };
+const length = (n: number): Tune['params'] => [['Số phiên', n]];
+const average = (short: string, n: number, color: string, f: (v: number[], n: number) => Values): Tune =>
+  ({ short, params: length(n), run: (b, [k]) => [{ v: f(C(b), k), color }] });
+
+export const TUNES: Record<string, Tune> = {
+  ma10: average('MA', 10, '#22d3ee', sma), ma20: average('MA', 20, ORANGE, sma), ma50: average('MA', 50, BLUE, sma),
+  ma100: average('MA', 100, PURPLE, sma), ma200: average('MA', 200, '#f472b6', sma),
+  ema9: average('EMA', 9, '#a3e635', ema), ema21: average('EMA', 21, '#fb923c', ema),
+  ema50: average('EMA', 50, '#60a5fa', ema), ema200: average('EMA', 200, '#e879f9', ema),
+  wma: average('WMA', 20, '#fde047', wma),
+  bb: { short: 'BB', params: [['Số phiên', 20], ['Độ lệch chuẩn', 2]], run: (b, [n, k]) => bands(sma(C(b), n), roll(C(b), n, stdev), k) },
+  rsi: { short: 'RSI', params: length(14), run: (b, [n]) => [{ v: rsi(C(b), n), color: PURPLE }] },
+  macd: { short: 'MACD', params: [['Nhanh', 12], ['Chậm', 26], ['Tín hiệu', 9]], run: (b, [f, s, g]) => {
+    const m = sub(ema(C(b), f), ema(C(b), s)), signal = expo(m, g);
+    return [{ v: sub(m, signal), bar: true }, { v: m, color: BLUE }, { v: signal, color: ORANGE }];
+  } },
+};

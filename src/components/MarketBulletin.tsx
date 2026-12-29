@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { Be_Vietnam_Pro, Playfair_Display } from 'next/font/google';
 import { useJson } from '@/components/dashboard/useJson';
 import { getSector } from '@/lib/sectors';
 import { HNX_TO_HOSE_SET } from '@/data/hnxToHose';
@@ -16,7 +17,9 @@ const UP = '#087a0c', DOWN = '#c40d0d';
 const color = (n: number) => (n > 0 ? UP : n < 0 ? DOWN : '#8a6a00');
 const num = (n: number, d = 2) => n.toLocaleString('en-US', { maximumFractionDigits: d });
 const signed = (n: number, d = 2) => `${n > 0 ? '+' : ''}${num(n, d)}`;
-const serif = { fontFamily: "'Playfair Display', Georgia, serif" };
+const body = Be_Vietnam_Pro({ subsets: ['latin', 'vietnamese'], weight: ['400', '600', '700'] });
+const display = Playfair_Display({ subsets: ['latin', 'vietnamese'], weight: ['700', '900'] });
+const serif = display.style;
 
 const Delta = ({ v }: { v: number }) => <b style={{ color: color(v) }}>{v > 0 ? '▲' : v < 0 ? '▼' : ''} {num(Math.abs(v))}%</b>;
 
@@ -50,8 +53,8 @@ function Stat({ big, unit, tone, title, children }: { big: string; unit: string;
   return (
     <div className="py-4 md:px-5 md:first:pl-0 md:last:pr-0">
       <p className="text-5xl font-black leading-tight" style={{ ...serif, color: tone }}>{big} <span className="text-base text-[#1b1b1b]">{unit}</span></p>
-      <p className="font-bold">{title}</p>
-      <p className="text-xs text-[#5c574b]">{children}</p>
+      <p className="text-[17px] font-bold">{title}</p>
+      <p className="text-[13.5px] text-[#5c574b]">{children}</p>
     </div>
   );
 }
@@ -150,13 +153,12 @@ export default function MarketBulletin({ data, onClose }: { data: StockIndicator
   ].filter(Boolean) : [];
   const belowMa = vn ? ([['MA10', vn.ma10], ['MA20', vn.ma20], ['MA50', vn.ma50]] as const).filter(([, m]) => vn.close < m).map(([n]) => n) : [];
 
-  const heading = 'mb-2 text-xs font-bold uppercase tracking-widest';
+  const heading = 'mb-2 text-xs font-bold uppercase tracking-[0.14em]';
   return (
     <dialog ref={dialog} onClose={onClose} onClick={e => { if (e.target === e.currentTarget) onClose(); }} aria-label="Bản tin thị trường"
       className="m-auto max-h-[96dvh] w-[96vw] overflow-y-auto [scrollbar-width:none] md:max-h-none md:w-fit md:max-w-none md:overflow-hidden rounded-2xl bg-[#dcd5c2] text-[#1b1b1b] shadow-2xl backdrop:bg-black/70">
-      <link rel="stylesheet" precedence="default" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Be+Vietnam+Pro:wght@400;600;700&display=swap" />
-      <div ref={sheet} className="p-4 text-sm md:w-[1200px] md:px-8 md:py-5"
-        style={{ zoom, fontFamily: "'Be Vietnam Pro', sans-serif", backgroundImage: `${PAPER}, radial-gradient(ellipse at center, #e9e4d4 45%, #d6ceb8 100%)` }}>
+      <div ref={sheet} className={`${body.className} p-4 text-sm tracking-[-0.02em] md:w-[1200px] md:px-8 md:py-5`}
+        style={{ zoom, backgroundImage: `${PAPER}, radial-gradient(ellipse at center, #e9e4d4 45%, #d6ceb8 100%)` }}>
         <div className="flex items-center justify-end gap-3">
           <div className="flex items-center gap-3">
             {b && <span style={serif}>{new Date(b.date).toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' })}</span>}
@@ -183,8 +185,8 @@ export default function MarketBulletin({ data, onClose }: { data: StockIndicator
               <div>
                 <p className="font-bold tracking-widest" style={serif}>VNINDEX</p>
                 <p className="my-1 text-6xl font-black leading-none md:text-[104px]" style={{ ...serif, color: color(vn.change) }}>{signed(vn.change)}<span className="text-2xl"> điểm</span></p>
-                <p className="font-bold">Đóng cửa / hiện tại {num(vn.close)}, {signed(vn.pct)}%</p>
-                <ul className="mt-2 list-['–__'] pl-4">{notes.map(n => <li key={n}>{n}</li>)}</ul>
+                <p className="text-[17px] font-bold">Đóng cửa / hiện tại {num(vn.close)}, {signed(vn.pct)}%</p>
+                <ul className="mt-2 list-['–__'] pl-4 text-[14.5px] leading-[22px]">{notes.map(n => <li key={n}>{n}</li>)}</ul>
               </div>
               <div className="h-40 overflow-hidden md:h-[280px]" style={{ maskImage: FADE }}><Hero closes={vn.closes} /></div>
             </div>
@@ -204,7 +206,7 @@ export default function MarketBulletin({ data, onClose }: { data: StockIndicator
               </Stat>
             </div>
 
-            <div className="grid gap-5 pt-4 md:grid-cols-4">
+            <div className="grid gap-5 pt-4 text-[14.5px] leading-[22px] md:grid-cols-4">
               <section>
                 <h3 className={heading}>Ngành</h3>
                 <p>▲ {gainers.slice(0, 3).map(([n, v]) => `${n} ${signed(v)}%`).join(', ') || 'Không có'}</p>

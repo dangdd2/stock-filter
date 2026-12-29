@@ -1,6 +1,6 @@
 // Sự kiện gắn lên biểu đồ kỹ thuật, suy ra từ công bố thông tin (tiêu đề + tóm tắt).
 import type { StockNotice } from '@/lib/stockNotices';
-import { dividendText, extraVolume } from '@/lib/eventFigures';
+import { dividendText, extraVolume, reportQuarter } from '@/lib/eventFigures';
 
 export type MarkKind = 'buy' | 'sell' | 'meeting' | 'extra' | 'dividend' | 'report';
 
@@ -10,7 +10,7 @@ export const MARKS: Record<MarkKind, { letter: string; label: string; color: str
   meeting: { letter: 'E', label: 'ĐHĐCĐ',              color: '#2563eb', top: false },
   extra:   { letter: 'S', label: 'Giao dịch bổ sung',  color: '#ea580c', top: false },
   dividend: { letter: 'D', label: 'Cổ tức',          color: '#c026d3', top: false },
-  report:  { letter: 'F', label: 'BCTC',               color: '#16a34a', top: false },
+  report:  { letter: 'F', label: 'Lợi nhuận quý (BCTC)',               color: '#16a34a', top: false },
 };
 
 export interface ChartEvent {
@@ -54,4 +54,22 @@ export function toChartEvent(n: StockNotice): ChartEvent | null {
   if (EXTRA.test(n.title.normalize('NFC').toLowerCase())) return { ...base, kind: 'extra', detail: extraVolume(text) };
   if (n.kind === 'dividend') return { ...base, kind: 'dividend', detail: dividendText(text) };
   return n.kind === 'report' ? { ...base, kind: 'report' } : null;
+}
+
+/**
+ * Sự kiện được vẽ. Mặc định đáy biểu đồ chỉ có lợi nhuận quý (mỗi quý một dấu);
+ * `all` bật lại mọi công bố: ĐHĐCĐ, cổ tức, giao dịch bổ sung, giải trình, hợp đồng kiểm toán...
+ */
+export function visibleEvents(list: ChartEvent[], off: MarkKind[], all: boolean): ChartEvent[] {
+  const on = list.filter(e => !off.includes(e.kind));
+  if (all) return on;
+  const quarters = new Map<string, ChartEvent>();
+  for (const e of on) {
+    const q = e.kind === 'report' ? reportQuarter(e.title) : '';
+    if (!q) continue;
+    // ưu tiên công bố đã có số, rồi tới công bố sớm nhất của quý
+    const best = quarters.get(q);
+    if (!best || (!best.detail && e.detail) || (!!best.detail === !!e.detail && e.date < best.date)) quarters.set(q, e);
+  }
+  return [...on.filter(e => MARKS[e.kind].top), ...quarters.values()];
 }

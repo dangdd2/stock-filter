@@ -11,7 +11,7 @@ import DrawingLayer, { type Api, type Drawing, type Tool } from '@/components/ch
 import { STUDIES, TUNES, series as priceSeries, group, heikin, type Bar, type Frame } from '@/components/chart/indicators';
 import EventLayer from '@/components/chart/EventLayer';
 import { FIB_TOOLS } from '@/components/chart/fibGann';
-import { MARKS, type ChartEvent, type MarkKind } from '@/lib/chartEvents';
+import { MARKS, visibleEvents, type ChartEvent, type MarkKind } from '@/lib/chartEvents';
 import SymbolSearch from '@/components/chart/SymbolSearch';
 import IndicatorLegend, { type IndConfig } from '@/components/chart/IndicatorLegend';
 import IndicatorSettings from '@/components/chart/IndicatorSettings';
@@ -78,6 +78,8 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
   const [corp, setCorp] = useState({ symbol: '', name: '', board: '' });
   const [events, setEvents] = useState<{ symbol: string; list: ChartEvent[]; error?: boolean }>({ symbol: '', list: [] });
   const [off, setOff] = useState<MarkKind[]>(() => load('prochart:events-off', []));
+  const [allNews, setAllNews] = useState<boolean>(() => load('prochart:events-all', false));
+  useEffect(() => { save('prochart:events-all', allNews); }, [allNews]);
   const [hover, setHover] = useState<Bar | null>(null);
   const [now, setNow] = useState('');
   const box = useRef<HTMLDivElement>(null);
@@ -113,7 +115,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
       .catch(() => { if (alive) setEvents({ symbol, list: [], error: true }); });
     return () => { alive = false; };
   }, [symbol]);
-  const marked = useMemo(() => (events.symbol === symbol ? events.list.filter(e => !off.includes(e.kind)) : []), [events, symbol, off]);
+  const marked = useMemo(() => (events.symbol === symbol ? visibleEvents(events.list, off, allNews) : []), [events, symbol, off, allNews]);
 
   useEffect(() => {
     if (!box.current || bars.symbol !== symbol || !bars.list.length) return;
@@ -311,11 +313,12 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
             <button className={`${item()} border-t border-slate-700`} onClick={() => { setMine(inds); save('prochart:template', inds); setMenu(''); }}><Save size={14} />Lưu thành mẫu của tôi</button>
           </div>)}
           {drop('events', <>Sự kiện</>, 'Sự kiện trên biểu đồ', <div className={`${pop} left-0 top-full mt-1`}>
-            {(Object.keys(MARKS) as MarkKind[]).map(k => <label key={k} className={item()}>
+            {(Object.keys(MARKS) as MarkKind[]).filter(k => allNews || MARKS[k].top || k === 'report').map(k => <label key={k} className={item()}>
               <input type="checkbox" checked={!off.includes(k)} onChange={() => setOff(o => (o.includes(k) ? o.filter(x => x !== k) : [...o, k]))} />
               <b style={{ color: MARKS[k].color }}>{MARKS[k].letter}</b>{MARKS[k].label}
             </label>)}
-            <label className={`${item()} border-t border-slate-700`}><input type="checkbox" checked={links} onChange={() => setLinks(v => !v)} />Link file công bố</label>
+            <label className={`${item()} border-t border-slate-700`}><input type="checkbox" checked={allNews} onChange={() => setAllNews(v => !v)} />Hiện tất cả công bố</label>
+            <label className={item()}><input type="checkbox" checked={links} onChange={() => setLinks(v => !v)} />Link file công bố</label>
             {events.symbol === symbol && (events.error || !events.list.length) && <p className="px-2 py-1 text-xs text-slate-400">{events.error ? 'Không tải được sự kiện.' : 'Chưa có sự kiện.'}</p>}
           </div>)}
           <Sep />

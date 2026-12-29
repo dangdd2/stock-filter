@@ -35,6 +35,7 @@ import ChatbotWidget              from '@/components/ChatbotWidget';
 import MacroBoard                from '@/components/MacroBoard';
 import GoldBoard                 from '@/components/GoldBoard';
 import RankingBoard              from '@/components/RankingBoard';
+import MarketBulletin            from '@/components/MarketBulletin';
 import ProChart                  from '@/components/ProChart';
 import { BarChart2, X } from 'lucide-react';
 
@@ -51,6 +52,7 @@ export default function Home() {
   const [stochFilter,  setStochFilter]  = useState<StochFilter>('ALL');
   const [expandedTicker, setExpandedTicker] = useState<string | null>(null);
   const [activeTab,    setActiveTab]    = useState<ActiveTab>('overview');
+  const [showBulletin, setShowBulletin] = useState(false);
   const [rankFocus,   setRankFocus]    = useState<{ ticker: string; nonce: number } | null>(null);
 
   // Close ticker detail / AI modal on Escape
@@ -150,7 +152,7 @@ export default function Home() {
   return (
     <div className={`text-slate-100 font-sans ${activeTab === 'chart' ? 'flex min-h-dvh flex-col bg-[#0c0e15] lg:h-dvh lg:overflow-hidden' : 'min-h-screen bg-slate-900 pb-24'}`}>
       <Header
-        activeTab={activeTab} setActiveTab={t => { setOppFocus(null); changeTab(t); }}
+        activeTab={activeTab} setActiveTab={t => { if (t === 'bulletin') { setShowBulletin(true); return; } setOppFocus(null); changeTab(t); }}
         tickers={[...new Set(wl.watchlists.flatMap(w => w.tickers))].sort()} onSearch={onWatchlistTickerClick}
         tools={<HeaderTools bell={bell} notices={notices} alerts={alerts} onPickTicker={onBellPick} onPickAlert={onWatchlistTickerClick} />}
       />
@@ -199,6 +201,8 @@ export default function Home() {
           />
         )}
       </main>
+
+      {showBulletin && <MarketBulletin data={allData} onClose={() => setShowBulletin(false)} />}
 
       <ManageModal
         show={wl.showManageModal} manageWatchlists={wl.manageWatchlists} setManageWatchlists={wl.setManageWatchlists}

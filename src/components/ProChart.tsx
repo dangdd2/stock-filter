@@ -3,10 +3,9 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { AreaSeries, BarSeries, BaselineSeries, CandlestickSeries, HistogramSeries, LineSeries, PriceScaleMode, createChart, type UTCTimestamp } from 'lightweight-charts';
 import {
-  ArrowUpRight, Brush, Camera, Crosshair, Eraser, Eye, EyeOff, GitCommitVertical, Layers, LayoutTemplate, Lock, Magnet, Maximize, Minus, MoveDiagonal,
-  PencilLine, Plus, PlusCircle, Redo2, Ruler, Save, Search, Settings, Smile, Square, Trash2, TrendingDown, TrendingUp, Type, Undo2, Unlock, Waypoints, X, ZoomIn, ZoomOut,
-  Spline, Rows3, type LucideProps,
+  ArrowUpRight, Brush, Camera, Crosshair, Eraser, GitCommitVertical, LayoutTemplate, Maximize, Minus, MoveDiagonal, Plus, PlusCircle, Redo2, Save, Search, Settings, Square, TrendingDown, TrendingUp, Type, Undo2, Waypoints, X, Spline, Rows3, type LucideProps,
 } from 'lucide-react';
+import { BrushIcon, ClosedLockIcon, CrossIcon, DrawLockIcon, EyeIcon, EyeOffIcon, FibIcon, LayersIcon, MagnetIcon, OpenLockIcon, PatternIcon, PositionIcon, RulerIcon, SmileIcon, TextIcon, TrashIcon, TrendIcon, ZoomIcon } from '@/components/chart/toolbarIcons';
 import SidePanel from '@/components/chart/SidePanel';
 import DrawingLayer, { type Api, type Drawing, type Tool } from '@/components/chart/DrawingLayer';
 import { STUDIES, group, heikin, type Bar, type Frame } from '@/components/chart/indicators';
@@ -22,14 +21,14 @@ const RANGES = [['5 Năm', 0], ['1 Năm', 250], ['6 Tháng', 130], ['1 Tháng', 
 const TYPES = { candle: 'Nến', hollow: 'Nến rỗng', heikin: 'Heikin Ashi', bar: 'Thanh OHLC', line: 'Đường', area: 'Vùng', baseline: 'Đường cơ sở' };
 type Ind = string;
 const TEMPLATES: [string, Ind[]][] = [['Mặc định', ['vol', 'ma20', 'ma50']], ['Xu hướng dài', ['vol', 'ma50', 'ma200']], ['Động lượng', ['vol', 'ema9', 'ema21', 'rsi', 'macd']], ['Dao động', ['bb', 'stoch', 'vol']], ['Chỉ nến', []]];
-const GROUPS: { title: string; items: (readonly [Tool, string, React.ComponentType<LucideProps>])[] }[] = [
-  { title: 'Con trỏ', items: [['cursor', 'Chữ thập', Crosshair], ['eraser', 'Tẩy (bấm vào hình)', Eraser]] },
-  { title: 'Đường', items: [['trend', 'Đường xu hướng', TrendingUp], ['ray', 'Tia', ArrowUpRight], ['extended', 'Đường kéo dài', MoveDiagonal], ['hline', 'Đường ngang', Minus], ['vline', 'Đường dọc', GitCommitVertical], ['channel', 'Kênh song song (3 điểm)', Rows3]] },
-  { title: 'Fibonacci', items: [...FIB_TOOLS] },
-  { title: 'Mô hình', items: [['xabcd', 'XABCD (5 điểm)', Waypoints]] },
-  { title: 'Vị thế', items: [['long', 'Vị thế mua', TrendingUp], ['short', 'Vị thế bán', TrendingDown]] },
-  { title: 'Hình vẽ', items: [['brush', 'Cọ vẽ tay', Brush], ['rect', 'Hình chữ nhật', Square]] },
-  { title: 'Chữ', items: [['text', 'Ghi chữ', Type]] },
+const GROUPS: { title: string; icon: React.ComponentType<LucideProps>; items: (readonly [Tool, string, React.ComponentType<LucideProps>])[] }[] = [
+  { title: 'Con trỏ', icon: CrossIcon, items: [['cursor', 'Chữ thập', Crosshair], ['eraser', 'Tẩy (bấm vào hình)', Eraser]] },
+  { title: 'Đường', icon: TrendIcon, items: [['trend', 'Đường xu hướng', TrendingUp], ['ray', 'Tia', ArrowUpRight], ['extended', 'Đường kéo dài', MoveDiagonal], ['hline', 'Đường ngang', Minus], ['vline', 'Đường dọc', GitCommitVertical], ['channel', 'Kênh song song (3 điểm)', Rows3]] },
+  { title: 'Fibonacci', icon: FibIcon, items: [...FIB_TOOLS] },
+  { title: 'Mô hình', icon: PatternIcon, items: [['xabcd', 'XABCD (5 điểm)', Waypoints]] },
+  { title: 'Vị thế', icon: PositionIcon, items: [['long', 'Vị thế mua', TrendingUp], ['short', 'Vị thế bán', TrendingDown]] },
+  { title: 'Hình vẽ', icon: BrushIcon, items: [['brush', 'Cọ vẽ tay', Brush], ['rect', 'Hình chữ nhật', Square]] },
+  { title: 'Chữ', icon: TextIcon, items: [['text', 'Ghi chữ', Type]] },
 ];
 const EMOJIS = ['🚀', '🔥', '⭐', '✅', '❌', '⚠️', '🐂', '🐻', '⬆️', '⬇️'];
 const DEFAULTS = { frame: 'D' as Frame, type: 'candle' as keyof typeof TYPES, inds: TEMPLATES[0][1], grid: true, watermark: false };
@@ -213,10 +212,6 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
       .then((list: Bar[]) => setCompare({ symbol: t, list }))
       .catch(() => setCompare(null));
   };
-  const zoom = (k: number) => {
-    const scale = api.current?.chart.timeScale(), r = scale?.getVisibleLogicalRange();
-    if (scale && r) scale.setVisibleLogicalRange({ from: r.to - (r.to - r.from) * k, to: r.to });
-  };
   /** Ảnh chụp gồm cả lớp hình vẽ. */
   const screenshot = () => {
     const chart = api.current?.chart, svg = area.current?.querySelector<SVGSVGElement>('svg.drawing-layer');
@@ -254,8 +249,13 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
       {menu === id && body}
     </div>
   );
-  const side = (title: string, Icon: typeof Minus, onClick: () => void, on = false) => (
-    <button onClick={onClick} title={title} aria-label={title} aria-pressed={on} className={btn(on)}><Icon size={17} /></button>
+  // nút trên thanh công cụ vẽ: co lại đều khi biểu đồ thấp
+  const slot = 'flex min-h-0 w-full max-h-[45px] flex-1 items-center justify-center';
+  const glyph = 'h-full max-h-7 w-7';
+  const railBtn = (on: boolean) => `flex h-full max-h-10 w-10 items-center justify-center rounded-md hover:bg-[#2a2e39] ${on ? 'text-[#2962ff]' : ''}`;
+  const sep = <span className="my-1 h-px w-10 shrink-0 bg-[#434651]" />;
+  const side = (title: string, Icon: React.ComponentType<LucideProps>, onClick: () => void, on = false) => (
+    <div className={slot}><button onClick={onClick} title={title} aria-label={title} aria-pressed={on} className={railBtn(on)}><Icon size={28} className={glyph} /></button></div>
   );
 
   return (
@@ -312,15 +312,18 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
         </div>
 
         <div className="flex min-h-0 flex-1">
-          <div className="flex w-14 shrink-0 flex-col items-center justify-between border-r-4 border-[#2a2e39] px-1 py-2 [&_svg]:size-5">
+          <div className="flex w-14 shrink-0 flex-col items-center border-r-4 border-[#2a2e39] py-1 text-[#d1d4dc]">
             {GROUPS.map(g => {
               const current = g.items.find(i => i[0] === picked[g.title]) ?? g.items[0];
-              const [id, name, Icon] = current, on = g.items.some(i => i[0] === tool);
+              const [id, name, ItemIcon] = current, on = g.items.some(i => i[0] === tool);
+              // công cụ mặc định của nhóm dùng icon theo mẫu
+              const Icon = current === g.items[0] ? g.icon : ItemIcon;
               const choose = (t: Tool) => { setTool(t); setPicked(p => ({ ...p, [g.title]: t })); setHidden(false); setMenu(''); };
               return (
-                <div key={g.title} className="relative flex items-center">
-                  <button onClick={() => choose(id)} title={name} aria-label={name} className={btn(on)}><Icon size={17} /></button>
-                  {g.items.length > 1 && <button onClick={() => toggle(g.title)} aria-label={`Thêm công cụ ${g.title}`} className="absolute -right-1 bottom-0 text-[9px] text-slate-400">▸</button>}
+                <div key={g.title} className={`group relative ${slot}`}>
+                  <button onClick={() => choose(id)} title={name} aria-label={name} aria-pressed={on} className={railBtn(on)}><Icon size={28} className={glyph} /></button>
+                  {g.items.length > 1 && <button onClick={() => toggle(g.title)} aria-label={`Thêm công cụ ${g.title}`} aria-expanded={menu === g.title}
+                    className="absolute -right-1 top-0 h-full w-3 rounded bg-slate-700 text-xs text-slate-300 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">›</button>}
                   {menu === g.title && <div className={`${pop} left-full top-0 ml-2 ${g.title === 'Fibonacci' ? '!max-h-[min(44rem,calc(100dvh-17rem))]' : ''}`}>
                     {g.items.map(([t, label, I]) => <Fragment key={t}>
                       {t === 'gannbox' && <p className="mt-1 border-t border-slate-600 px-2 pb-1 pt-2 text-xs text-slate-400">GANN</p>}
@@ -332,26 +335,32 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
                 </div>
               );
             })}
-            {drop('emoji', <Smile size={17} />, 'Biểu tượng', <div className={`${pop} left-full top-0 ml-2 grid grid-cols-5`}>
-              {EMOJIS.map(e => <button key={e} className="rounded p-1 text-xl hover:bg-slate-700" onClick={() => { setEmoji(e); setTool('emoji'); setHidden(false); setMenu(''); }}>{e}</button>)}
-            </div>, tool === 'emoji')}
-            <span className="my-0.5 h-px w-6 bg-slate-700" />
-            {side('Thước đo', Ruler, () => setTool(t => (t === 'measure' ? 'cursor' : 'measure')), tool === 'measure')}
-            {side('Phóng to vùng chọn', ZoomIn, () => setTool(t => (t === 'zoom' ? 'cursor' : 'zoom')), tool === 'zoom')}
-            {side('Thu nhỏ', ZoomOut, () => zoom(1.4))}
-            <span className="my-0.5 h-px w-6 bg-slate-700" />
-            {side('Nam châm: bám vào giá mở, cao, thấp, đóng', Magnet, () => setMagnet(v => !v), magnet)}
-            {side('Giữ công cụ để vẽ liên tiếp', PencilLine, () => setKeep(v => !v), keep)}
-            {side('Khoá hình vẽ', locked ? Lock : Unlock, () => setLocked(v => !v), locked)}
-            {side('Ẩn hoặc hiện hình vẽ', hidden ? EyeOff : Eye, () => setHidden(v => !v), hidden)}
-            {side('Xoá tất cả hình vẽ của mã này', Trash2, () => { if (!locked && lines.length) { setRedo([...lines].reverse()); write([]); } })}
-            {drop('tree', <Layers size={17} />, 'Danh sách hình vẽ', <div className={`${pop} bottom-0 left-full ml-2`}>
+            <div className={`relative ${slot}`}>
+              <button onClick={() => toggle('emoji')} title="Biểu tượng" aria-label="Biểu tượng" aria-expanded={menu === 'emoji'} className={railBtn(tool === 'emoji')}><SmileIcon className={glyph} /></button>
+              {menu === 'emoji' && <div className={`${pop} left-full top-0 ml-2 grid grid-cols-5`}>
+                {EMOJIS.map(e => <button key={e} className="rounded p-1 text-xl hover:bg-slate-700" onClick={() => { setEmoji(e); setTool('emoji'); setHidden(false); setMenu(''); }}>{e}</button>)}
+              </div>}
+            </div>
+            {sep}
+            {side('Thước đo', RulerIcon, () => setTool(t => (t === 'measure' ? 'cursor' : 'measure')), tool === 'measure')}
+            {side('Phóng to vùng chọn', ZoomIcon, () => setTool(t => (t === 'zoom' ? 'cursor' : 'zoom')), tool === 'zoom')}
+            {sep}
+            {side('Nam châm: bám vào giá mở, cao, thấp, đóng', MagnetIcon, () => setMagnet(v => !v), magnet)}
+            {side('Giữ công cụ để vẽ liên tiếp', DrawLockIcon, () => setKeep(v => !v), keep)}
+            {side('Khoá hình vẽ', locked ? ClosedLockIcon : OpenLockIcon, () => setLocked(v => !v), locked)}
+            {side('Ẩn hoặc hiện hình vẽ', hidden ? EyeOffIcon : EyeIcon, () => setHidden(v => !v), hidden)}
+            {sep}
+            {side('Xoá tất cả hình vẽ của mã này', TrashIcon, () => { if (!locked && lines.length) { setRedo([...lines].reverse()); write([]); } })}
+            <div className={`relative mt-auto ${slot}`}>
+              <button onClick={() => toggle('tree')} title="Danh sách hình vẽ" aria-label="Danh sách hình vẽ" aria-expanded={menu === 'tree'} className={railBtn(menu === 'tree')}><LayersIcon className={glyph} /></button>
+              {menu === 'tree' && <div className={`${pop} bottom-0 left-full ml-2`}>
               {!lines.length && <p className="px-2 py-1 text-xs text-slate-400">Chưa có hình vẽ.</p>}
               {lines.map((d, i) => <div key={d.id} className="flex items-center justify-between gap-3 px-2 py-1 text-sm">
                 <span className="whitespace-nowrap">{i + 1}. {GROUPS.flatMap(g => g.items).find(x => x[0] === d.kind)?.[1] ?? d.text ?? d.kind}</span>
                 <button disabled={locked} onClick={() => remove(d.id)} aria-label={`Xoá hình ${i + 1}`} className="text-rose-400 disabled:opacity-40"><X size={14} /></button>
               </div>)}
-            </div>)}
+              </div>}
+            </div>
           </div>
 
           <div ref={area} className="relative min-w-0 flex-1">

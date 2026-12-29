@@ -19,7 +19,7 @@ async function foreign(date: string, keep: boolean) {
   if (hit) return hit;
   const j: { data?: Row[] } = await get(`https://api-finfo.vndirect.com.vn/v4/foreigns?q=tradingDate:${date}&size=3000`);
   // chỉ cộng cổ phiếu và chứng chỉ quỹ trên HOSE, bỏ dòng tổng của chỉ số
-  const rows = (j.data ?? []).filter(r => r.floor === 'HOSE' && r.type !== 'INDEX');
+  const rows = (j.data ?? []).filter(r => r.floor === 'HOSE' && r.type !== 'INDEX' && !r.code.includes('_'));
   if (!rows.length) return null;
   const buy = rows.reduce((s, r) => s + (r.buyVal ?? 0), 0) / 1e9, sell = rows.reduce((s, r) => s + (r.sellVal ?? 0), 0) / 1e9;
   const stocks = rows.map(r => ({ code: r.code, net: ((r.buyVal ?? 0) - (r.sellVal ?? 0)) / 1e9 })).sort((a, b) => b.net - a.net);

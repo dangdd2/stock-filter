@@ -1,24 +1,19 @@
 // Sự kiện gắn lên biểu đồ kỹ thuật, suy ra từ công bố thông tin (tiêu đề + tóm tắt).
 import type { StockNotice } from '@/lib/stockNotices';
 
-export type MarkKind = 'buy' | 'sell' | 'insider' | 'dividend' | 'report' | 'meeting';
+export type MarkKind = 'buy' | 'sell';
 
-export const MARKS: Record<MarkKind, { letter: string; label: string; color: string; top: boolean }> = {
-  buy:      { letter: 'B', label: 'Nội bộ mua',          color: '#089981', top: true },
-  sell:     { letter: 'S', label: 'Nội bộ bán',          color: '#f23645', top: true },
-  insider:  { letter: 'N', label: 'Giao dịch nội bộ khác', color: '#64748b', top: true },
-  dividend: { letter: 'D', label: 'Cổ tức, quyền',       color: '#c026d3', top: false },
-  report:   { letter: 'F', label: 'BCTC',                color: '#16a34a', top: false },
-  meeting:  { letter: 'H', label: 'Đại hội cổ đông',     color: '#2563eb', top: false },
+export const MARKS: Record<MarkKind, { letter: string; label: string; color: string }> = {
+  buy:  { letter: 'B', label: 'Lãnh đạo mua', color: '#089981' },
+  sell: { letter: 'S', label: 'Lãnh đạo bán', color: '#f23645' },
 };
 
 export interface ChartEvent {
   id: string;
-  date: string;   // YYYY-MM-DD, ngày công bố
+  date: string;   // YYYY-MM-DD
   kind: MarkKind;
-  title: string;
-  detail: string; // "Đăng ký mua: 40.000 CP", có thể rỗng
-  url: string;
+  title: string;  // ai giao dịch
+  detail: string; // "Mua: 40.000 CP"
 }
 
 /** Hướng và khối lượng giao dịch. Không xác định được, hoặc có cả mua lẫn bán, thì trả về 'insider'. */
@@ -38,13 +33,10 @@ export function insiderTrade(title: string, summary: string[]): { kind: 'buy' | 
   return { kind, detail: qty ? `${stage}: ${Number(qty.replace(/[.,]/g, '')).toLocaleString('vi-VN')} CP` : stage };
 }
 
+/** Nguồn dự phòng khi CafeF lỗi: chỉ lấy công bố đã mua/bán (bỏ đăng ký, giao dịch không rõ hướng). */
 export function toChartEvent(n: StockNotice): ChartEvent | null {
-  const base = { id: n.id, date: n.date, title: n.title, url: n.url, detail: '' };
-  if (n.kind === 'insider') return { ...base, ...insiderTrade(n.title, n.summary) };
-  if (n.kind === 'report') return { ...base, kind: 'report' };
-  if (n.kind === 'agm' || n.kind === 'egm') return { ...base, kind: 'meeting' };
-  if (n.kind === 'dividend' || n.kind === 'rights') {
-    return { ...base, kind: 'dividend', detail: n.exDate ? `GDKHQ: ${n.exDate}` : '' };
-  }
-  return null;
+  if (n.kind !== 'insider') return null;
+  const { kind, detail } = insiderTrade(n.title, n.summary);
+  if (kind === 'insider' || /^Đăng ký/.test(detail)) return null;
+  return { id: n.id, date: n.date, kind, title: n.title, detail };
 }

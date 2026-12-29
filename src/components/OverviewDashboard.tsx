@@ -48,7 +48,7 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
 
   return (
     <div className="grid gap-3 items-start xl:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_360px]">
-      <div className="flex min-w-0 flex-col gap-3 max-h-[calc(100dvh-6rem)] xl:sticky xl:top-20">
+      <div className="flex min-w-0 flex-col gap-3 max-h-[calc(100dvh-6rem)] xl:sticky xl:top-20 xl:row-span-2 2xl:row-span-1">
         <div role="tablist" className="flex gap-1 rounded-xl border border-slate-700 bg-slate-800 p-1">
           {AREAS.map(([id, label]) => (
             <button key={id} role="tab" aria-selected={area === id} onClick={() => setArea(id)}
@@ -136,7 +136,7 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
         </section>
       </div>
 
-      <aside className="space-y-3 min-w-0 xl:col-span-2 2xl:col-span-1">
+      <aside className="space-y-3 min-w-0 xl:col-start-2 2xl:col-start-auto">
         <MarketPulse data={data} sectors={sectors} onTickerClick={onTickerClick} />
         <section className={card}>
           <h2 className="font-bold mb-2">Mã có tín hiệu kỹ thuật</h2>

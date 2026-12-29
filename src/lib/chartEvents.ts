@@ -19,6 +19,7 @@ export interface ChartEvent {
   kind: MarkKind;
   title: string;  // ai giao dịch
   detail: string; // "Mua: 40.000 CP"
+  url?: string;   // file công bố, để tự đọc khi chưa tách được số
 }
 
 /** Hướng và khối lượng giao dịch. Không xác định được, hoặc có cả mua lẫn bán, thì trả về 'insider'. */
@@ -43,7 +44,7 @@ const EXTRA = /(giao dịch|niêm yết)[^.;]{0,40}bổ sung|bổ sung[^.;]{0,20
 
 /** Sự kiện từ công bố VNDirect. Mua/bán ở đây chỉ là nguồn dự phòng khi CafeF lỗi (bỏ đăng ký, không rõ hướng). */
 export function toChartEvent(n: StockNotice): ChartEvent | null {
-  const base = { id: n.id, date: n.date, title: n.title, detail: '' };
+  const base = { id: n.id, date: n.date, title: n.title, detail: '', url: n.url };
   if (n.kind === 'agm' || n.kind === 'egm') return { ...base, kind: 'meeting' };
   if (n.kind === 'insider') {
     const { kind, detail } = insiderTrade(n.title, n.summary);

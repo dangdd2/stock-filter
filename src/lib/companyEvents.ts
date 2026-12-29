@@ -44,7 +44,9 @@ function toLines(html: string): string[] {
 const isHttp = (u?: string): u is string => !!u && /^https?:\/\//i.test(u);
 
 export function toEvent(r: RawNews, ticker: string): CompanyEvent {
-  const file = r.attachments?.find(a => isHttp(a.url))?.url;
+  // ưu tiên file PDF nếu công bố đính kèm nhiều file
+  const files = r.attachments?.filter(a => isHttp(a.url)) ?? [];
+  const file = (files.find(a => /\.pdf($|\?)/i.test(a.url) || /\.pdf$/i.test(a.name ?? '')) ?? files[0])?.url;
   return {
     id: r.newsId,
     date: r.newsDate,

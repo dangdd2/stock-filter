@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import YahooFinance from 'yahoo-finance2';
 import { fillDividends, quarterFigures, reportQuarter, type Quarter } from '@/lib/eventFigures';
+import { vietcapQuarters } from '@/lib/vietcapFigures';
 import { fullText, toEvent, type RawNews } from '@/lib/companyEvents';
 import { toNotice } from '@/lib/stockNotices';
 import { MARKS, toChartEvent, type ChartEvent } from '@/lib/chartEvents';
@@ -14,6 +15,11 @@ const TTL = 15 * 60_000;
 const yf = new YahooFinance({ suppressNotices: ['yahooSurvey'] });
 
 async function quarters(ticker: string) {
+  try {
+    return await vietcapQuarters(ticker);
+  } catch (e) {
+    console.warn(`Vietcap BCTC ${ticker}, chuyển sang Yahoo:`, e);
+  }
   const rows = await yf.fundamentalsTimeSeries(`${ticker}.VN`, {
     period1: new Date(Date.now() - 6 * 365 * 86_400_000), type: 'quarterly', module: 'financials',
   }, { validateResult: false });

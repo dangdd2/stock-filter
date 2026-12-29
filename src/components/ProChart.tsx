@@ -290,7 +290,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
               <input type="checkbox" checked={!off.includes(k)} onChange={() => setOff(o => (o.includes(k) ? o.filter(x => x !== k) : [...o, k]))} />
               <b style={{ color: MARKS[k].color }}>{MARKS[k].letter}</b>{MARKS[k].label}
             </label>)}
-            {events.symbol === symbol && (events.error || !events.list.length) && <p className="px-2 py-1 text-xs text-slate-400">{events.error ? 'Không tải được giao dịch.' : 'Chưa có giao dịch của lãnh đạo.'}</p>}
+            {events.symbol === symbol && (events.error || !events.list.length) && <p className="px-2 py-1 text-xs text-slate-400">{events.error ? 'Không tải được sự kiện.' : 'Chưa có sự kiện.'}</p>}
           </div>)}
           <Sep />
           <button onClick={undoDraw} title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác" className={btn()}><Undo2 size={15} /></button>

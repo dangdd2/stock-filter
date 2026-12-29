@@ -1,11 +1,14 @@
 // Sự kiện gắn lên biểu đồ kỹ thuật, suy ra từ công bố thông tin (tiêu đề + tóm tắt).
 import type { StockNotice } from '@/lib/stockNotices';
 
-export type MarkKind = 'buy' | 'sell';
+export type MarkKind = 'buy' | 'sell' | 'meeting' | 'extra' | 'report';
 
-export const MARKS: Record<MarkKind, { letter: string; label: string; color: string }> = {
-  buy:  { letter: 'B', label: 'Lãnh đạo mua', color: '#089981' },
-  sell: { letter: 'S', label: 'Lãnh đạo bán', color: '#f23645' },
+export const MARKS: Record<MarkKind, { letter: string; label: string; color: string; top: boolean }> = {
+  buy:     { letter: 'B', label: 'Lãnh đạo mua',       color: '#089981', top: true },
+  sell:    { letter: 'S', label: 'Lãnh đạo bán',       color: '#f23645', top: true },
+  meeting: { letter: 'E', label: 'ĐHĐCĐ',              color: '#2563eb', top: false },
+  extra:   { letter: 'S', label: 'Giao dịch bổ sung',  color: '#ea580c', top: false },
+  report:  { letter: 'F', label: 'BCTC',               color: '#16a34a', top: false },
 };
 
 export interface ChartEvent {
@@ -33,10 +36,17 @@ export function insiderTrade(title: string, summary: string[]): { kind: 'buy' | 
   return { kind, detail: qty ? `${stage}: ${Number(qty.replace(/[.,]/g, '')).toLocaleString('vi-VN')} CP` : stage };
 }
 
-/** Nguồn dự phòng khi CafeF lỗi: chỉ lấy công bố đã mua/bán (bỏ đăng ký, giao dịch không rõ hướng). */
+// cổ phiếu phát hành thêm được đưa vào giao dịch
+const EXTRA = /(giao dịch|niêm yết)[^.;]{0,40}bổ sung|bổ sung[^.;]{0,20}(niêm yết|đăng ký giao dịch)|thay đổi (đăng ký )?niêm yết/;
+
+/** Sự kiện từ công bố VNDirect. Mua/bán ở đây chỉ là nguồn dự phòng khi CafeF lỗi (bỏ đăng ký, không rõ hướng). */
 export function toChartEvent(n: StockNotice): ChartEvent | null {
-  if (n.kind !== 'insider') return null;
-  const { kind, detail } = insiderTrade(n.title, n.summary);
-  if (kind === 'insider' || /^Đăng ký/.test(detail)) return null;
-  return { id: n.id, date: n.date, kind, title: n.title, detail };
+  const base = { id: n.id, date: n.date, title: n.title, detail: '' };
+  if (n.kind === 'agm' || n.kind === 'egm') return { ...base, kind: 'meeting' };
+  if (n.kind === 'insider') {
+    const { kind, detail } = insiderTrade(n.title, n.summary);
+    return kind === 'insider' || /^Đăng ký/.test(detail) ? null : { ...base, kind, detail };
+  }
+  if (EXTRA.test(n.title.normalize('NFC').toLowerCase())) return { ...base, kind: 'extra' };
+  return n.kind === 'report' ? { ...base, kind: 'report' } : null;
 }

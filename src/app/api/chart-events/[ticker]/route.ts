@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { toEvent, type RawNews } from '@/lib/companyEvents';
 import { toNotice } from '@/lib/stockNotices';
-import { toChartEvent } from '@/lib/chartEvents';
+import { MARKS, toChartEvent, type ChartEvent } from '@/lib/chartEvents';
 import { fromCafef, type CafefRow } from '@/lib/insiderTrades';
 
 export const runtime = 'nodejs';
@@ -25,30 +25,33 @@ async function cafef(ticker: string) {
   return items;
 }
 
+async function vndirect(ticker: string): Promise<ChartEvent[]> {
+  const q = `tagCodes:${ticker}~newsGroup:disclosure,rights_disclosure~locale:VN`;
+  const res = await fetch(
+    `https://api-finfo.vndirect.com.vn/v4/news?q=${q}&sort=newsDate:desc~newsTime:desc&size=500`,
+    { headers: { 'User-Agent': 'Mozilla/5.0' }, cache: 'no-store', signal: AbortSignal.timeout(10_000) },
+  );
+  if (!res.ok) throw new Error(`VNDirect trả lỗi ${res.status}`);
+  const json: { data?: RawNews[] } = await res.json();
+  return (json.data ?? []).flatMap(r => toChartEvent(toNotice(toEvent(r, ticker), ticker)) ?? []);
+}
+
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ ticker: string }> }) {
   const ticker = (await params).ticker.toUpperCase();
   if (!/^[A-Z0-9]{3}$/.test(ticker)) return NextResponse.json([]);
   const hit = cache.get(ticker);
   if (hit && Date.now() - hit.at < TTL) return NextResponse.json(hit.items);
-  try {
-    const items = await cafef(ticker);
-    cache.set(ticker, { at: Date.now(), items });
-    return NextResponse.json(items);
-  } catch (e) {
-    console.warn(`CafeF ${ticker}, chuyển sang VNDirect:`, e);
+
+  const [insiders, news] = await Promise.allSettled([cafef(ticker), vndirect(ticker)]);
+  if (insiders.status === 'rejected') console.warn(`CafeF ${ticker}, mua/bán lấy từ VNDirect:`, insiders.reason);
+  if (news.status === 'rejected') console.warn(`VNDirect ${ticker}:`, news.reason);
+  if (insiders.status === 'rejected' && news.status === 'rejected') {
+    return NextResponse.json({ error: 'Không lấy được sự kiện' }, { status: 502 });
   }
-  try {
-    const q = `tagCodes:${ticker}~newsGroup:disclosure,rights_disclosure~locale:VN`;
-    const res = await fetch(
-      `https://api-finfo.vndirect.com.vn/v4/news?q=${q}&sort=newsDate:desc~newsTime:desc&size=500`,
-      { headers: { 'User-Agent': 'Mozilla/5.0' }, cache: 'no-store', signal: AbortSignal.timeout(10_000) },
-    );
-    if (!res.ok) throw new Error(`VNDirect trả lỗi ${res.status}`);
-    const json: { data?: RawNews[] } = await res.json();
-    const items = (json.data ?? []).flatMap(r => toChartEvent(toNotice(toEvent(r, ticker), ticker)) ?? []);
-    cache.set(ticker, { at: Date.now(), items });
-    return NextResponse.json(items);
-  } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : 'Unknown error' }, { status: 502 });
-  }
+  const own = news.status === 'fulfilled' ? news.value : [];
+  // ĐHĐCĐ, giao dịch bổ sung, BCTC luôn từ VNDirect; mua/bán ưu tiên CafeF
+  const items = insiders.status === 'fulfilled' ? [...insiders.value, ...own.filter(e => !MARKS[e.kind].top)] : own;
+  // thiếu một nguồn thì không nhớ, để lần sau thử lại
+  if (insiders.status === 'fulfilled' && news.status === 'fulfilled') cache.set(ticker, { at: Date.now(), items });
+  return NextResponse.json(items);
 }

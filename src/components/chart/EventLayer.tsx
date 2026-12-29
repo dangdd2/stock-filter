@@ -21,21 +21,28 @@ function place(a: Api, events: ChartEvent[]): Mark[] {
     while (i >= 0 && days[i] > e.date) i--;
     if (i >= 0) byBar.set(i, [...(byBar.get(i) ?? []), e]);
   }
-  const width = a.chart.timeScale().width();
+  const width = a.chart.timeScale().width(), height = a.chart.panes()[0].getHeight();
   const marks: Mark[] = [];
   for (const [i, list] of byBar) {
     const x = a.chart.timeScale().logicalToCoordinate(i as Logical);
     if (x == null || x < 0 || x > width) continue;
+    const top = list.filter(e => MARKS[e.kind].top);
     const high = a.main.priceToCoordinate(a.list[i].high);
-    if (high == null) continue;
-    const extra = list.length - MAX;
-    list.slice(0, MAX).forEach((e, n) => {
-      const more = extra > 0 && n === MAX - 1;
-      marks.push({
-        key: e.id, x, y: Math.max(SIZE, high - 18 - n * STEP), events: more ? list.slice(n) : [e],
-        letter: more ? `+${extra + 1}` : MARKS[e.kind].letter, color: MARKS[e.kind].color,
+    if (high != null) {
+      const extra = top.length - MAX;
+      top.slice(0, MAX).forEach((e, n) => {
+        const more = extra > 0 && n === MAX - 1;
+        marks.push({
+          key: e.id, x, y: Math.max(SIZE, high - 18 - n * STEP), events: more ? top.slice(n) : [e],
+          letter: more ? `+${extra + 1}` : MARKS[e.kind].letter, color: MARKS[e.kind].color,
+        });
       });
-    });
+    }
+    // sự kiện doanh nghiệp nằm sát đáy, mỗi loại một dấu
+    const bottom = list.filter(e => !MARKS[e.kind].top);
+    [...new Set(bottom.map(e => e.kind))].forEach((k, n) => marks.push({
+      key: `${i}-${k}`, x, y: height - 14 - n * STEP, events: bottom.filter(e => e.kind === k), letter: MARKS[k].letter, color: MARKS[k].color,
+    }));
   }
   return marks;
 }
@@ -75,14 +82,14 @@ export default function EventLayer({ api, events }: { api: React.RefObject<Api |
           className="pointer-events-auto absolute max-h-64 w-72 overflow-y-auto rounded-lg border border-slate-600 bg-slate-800 p-3 text-xs shadow-2xl"
           style={{
             left: active.x + 310 > width ? Math.max(4, active.x - 298) : active.x + SIZE / 2,
-            top: Math.max(4, active.y - SIZE / 2),
+            ...(MARKS[active.events[0].kind].top ? { top: Math.max(4, active.y - SIZE / 2) } : { bottom: 36 }),
           }}>
           <button onClick={() => setOpen('')} aria-label="Đóng" className="float-right text-slate-400">✕</button>
           {active.events.map(e => (
             <div key={e.id} className="mb-2 last:mb-0">
               <span className="block text-slate-400">{vnDate(e.date)}</span>
               <span className="block font-semibold text-slate-100">{e.title}</span>
-              <b style={{ color: MARKS[e.kind].color }}>{e.detail}</b>
+              {e.detail && <b style={{ color: MARKS[e.kind].color }}>{e.detail}</b>}
             </div>
           ))}
         </div>

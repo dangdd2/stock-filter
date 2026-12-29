@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Info, NotebookPen, Sparkles, Star } from 'lucide-react';
 import { useAiAnalysis } from '@/hooks/useAiAnalysis';
+import VolumeByPrice from '@/components/chart/VolumeByPrice';
 import WatchlistTab from '@/components/chart/WatchlistTab';
 import { tone } from '@/lib/treemap';
 import type { UseWatchlistsReturn } from '@/hooks/useWatchlists';
@@ -210,7 +211,9 @@ export default function SidePanel({ symbol, data, wl, onOpen, onInfo }: Props) {
             </>}
           </>}
 
-          {rail === 'Thông tin' && tab === 'Cung cầu' && (ticks?.length ? <SupplyDemand ticks={ticks} /> : <Empty text={ticks ? 'Phiên này chưa có lệnh khớp.' : wait} />)}
+          {rail === 'Thông tin' && tab === 'Cung cầu' && (ticks?.length
+            ? <div className="space-y-3 pb-14"><SupplyDemand ticks={ticks} /><VolumeByPrice key={symbol} ticks={ticks} color={color} /></div>
+            : <Empty text={ticks ? 'Phiên này chưa có lệnh khớp.' : wait} />)}
 
           {rail === 'Thông tin' && tab === 'Bài viết' && (cur.news?.length ? cur.news.map(n => (
             <a key={n.id} href={n.url} target="_blank" rel="noreferrer" className="block border-b border-slate-700 py-2 text-sm text-violet-300 hover:underline">

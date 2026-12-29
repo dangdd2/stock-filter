@@ -3,14 +3,15 @@
 import { useEffect, useRef, useState } from 'react';
 import type { IChartApi, ISeriesApi, Logical } from 'lightweight-charts';
 import type { Bar } from './indicators';
+import { FIB_NEED, FibShape, isFib, type FibKind } from './fibGann';
 
 export type Point = { time: number; price: number };
-export type Kind = 'trend' | 'ray' | 'extended' | 'hline' | 'vline' | 'channel' | 'rect' | 'fib' | 'xabcd' | 'long' | 'short' | 'brush' | 'text' | 'emoji' | 'measure' | 'zoom';
+export type Kind = 'trend' | 'ray' | 'extended' | 'hline' | 'vline' | 'channel' | 'rect' | FibKind | 'xabcd' | 'long' | 'short' | 'brush' | 'text' | 'emoji' | 'measure' | 'zoom';
 export type Tool = Kind | 'cursor' | 'eraser';
 export type Drawing = { id: number; kind: Kind; pts: Point[]; text?: string };
 export type Api = { chart: IChartApi; main: ISeriesApi<'Candlestick'> | ISeriesApi<'Bar'> | ISeriesApi<'Line'> | ISeriesApi<'Area'> | ISeriesApi<'Baseline'>; list: Bar[] };
 
-const NEED: Partial<Record<Kind, number>> = { hline: 1, vline: 1, text: 1, emoji: 1, channel: 3, xabcd: 5 };
+const NEED: Partial<Record<Kind, number>> = { hline: 1, vline: 1, text: 1, emoji: 1, channel: 3, xabcd: 5, ...FIB_NEED };
 const fmt = (v: number) => (Math.abs(v) >= 1000 ? v / 1000 : v).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 
 /** Vị trí (có phần lẻ) của một mốc thời gian trong dãy nến. */
@@ -127,6 +128,7 @@ export default function DrawingLayer({ api, tool, drawings, emoji, magnet, locke
     const label = (x: number, y: number, t: string, fill = '#f5d0fe', size = 11) => <text x={x} y={y} fill={fill} fontSize={size} fontWeight="bold">{t}</text>;
     const reach = (from: number[], to: number[], k: number) => [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k];
     const far = (W * 2) / Math.max(1, Math.abs(b[0] - a[0]));
+    if (isFib(d.kind)) return <FibShape kind={d.kind} xy={xy} prices={d.pts.map(v => v.price)} width={W} height={H} fmt={fmt} />;
     switch (d.kind) {
       case 'hline': return <>{seg(0, a[1], W, a[1])}{label(W - 60, a[1] - 4, fmt(p.price))}</>;
       case 'vline': return seg(a[0], 0, a[0], H);
@@ -139,10 +141,6 @@ export default function DrawingLayer({ api, tool, drawings, emoji, magnet, locke
         return <><polygon points={`${a} ${b} ${b[0]},${b[1] + off} ${a[0]},${a[1] + off}`} fill="#a855f722" />{seg(a[0], a[1], b[0], b[1])}{seg(a[0], a[1] + off, b[0], b[1] + off)}</>;
       }
       case 'rect': return <rect x={Math.min(a[0], b[0])} y={Math.min(a[1], b[1])} width={Math.abs(b[0] - a[0])} height={Math.abs(b[1] - a[1])} stroke="#e879f9" strokeWidth="2" fill="#a855f722" />;
-      case 'fib': return [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1].map(k => {
-        const y = b[1] + (a[1] - b[1]) * k;
-        return <g key={k}>{seg(Math.min(a[0], b[0]), y, Math.max(a[0], b[0]), y, { strokeWidth: 1, stroke: k === 0.5 ? '#f59e0b' : '#38bdf8' })}{label(Math.max(a[0], b[0]) + 4, y + 4, `${k} (${fmt(q.price + (p.price - q.price) * k)})`, '#7dd3fc')}</g>;
-      });
       case 'xabcd': return <><polyline points={xy.join(' ')} {...line} />{xy.map((v, i) => <g key={i}>{label(v[0] - 4, v[1] - 6, 'XABCD'[i])}</g>)}</>;
       case 'brush': return <polyline points={xy.join(' ')} {...line} strokeLinejoin="round" strokeLinecap="round" />;
       case 'text': return label(a[0], a[1], d.text ?? '', '#f8fafc', 14);

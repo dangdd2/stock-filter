@@ -1,16 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { AreaSeries, BarSeries, BaselineSeries, CandlestickSeries, HistogramSeries, LineSeries, PriceScaleMode, createChart, type UTCTimestamp } from 'lightweight-charts';
 import {
   ArrowUpRight, Brush, Camera, Crosshair, Eraser, Eye, EyeOff, GitCommitVertical, Layers, LayoutTemplate, Lock, Magnet, Maximize, Minus, MoveDiagonal,
   PencilLine, Plus, PlusCircle, Redo2, Ruler, Save, Search, Settings, Smile, Square, Trash2, TrendingDown, TrendingUp, Type, Undo2, Unlock, Waypoints, X, ZoomIn, ZoomOut,
-  AlignJustify, Spline, Rows3,
+  Spline, Rows3, type LucideProps,
 } from 'lucide-react';
 import SidePanel from '@/components/chart/SidePanel';
 import DrawingLayer, { type Api, type Drawing, type Tool } from '@/components/chart/DrawingLayer';
 import { STUDIES, group, heikin, type Bar, type Frame } from '@/components/chart/indicators';
 import EventLayer from '@/components/chart/EventLayer';
+import { FIB_TOOLS } from '@/components/chart/fibGann';
 import { MARKS, type ChartEvent, type MarkKind } from '@/lib/chartEvents';
 import IndicatorDialog from '@/components/chart/IndicatorDialog';
 import type { UseWatchlistsReturn } from '@/hooks/useWatchlists';
@@ -20,10 +21,10 @@ const RANGES = [['5 Năm', 0], ['1 Năm', 250], ['6 Tháng', 130], ['1 Tháng', 
 const TYPES = { candle: 'Nến', hollow: 'Nến rỗng', heikin: 'Heikin Ashi', bar: 'Thanh OHLC', line: 'Đường', area: 'Vùng', baseline: 'Đường cơ sở' };
 type Ind = string;
 const TEMPLATES: [string, Ind[]][] = [['Mặc định', ['vol', 'ma20', 'ma50']], ['Xu hướng dài', ['vol', 'ma50', 'ma200']], ['Động lượng', ['vol', 'ema9', 'ema21', 'rsi', 'macd']], ['Dao động', ['bb', 'stoch', 'vol']], ['Chỉ nến', []]];
-const GROUPS: { title: string; items: [Tool, string, typeof Minus][] }[] = [
+const GROUPS: { title: string; items: (readonly [Tool, string, React.ComponentType<LucideProps>])[] }[] = [
   { title: 'Con trỏ', items: [['cursor', 'Chữ thập', Crosshair], ['eraser', 'Tẩy (bấm vào hình)', Eraser]] },
   { title: 'Đường', items: [['trend', 'Đường xu hướng', TrendingUp], ['ray', 'Tia', ArrowUpRight], ['extended', 'Đường kéo dài', MoveDiagonal], ['hline', 'Đường ngang', Minus], ['vline', 'Đường dọc', GitCommitVertical], ['channel', 'Kênh song song (3 điểm)', Rows3]] },
-  { title: 'Fibonacci', items: [['fib', 'Fibonacci thoái lui', AlignJustify]] },
+  { title: 'Fibonacci', items: [...FIB_TOOLS] },
   { title: 'Mô hình', items: [['xabcd', 'XABCD (5 điểm)', Waypoints]] },
   { title: 'Vị thế', items: [['long', 'Vị thế mua', TrendingUp], ['short', 'Vị thế bán', TrendingDown]] },
   { title: 'Hình vẽ', items: [['brush', 'Cọ vẽ tay', Brush], ['rect', 'Hình chữ nhật', Square]] },
@@ -185,6 +186,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea, select')) return;
       if (e.key === 'Escape') { setTool('cursor'); setMenu(''); }
+      if (e.altKey && e.code === 'KeyF') { e.preventDefault(); setTool('fib'); setPicked(p => ({ ...p, Fibonacci: 'fib' })); setHidden(false); setMenu(''); }
       if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undoDraw(); }
       if ((e.ctrlKey || e.metaKey) && e.key === 'y') { e.preventDefault(); redoDraw(); }
     };
@@ -315,8 +317,13 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
                 <div key={g.title} className="relative flex items-center">
                   <button onClick={() => choose(id)} title={name} aria-label={name} className={btn(on)}><Icon size={17} /></button>
                   {g.items.length > 1 && <button onClick={() => toggle(g.title)} aria-label={`Thêm công cụ ${g.title}`} className="absolute -right-1 bottom-0 text-[9px] text-slate-400">▸</button>}
-                  {menu === g.title && <div className={`${pop} left-full top-0 ml-2`}>
-                    {g.items.map(([t, label, I]) => <button key={t} className={item(tool === t)} onClick={() => choose(t)}><I size={15} />{label}</button>)}
+                  {menu === g.title && <div className={`${pop} left-full top-0 ml-2 ${g.title === 'Fibonacci' ? '!max-h-[min(44rem,calc(100dvh-17rem))]' : ''}`}>
+                    {g.items.map(([t, label, I]) => <Fragment key={t}>
+                      {t === 'gannbox' && <p className="mt-1 border-t border-slate-600 px-2 pb-1 pt-2 text-xs text-slate-400">GANN</p>}
+                      <button className={`${item()} ${tool === t ? '!bg-[#4a5bf5] text-white' : ''}`} onClick={() => choose(t)}>
+                        <I size={20} />{label}{t === 'fib' && <span className="ml-auto pl-8 text-xs text-slate-400">Alt + F</span>}
+                      </button>
+                    </Fragment>)}
                   </div>}
                 </div>
               );

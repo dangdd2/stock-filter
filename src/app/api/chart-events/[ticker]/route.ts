@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import YahooFinance from 'yahoo-finance2';
-import { quarterFigures, reportQuarter, type Quarter } from '@/lib/eventFigures';
-import { toEvent, type RawNews } from '@/lib/companyEvents';
+import { fillDividends, quarterFigures, reportQuarter, type Quarter } from '@/lib/eventFigures';
+import { fullText, toEvent, type RawNews } from '@/lib/companyEvents';
 import { toNotice } from '@/lib/stockNotices';
 import { MARKS, toChartEvent, type ChartEvent } from '@/lib/chartEvents';
 import { fromCafef, type CafefRow } from '@/lib/insiderTrades';
@@ -43,7 +43,10 @@ async function vndirect(ticker: string): Promise<ChartEvent[]> {
   );
   if (!res.ok) throw new Error(`VNDirect trả lỗi ${res.status}`);
   const json: { data?: RawNews[] } = await res.json();
-  return (json.data ?? []).flatMap(r => toChartEvent(toNotice(toEvent(r, ticker), ticker)) ?? []);
+  return fillDividends((json.data ?? []).flatMap(r => {
+    const notice = toNotice(toEvent(r, ticker), ticker);
+    return toChartEvent({ ...notice, summary: [fullText(r)] }) ?? [];
+  }));
 }
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ ticker: string }> }) {

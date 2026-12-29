@@ -23,9 +23,40 @@ export function dividendText(text: string): string {
   if (cash) parts.push(`bằng tiền, ${vi(toNumber(cash))} đồng/CP`);
   // mệnh giá 10.000 đồng: tỷ lệ 7% tương đương 700 đồng/CP
   else if (cashRate) parts.push(`bằng tiền, ${vi(Number(cashRate.replace(',', '.')) * 100)} đồng/CP`);
-  const stock = t.match(/bằng cổ phiếu[^;]{0,60}?(\d+(?:[.,]\d+)?\s*%|\d[\d.]*\s*:\s*\d+(?:[.,]\d+)?)/)?.[1];
-  if (stock) parts.push(`bằng cổ phiếu, tỷ lệ ${stock.replace(/\s/g, '')}`);
+  const stock = stockRatio(t);
+  if (stock) parts.push(`bằng cổ phiếu, tỷ lệ ${stock}`);
   return parts.length ? `${head} ${parts.join('; ')}` : '';
+}
+
+/** Tỷ lệ cổ tức cổ phiếu: "100:15" hoặc "15%". */
+function stockRatio(t: string): string {
+  if (!/cổ tức[^.;]{0,60}bằng cổ phiếu|bằng cổ phiếu/.test(t)) return '';
+  // "cổ đông sở hữu 100 cổ phiếu được nhận (thêm) 15 cổ phiếu mới"
+  const got = t.match(/(\d[\d.]*)\s*(?:cổ phiếu|cp)[^.;:]{0,30}?(?:được )?nhận(?: thêm| về)?\s*(\d[\d.,]*)\s*(?:cổ phiếu|cp)/);
+  if (got) return `${got[1]}:${got[2].replace(/[.,]$/, '')}`;
+  const near = t.match(/bằng cổ phiếu[^;]{0,60}?(\d+(?:[.,]\d+)?\s*%|\d[\d.]*\s*:\s*\d+(?:[.,]\d+)?)/)?.[1];
+  // công bố vừa trả tiền vừa trả cổ phiếu thì "tỷ lệ" đứng riêng không rõ là của phần nào
+  const loose = /bằng tiền/.test(t) ? undefined : t.match(/tỷ lệ[^\d%]{0,60}?(\d+(?:[.,]\d+)?\s*%|\d[\d.]*\s*:\s*\d+(?:[.,]\d+)?)/)?.[1];
+  return (near ?? loose ?? '').replace(/\s/g, '');
+}
+
+/** Công bố chưa có con số thì mượn của công bố khác cùng năm, cùng hình thức; vẫn không có thì nói rõ. */
+export function fillDividends<T extends { kind: string; title: string; detail: string }>(events: T[]): T[] {
+  const tag = (s: string) => {
+    const t = s.normalize('NFC').toLowerCase();
+    const year = t.match(/năm\s*(20\d\d)/)?.[1];
+    const form = /bằng cổ phiếu/.test(t) ? 'cổ phiếu' : /bằng tiền/.test(t) ? 'tiền' : '';
+    return { year, form };
+  };
+  const known = events.filter(e => e.kind === 'dividend' && e.detail);
+  return events.map(e => {
+    if (e.kind !== 'dividend' || e.detail) return e;
+    const { year, form } = tag(e.title);
+    if (!year || !form) return e;
+    const other = known.find(k => { const o = tag(k.detail); return o.year === year && o.form === form; });
+    const unit = form === 'tiền' ? 'mức chi' : 'tỷ lệ';
+    return { ...e, detail: other?.detail ?? `Trả cổ tức năm ${year} bằng ${form}, công bố chưa ghi ${unit}` };
+  });
 }
 
 /** Quý mà công bố BCTC nói tới, dạng "3/2026". Không ghi rõ quý thì trả về rỗng (tránh gắn nhầm số). */

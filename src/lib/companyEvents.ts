@@ -15,7 +15,7 @@ export interface CompanyEvent {
 export type CompanyEvents = Record<EventKind, CompanyEvent[]>;
 
 export interface RawNews {
-  newsId: string; newsTitle?: string; newsAbstract?: string; newsDate: string; newsTime?: string;
+  newsId: string; newsTitle?: string; newsAbstract?: string; newsContent?: string; newsDate: string; newsTime?: string;
   newsSource?: string; newsUrl?: string; attachments?: { name: string; url: string }[];
 }
 
@@ -28,6 +28,9 @@ function decode(s: string): string {
     return n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m;
   });
 }
+
+/** Toàn bộ chữ của công bố (tóm tắt + nội dung), không cắt ngắn. */
+export const fullText = (r: RawNews) => decode(`${r.newsAbstract ?? ''} ${r.newsContent ?? ''}`.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
 
 function toLines(html: string): string[] {
   return decode(html.replace(/<\/(p|li|div)>|<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' '))

@@ -128,7 +128,7 @@ export default function SidePanel({ symbol, data, wl, onOpen, onInfo }: Props) {
   const noteText = note.symbol === symbol ? note.text : (() => { try { return localStorage.getItem(`note:${symbol}`) ?? ''; } catch { return ''; } })();
 
   return (
-    <aside className="flex h-[80dvh] min-h-0 overflow-hidden rounded-lg bg-[#171b26] lg:h-full">
+    <aside className="flex h-[80dvh] min-h-0 overflow-hidden rounded-lg bg-[var(--chart-bg)] lg:h-full">
       <div className="flex min-w-0 flex-1 flex-col p-3">
         {rail !== 'Watchlist' && <div className="flex justify-between gap-2">
           <div className="min-w-0">
@@ -139,7 +139,7 @@ export default function SidePanel({ symbol, data, wl, onOpen, onInfo }: Props) {
         </div>}
 
         {rail === 'Thông tin' && <div className="my-2 grid grid-cols-4 gap-1">
-          {TABS.map(t => <button key={t} onClick={() => setTab(t)} className={`rounded py-2 text-sm font-bold ${tab === t ? 'bg-[#2a2e3d] text-violet-400' : 'bg-[#222634]'}`}>{t}</button>)}
+          {TABS.map(t => <button key={t} onClick={() => setTab(t)} className={`rounded py-2 text-sm font-bold ${tab === t ? 'bg-[var(--chart-active)] text-violet-400' : 'bg-[var(--chart-raise)]'}`}>{t}</button>)}
         </div>}
 
         <div className="min-h-0 flex-1 overflow-y-auto pr-1">
@@ -227,10 +227,10 @@ export default function SidePanel({ symbol, data, wl, onOpen, onInfo }: Props) {
           <Row k="KL bán chủ động"><span style={{ color: RED }}>{num(sum('B'), 0)}</span></Row>
         </div>}
       </div>
-      <nav aria-label="Chuyển bảng" className="flex w-10 shrink-0 flex-col bg-[#0c0e15] pl-0.5">
+      <nav aria-label="Chuyển bảng" className="flex w-10 shrink-0 flex-col bg-[var(--chart-page)] pl-0.5">
         {RAIL.map(([r, Icon]) => (
           <button key={r} onClick={() => setRail(r)} aria-pressed={rail === r}
-            className={`flex flex-col items-center gap-2 py-4 text-sm font-bold first:rounded-t-lg last:rounded-b-lg ${r === 'AI Chart' ? `bg-gradient-to-b from-violet-500 to-violet-700 text-white ${rail === r ? 'ring-2 ring-inset ring-white/60' : ''}` : rail === r ? 'bg-[#171b26] text-violet-400' : 'bg-[#35296b] text-violet-200 hover:bg-[#43348a]'}`}>
+            className={`flex flex-col items-center gap-2 py-4 text-sm font-bold first:rounded-t-lg last:rounded-b-lg ${r === 'AI Chart' ? `bg-gradient-to-b from-violet-500 to-violet-700 text-white ${rail === r ? 'ring-2 ring-inset ring-white/60' : ''}` : rail === r ? 'bg-[var(--chart-bg)] text-violet-400' : 'bg-[var(--chart-rail)] text-violet-200 hover:bg-[var(--chart-rail-hover)]'}`}>
             {r === 'AI Chart' && <Icon size={16} />}
             <span className="[writing-mode:vertical-rl]">{r}</span>
           </button>

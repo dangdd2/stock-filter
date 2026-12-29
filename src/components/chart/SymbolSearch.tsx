@@ -29,7 +29,7 @@ export default function SymbolSearch({ initial, suggestions, onPick, onClose }: 
   return (
     <div className="absolute inset-0 z-40 grid place-items-center bg-black/50 p-4" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-label="Tìm kiếm mã giao dịch" onKeyDown={e => { if (e.key === 'Escape') onClose(); }}
-        className="flex h-full max-h-[800px] w-full max-w-4xl flex-col rounded-lg border border-slate-700 bg-[#1e222d] shadow-2xl">
+        className="flex h-full max-h-[800px] w-full max-w-4xl flex-col rounded-lg border border-slate-700 bg-[var(--chart-dialog)] shadow-2xl">
         <div className="flex items-center justify-between px-6 py-5">
           <h2 className="text-xl font-bold">Tìm kiếm Mã giao dịch</h2>
           <button onClick={onClose} aria-label="Đóng"><X size={24} /></button>

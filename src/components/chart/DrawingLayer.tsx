@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { IChartApi, ISeriesApi, Logical } from 'lightweight-charts';
 import type { Bar } from './indicators';
+import { getTheme } from '@/lib/theme';
 import { FIB_NEED, FibShape, isFib, type FibKind } from './fibGann';
 
 export type Point = { time: number; price: number };
@@ -129,6 +130,7 @@ export default function DrawingLayer({ api, tool, drawings, emoji, magnet, locke
     const reach = (from: number[], to: number[], k: number) => [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k];
     const far = (W * 2) / Math.max(1, Math.abs(b[0] - a[0]));
     if (isFib(d.kind)) return <FibShape kind={d.kind} xy={xy} prices={d.pts.map(v => v.price)} width={W} height={H} fmt={fmt} />;
+    const ink = getTheme() === 'light' ? '#131722' : '#f8fafc';
     switch (d.kind) {
       case 'hline': return <>{seg(0, a[1], W, a[1])}{label(W - 60, a[1] - 4, fmt(p.price))}</>;
       case 'vline': return seg(a[0], 0, a[0], H);
@@ -143,7 +145,7 @@ export default function DrawingLayer({ api, tool, drawings, emoji, magnet, locke
       case 'rect': return <rect x={Math.min(a[0], b[0])} y={Math.min(a[1], b[1])} width={Math.abs(b[0] - a[0])} height={Math.abs(b[1] - a[1])} stroke="#e879f9" strokeWidth="2" fill="#a855f722" />;
       case 'xabcd': return <><polyline points={xy.join(' ')} {...line} />{xy.map((v, i) => <g key={i}>{label(v[0] - 4, v[1] - 6, 'XABCD'[i])}</g>)}</>;
       case 'brush': return <polyline points={xy.join(' ')} {...line} strokeLinejoin="round" strokeLinecap="round" />;
-      case 'text': return label(a[0], a[1], d.text ?? '', '#f8fafc', 14);
+      case 'text': return label(a[0], a[1], d.text ?? '', ink, 14);
       case 'emoji': return <text x={a[0]} y={a[1]} fontSize="24" textAnchor="middle" dominantBaseline="middle">{d.text}</text>;
       case 'long': case 'short': {
         // điểm 1 là giá vào, điểm 2 là mục tiêu; cắt lỗ bằng nửa khoảng cách (R:R = 2)
@@ -151,14 +153,14 @@ export default function DrawingLayer({ api, tool, drawings, emoji, magnet, locke
         const y = (v: number) => toXY({ time: p.time, price: v })[1];
         const x = Math.min(a[0], b[0]), w = Math.max(60, Math.abs(b[0] - a[0]));
         const box = (v: number, fill: string) => <rect x={x} y={Math.min(a[1], y(v))} width={w} height={Math.abs(y(v) - a[1])} fill={fill} />;
-        return <>{box(p.price + target, '#10b98140')}{box(p.price - target / 2, '#f43f5e40')}{seg(x, a[1], x + w, a[1], { stroke: '#e2e8f0', strokeWidth: 1 })}
+        return <>{box(p.price + target, '#10b98140')}{box(p.price - target / 2, '#f43f5e40')}{seg(x, a[1], x + w, a[1], { stroke: ink, strokeWidth: 1 })}
           {label(x + 4, y(p.price + target) + 12, `Mục tiêu ${fmt(p.price + target)}`)}{label(x + 4, a[1] - 4, `Vào ${fmt(p.price)}`)}{label(x + 4, y(p.price - target / 2) - 4, `Cắt lỗ ${fmt(p.price - target / 2)}`)}</>;
       }
       default: { // thước đo và khung zoom
         const list = api.current!.list, up = q.price >= p.price;
         const bars = Math.round(indexOf(list, q.time) - indexOf(list, p.time));
         return <><rect x={Math.min(a[0], b[0])} y={Math.min(a[1], b[1])} width={Math.abs(b[0] - a[0])} height={Math.abs(b[1] - a[1])} fill={up ? '#10b98133' : '#f43f5e33'} />
-          {d.kind === 'measure' && label(Math.min(a[0], b[0]), Math.min(a[1], b[1]) - 6, `${up ? '+' : ''}${fmt(q.price - p.price)} (${fmt((q.price / p.price - 1) * 100)}%), ${bars} nến`, '#f8fafc', 12)}</>;
+          {d.kind === 'measure' && label(Math.min(a[0], b[0]), Math.min(a[1], b[1]) - 6, `${up ? '+' : ''}${fmt(q.price - p.price)} (${fmt((q.price / p.price - 1) * 100)}%), ${bars} nến`, ink, 12)}</>;
       }
     }
   };

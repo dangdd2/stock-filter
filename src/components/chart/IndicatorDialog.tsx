@@ -16,7 +16,7 @@ export default function IndicatorDialog({ active, onToggle, onClear, onClose }: 
   return (
     <div className="absolute inset-0 z-40 grid place-items-center bg-black/40 p-4" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-label="Các chỉ báo" onKeyDown={e => { if (e.key === 'Escape') onClose(); }}
-        className="flex h-full max-h-[720px] w-full max-w-md flex-col rounded-lg border border-slate-700 bg-[#1e222d] shadow-2xl">
+        className="flex h-full max-h-[720px] w-full max-w-md flex-col rounded-lg border border-slate-700 bg-[var(--chart-dialog)] shadow-2xl">
         <div className="flex items-center justify-between px-5 py-4">
           <h2 className="text-xl font-bold">Các chỉ báo</h2>
           <button onClick={onClose} aria-label="Đóng"><X size={22} /></button>

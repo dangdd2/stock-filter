@@ -38,7 +38,7 @@ export default function IndicatorSettings({ id, config, onChange, onClose }: Pro
   return (
     <div className="absolute inset-0 z-40 grid place-items-center bg-black/30 p-4">
       <div role="dialog" aria-label={`Cài đặt ${STUDIES[id].name}`} onKeyDown={e => { if (e.key === 'Escape') { onChange(before); onClose(); } }}
-        className="flex max-h-full w-full max-w-md flex-col rounded-lg border border-slate-700 bg-[#1e222d] text-sm shadow-2xl">
+        className="flex max-h-full w-full max-w-md flex-col rounded-lg border border-slate-700 bg-[var(--chart-dialog)] text-sm shadow-2xl">
         <div className="flex items-center justify-between px-5 py-4">
           <h2 className="text-lg font-bold">{STUDIES[id].name}</h2>
           <button onClick={() => { onChange(before); onClose(); }} aria-label="Đóng"><X size={20} /></button>

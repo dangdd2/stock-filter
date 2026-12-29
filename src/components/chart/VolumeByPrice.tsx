@@ -45,7 +45,7 @@ export default function VolumeByPrice({ ticks, color }: { ticks: Tick[]; color: 
 
   return (
     <section>
-      <h3 className="rounded bg-[#2a2e3d] py-3 text-center text-sm font-bold">Thống kê khối lượng theo giá</h3>
+      <h3 className="rounded bg-[var(--chart-active)] py-3 text-center text-sm font-bold">Thống kê khối lượng theo giá</h3>
       <p className="flex justify-between border-b border-slate-700/60 py-2.5 text-sm font-bold tabular-nums">
         <span>KL: {short(total)}</span><span className="text-[#16c964]">M: {short(sum('buy'))}</span><span className="text-[#f31d5b]">B: {short(sum('sell'))}</span>
       </p>
@@ -53,14 +53,14 @@ export default function VolumeByPrice({ ticks, color }: { ticks: Tick[]; color: 
         <p className="flex flex-wrap gap-x-3 text-sm">
           {PARTS.map(([k, label, c]) => <span key={k} style={{ color: c }}>■ {label}</span>)}
         </p>
-        <select value={size} onChange={e => { setSize(Number(e.target.value)); setPage(0); }} aria-label="Số mức giá mỗi trang" className="rounded border border-slate-600 bg-[#222634] px-2 py-1.5 text-sm">
+        <select value={size} onChange={e => { setSize(Number(e.target.value)); setPage(0); }} aria-label="Số mức giá mỗi trang" className="rounded border border-slate-600 bg-[var(--chart-raise)] px-2 py-1.5 text-sm">
           {[10, 20, 50].map(n => <option key={n} value={n}>{n}</option>)}
           <option value={0}>Tất cả</option>
         </select>
       </div>
       <table className="w-full table-fixed text-sm tabular-nums">
         <colgroup><col className="w-20" /><col /><col className="w-16" /></colgroup>
-        <thead className="bg-[#222634]">
+        <thead className="bg-[var(--chart-raise)]">
           <tr>{head('price', 'Giá')}{head('total', 'Tổng')}<th className="py-2">%</th></tr>
         </thead>
         <tbody>

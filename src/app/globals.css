@@ -32,6 +32,19 @@
   --lc-pill-fg: #c4a1ff;
   --lc-bang-bg: #3b1214;
 
+  /* trang Biểu đồ */
+  --chart-page: #0c0e15;
+  --chart-bg: #171b26;
+  --chart-tabs: #222644;
+  --chart-dialog: #1e222d;
+  --chart-raise: #222634;
+  --chart-active: #2a2e3d;
+  --chart-line: #2a2e39;
+  --chart-sep: #434651;
+  --chart-fg: #d1d4dc;
+  --chart-rail: #35296b;
+  --chart-rail-hover: #43348a;
+
   /* header */
   --nav-bg: #2b2b36;
   --nav-input: #363641;
@@ -70,6 +83,18 @@ html[data-theme='light'] {
   --lc-pill-bd: #c9a8f5;
   --lc-pill-fg: #6d28c4;
   --lc-bang-bg: #ffe5e6;
+
+  --chart-page: #e2e8f0;
+  --chart-bg: #ffffff;
+  --chart-tabs: #eef0fb;
+  --chart-dialog: #ffffff;
+  --chart-raise: #f1f5f9;
+  --chart-active: #e2e8f0;
+  --chart-line: #e0e3eb;
+  --chart-sep: #d1d4dc;
+  --chart-fg: #131722;
+  --chart-rail: #ddd6fe;
+  --chart-rail-hover: #c4b5fd;
 
   --nav-bg: #ffffff;
   --nav-input: #f1f5f9;

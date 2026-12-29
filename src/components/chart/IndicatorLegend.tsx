@@ -33,7 +33,7 @@ export default function IndicatorLegend({ items, config, onConfig, onRemove, onS
         const full = `${name} ${values.join(' ')}`.trim();
         return (
           <div key={id} className="relative">
-            <div className={`group flex items-center gap-2 rounded-md border px-1.5 hover:border-slate-500 hover:bg-[#171b26] ${active ? 'border-slate-500 bg-[#171b26]' : 'border-transparent'}`}>
+            <div className={`group flex items-center gap-2 rounded-md border px-1.5 hover:border-slate-500 hover:bg-[var(--chart-bg)] ${active ? 'border-slate-500 bg-[var(--chart-bg)]' : 'border-transparent'}`}>
               <span className={c.hidden ? 'text-slate-500' : 'text-slate-200'}>{name} <span className="text-slate-400">{values.join(' ')}</span></span>
               {value}
               <span className={`items-center group-focus-within:flex group-hover:flex [@media(hover:none)]:flex ${active ? 'flex' : 'hidden'}`}>

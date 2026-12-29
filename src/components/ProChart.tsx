@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AreaSeries, BarSeries, BaselineSeries, CandlestickSeries, HistogramSeries, LineSeries, PriceScaleMode, createChart, type UTCTimestamp } from 'lightweight-charts';
 import {
   ArrowUpRight, Brush, Camera, Crosshair, Eraser, GitCommitVertical, LayoutTemplate, Maximize, Minus, MoveDiagonal, Plus, PlusCircle, Redo2, Save, Search, Settings, Square, TrendingDown, TrendingUp, Type, Undo2, Waypoints, X, Spline, Rows3, type LucideProps,
@@ -14,6 +14,7 @@ import { FIB_TOOLS } from '@/components/chart/fibGann';
 import { MARKS, visibleEvents, type ChartEvent, type MarkKind } from '@/lib/chartEvents';
 import SymbolSearch from '@/components/chart/SymbolSearch';
 import IndicatorLegend, { type IndConfig } from '@/components/chart/IndicatorLegend';
+import { getServerTheme, getTheme, subscribeTheme } from '@/lib/theme';
 import IndicatorSettings from '@/components/chart/IndicatorSettings';
 import IndicatorDialog from '@/components/chart/IndicatorDialog';
 import type { UseWatchlistsReturn } from '@/hooks/useWatchlists';
@@ -33,6 +34,11 @@ const GROUPS: { title: string; icon: React.ComponentType<LucideProps>; items: (r
   { title: 'Chữ', icon: TextIcon, items: [['text', 'Ghi chữ', Type]] },
 ];
 const EMOJIS = ['🚀', '🔥', '⭐', '✅', '❌', '⚠️', '🐂', '🐻', '⬆️', '⬇️'];
+// thư viện vẽ trên canvas không đọc được biến CSS nên khai báo màu theo giao diện ở đây
+const CANVAS = {
+  dark: { background: '#171b26', text: '#b2b5be', grid: '#232735', border: '#2b2b43' },
+  light: { background: '#ffffff', text: '#434651', grid: '#eef0f3', border: '#e0e3eb' },
+};
 const DEFAULTS = { frame: 'D' as Frame, type: 'candle' as keyof typeof TYPES, inds: TEMPLATES[0][1], grid: true, watermark: false };
 
 const price = (v: number) => (Math.abs(v) >= 1000 ? v / 1000 : v).toFixed(2);
@@ -87,6 +93,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
   const area = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   const { frame, type, inds, grid, watermark } = layout;
+  const theme = useSyncExternalStore(subscribeTheme, getTheme, getServerTheme);
   // ẩn/hiện, tham số và màu của từng chỉ báo
   const [cfg, setCfg] = useState<Record<string, IndConfig>>(() => load('prochart:ind-config', {}));
   useEffect(() => { save('prochart:ind-config', cfg); }, [cfg]);
@@ -121,12 +128,13 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
     if (!box.current || bars.symbol !== symbol || !bars.list.length) return;
     const raw = group(bars.list, frame);
     const list = type === 'heikin' ? heikin(raw) : raw;
-    const lines = grid ? '#232735' : 'transparent';
+    const paint = CANVAS[theme], lines = grid ? paint.grid : 'transparent';
     const chart = createChart(box.current, {
       autoSize: true,
-      layout: { background: { color: '#171b26' }, textColor: '#b2b5be', fontSize: 13 },
+      layout: { background: { color: paint.background }, textColor: paint.text, fontSize: 13 },
       grid: { vertLines: { color: lines }, horzLines: { color: lines } },
-      rightPriceScale: { mode: percent || compare ? PriceScaleMode.Percentage : log ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal },
+      rightPriceScale: { borderColor: paint.border, mode: percent || compare ? PriceScaleMode.Percentage : log ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal },
+      timeScale: { borderColor: paint.border },
     });
     const at = (b: Bar) => b.time as UTCTimestamp;
     const up = '#089981', downColor = '#f23645';
@@ -190,7 +198,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
     chart.subscribeCrosshairMove(p => setHover(raw.find(b => b.time === p.time) ?? null));
     api.current = { chart, main, list };
     return () => { api.current = null; chart.remove(); };
-  }, [bars, symbol, frame, type, inds, grid, compare, log, percent, range, cfg]);
+  }, [bars, symbol, frame, type, inds, grid, compare, log, percent, range, cfg, theme]);
 
   useEffect(() => {
     const tick = () => setNow(new Date().toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }));
@@ -275,16 +283,16 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
   // nút trên thanh công cụ vẽ: co lại đều khi biểu đồ thấp
   const slot = 'flex min-h-0 w-full max-h-[45px] flex-1 items-center justify-center';
   const glyph = 'h-full max-h-7 w-7';
-  const railBtn = (on: boolean) => `flex h-full max-h-10 w-10 items-center justify-center rounded-md hover:bg-[#2a2e39] ${on ? 'text-[#2962ff]' : ''}`;
-  const sep = <span className="my-1 h-px w-10 shrink-0 bg-[#434651]" />;
+  const railBtn = (on: boolean) => `flex h-full max-h-10 w-10 items-center justify-center rounded-md hover:bg-[var(--chart-line)] ${on ? 'text-[#2962ff]' : ''}`;
+  const sep = <span className="my-1 h-px w-10 shrink-0 bg-[var(--chart-sep)]" />;
   const side = (title: string, Icon: React.ComponentType<LucideProps>, onClick: () => void, on = false) => (
     <div className={slot}><button onClick={onClick} title={title} aria-label={title} aria-pressed={on} className={railBtn(on)}><Icon size={28} className={glyph} /></button></div>
   );
 
   return (
-    <div ref={root} className="relative grid h-full gap-1 bg-[#0c0e15] lg:grid-cols-[minmax(0,1fr)_clamp(360px,29vw,560px)] lg:grid-rows-[minmax(0,1fr)]">
-      <section className="flex h-[80dvh] min-h-0 flex-col rounded-lg border border-violet-400/60 bg-[#171b26] lg:h-full">
-        <div className="flex items-center gap-1 rounded-t-lg bg-[#222644] px-2 py-1.5">
+    <div ref={root} className="relative grid h-full gap-1 bg-[var(--chart-page)] lg:grid-cols-[minmax(0,1fr)_clamp(360px,29vw,560px)] lg:grid-rows-[minmax(0,1fr)]">
+      <section className="flex h-[80dvh] min-h-0 flex-col rounded-lg border border-violet-400/60 bg-[var(--chart-bg)] lg:h-full">
+        <div className="flex items-center gap-1 rounded-t-lg bg-[var(--chart-tabs)] px-2 py-1.5">
           {tabs.map(t => (
             <span key={t} className={`flex items-center rounded-md ${t === symbol ? 'bg-slate-700' : ''}`}>
               <button onClick={() => open(t)} className="px-2 py-1 text-sm font-bold">{t}</button>
@@ -294,7 +302,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
           <button onClick={() => { setMenu(''); setTool('cursor'); setSearch(''); }} title="Mở thêm mã" aria-label="Mở thêm mã" className={btn()}><Plus size={14} /></button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 border-b-4 border-[#2a2e39] px-2 py-1.5 [&_button]:text-sm">
+        <div className="flex flex-wrap items-center gap-1 border-b-4 border-[var(--chart-line)] px-2 py-1.5 [&_button]:text-sm">
           <button onClick={() => { setMenu(''); setTool('cursor'); setSearch(''); }} title="Tìm mã" aria-label="Tìm mã" className={btn(search !== null)}><Search size={14} /><b>{symbol}</b></button>
           {drop('compare', <PlusCircle size={16} />, 'So sánh mã', compare
             ? <div className={`${pop} left-0 top-full mt-1`}><button className={item()} onClick={() => { setCompare(null); setMenu(''); }}><X size={14} />Bỏ so sánh {compare.symbol}</button></div>
@@ -337,7 +345,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
         </div>
 
         <div className="flex min-h-0 flex-1">
-          <div className="flex w-14 shrink-0 flex-col items-center border-r-4 border-[#2a2e39] py-1 text-[#d1d4dc]">
+          <div className="flex w-14 shrink-0 flex-col items-center border-r-4 border-[var(--chart-line)] py-1 text-[var(--chart-fg)]">
             {GROUPS.map(g => {
               const current = g.items.find(i => i[0] === picked[g.title]) ?? g.items[0];
               const [id, name, ItemIcon] = current, on = g.items.some(i => i[0] === tool);
@@ -411,7 +419,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
               />
               {compare && <p className="text-xs text-slate-300">so với {compare.symbol}</p>}
             </div>
-            {watermark && <p className="pointer-events-none absolute inset-0 z-[1] grid place-content-center text-7xl font-black text-white/5">{symbol}</p>}
+            {watermark && <p className="pointer-events-none absolute inset-0 z-[1] grid place-content-center text-7xl font-black text-slate-100/5">{symbol}</p>}
             {!own.length && <p className="absolute inset-0 grid place-content-center text-sm text-slate-400">{bars.symbol === symbol && bars.error ? `Không tải được biểu đồ ${symbol}.` : 'Đang tải biểu đồ...'}</p>}
             <div ref={box} className="absolute inset-0" />
             {!!own.length && <DrawingLayer key={symbol} api={api} tool={tool} drawings={lines} emoji={emoji} magnet={magnet} locked={locked} hidden={hidden}
@@ -420,7 +428,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 border-t-4 border-[#2a2e39] px-2 py-1.5 [&_button]:text-sm">
+        <div className="flex flex-wrap items-center gap-2 border-t-4 border-[var(--chart-line)] px-2 py-1.5 [&_button]:text-sm">
           {RANGES.map(([label, n]) => <button key={label} onClick={() => { set({ frame: 'D' }); setRange(n); }} className={btn(frame === 'D' && range === n)}>{label}</button>)}
           <span className="ml-auto text-xs tabular-nums text-slate-400">{now} (UTC+7)</span>
           <button onClick={() => { setPercent(v => !v); setLog(false); }} className={btn(percent || !!compare)}>%</button>

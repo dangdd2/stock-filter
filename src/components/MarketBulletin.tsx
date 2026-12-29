@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { useJson } from '@/components/dashboard/useJson';
 import { getSector } from '@/lib/sectors';
@@ -66,6 +66,14 @@ function Spark({ closes }: { closes: number[] }) {
       <figcaption className="text-right text-xs text-[#5c574b]">VN-Index {closes.length} phiên gần nhất</figcaption>
     </figure>
   );
+}
+
+/** Tranh minh hoạ ở public/bulletin-hero.webp; chưa có file thì hiện biểu đồ. */
+function Hero({ closes }: { closes: number[] }) {
+  const [missing, setMissing] = useState(false);
+  if (missing) return <Spark closes={closes} />;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/bulletin-hero.webp" alt="Bò húc ngã gấu" onError={() => setMissing(true)} className="w-full mix-blend-multiply" />;
 }
 
 export default function MarketBulletin({ data, onClose }: { data: StockIndicatorResult[]; onClose: () => void }) {
@@ -153,7 +161,7 @@ export default function MarketBulletin({ data, onClose }: { data: StockIndicator
                 <p className="font-bold">Đóng cửa / hiện tại {num(vn.close)}, {signed(vn.pct)}%</p>
                 <ul className="mt-2 list-['–__'] pl-4">{notes.map(n => <li key={n}>{n}</li>)}</ul>
               </div>
-              <Spark closes={vn.closes} />
+              <Hero closes={vn.closes} />
             </div>
 
             <div className="grid divide-black/20 border-b border-black/20 md:grid-cols-3 md:divide-x">

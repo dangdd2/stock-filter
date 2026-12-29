@@ -88,3 +88,18 @@ export function quarterFigures(rows: Quarter[]): Map<string, string> {
   }
   return out;
 }
+
+/** Phát hành thêm: khối lượng, tỷ lệ quyền và giá, lấy được gì ghi nấy. */
+export function issueText(text: string): string {
+  const t = text.normalize('NFC').toLowerCase();
+  const at = t.search(/số lượng[^.;]{0,30}(phát hành|chào bán)|phát hành thêm/);
+  const volume = at >= 0 ? t.slice(at, at + 160).match(SHARES)?.[1] : undefined;
+  const ratio = t.match(/tỷ lệ(?: thực hiện| phát hành| quyền)?[^\d%]{0,40}?(\d[\d.]*\s*:\s*\d+(?:[.,]\d+)?|\d+(?:[.,]\d+)?\s*%)/)?.[1];
+  const price = t.match(/giá (?:phát hành|chào bán|bán)[^\d]{0,20}(\d{1,3}(?:[.,]\d{3})+)\s*(?:đồng|đ|vnđ)/)?.[1];
+  const parts = [
+    volume && `${vi(toNumber(volume))} CP`,
+    ratio && `tỷ lệ ${ratio.replace(/\s/g, '')}`,
+    price && `giá ${vi(toNumber(price))} đ/CP`,
+  ].filter(Boolean);
+  return parts.length ? `Phát hành thêm: ${parts.join(', ')}` : '';
+}

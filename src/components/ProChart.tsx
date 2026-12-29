@@ -313,7 +313,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
             <button className={`${item()} border-t border-slate-700`} onClick={() => { setMine(inds); save('prochart:template', inds); setMenu(''); }}><Save size={14} />Lưu thành mẫu của tôi</button>
           </div>)}
           {drop('events', <>Sự kiện</>, 'Sự kiện trên biểu đồ', <div className={`${pop} left-0 top-full mt-1`}>
-            {(Object.keys(MARKS) as MarkKind[]).filter(k => allNews || MARKS[k].top || k === 'report').map(k => <label key={k} className={item()}>
+            {(Object.keys(MARKS) as MarkKind[]).filter(k => allNews || k !== 'meeting').map(k => <label key={k} className={item()}>
               <input type="checkbox" checked={!off.includes(k)} onChange={() => setOff(o => (o.includes(k) ? o.filter(x => x !== k) : [...o, k]))} />
               <b style={{ color: MARKS[k].color }}>{MARKS[k].letter}</b>{MARKS[k].label}
             </label>)}

@@ -1,6 +1,6 @@
 // Sự kiện gắn lên biểu đồ kỹ thuật, suy ra từ công bố thông tin (tiêu đề + tóm tắt).
 import type { StockNotice } from '@/lib/stockNotices';
-import { dividendText, extraVolume, reportQuarter } from '@/lib/eventFigures';
+import { dividendText, extraVolume, issueText, reportQuarter } from '@/lib/eventFigures';
 
 export type MarkKind = 'buy' | 'sell' | 'meeting' | 'extra' | 'dividend' | 'report';
 
@@ -8,7 +8,7 @@ export const MARKS: Record<MarkKind, { letter: string; label: string; color: str
   buy:     { letter: 'B', label: 'Nội bộ / cổ đông lớn mua',       color: '#089981', top: true },
   sell:    { letter: 'S', label: 'Nội bộ / cổ đông lớn bán',       color: '#f23645', top: true },
   meeting: { letter: 'E', label: 'ĐHĐCĐ',              color: '#2563eb', top: false },
-  extra:   { letter: 'S', label: 'Giao dịch bổ sung',  color: '#ea580c', top: false },
+  extra:   { letter: 'S', label: 'Phát hành thêm / bổ sung',  color: '#ea580c', top: false },
   dividend: { letter: 'D', label: 'Cổ tức',          color: '#c026d3', top: false },
   report:  { letter: 'F', label: 'Lợi nhuận quý (BCTC)',               color: '#16a34a', top: false },
 };
@@ -42,6 +42,8 @@ export function insiderTrade(title: string, summary: string[]): { kind: 'buy' | 
 // cổ phiếu phát hành thêm được đưa vào giao dịch
 const EXTRA = /(giao dịch|niêm yết)[^.;]{0,40}bổ sung|bổ sung[^.;]{0,20}(niêm yết|đăng ký giao dịch)|thay đổi (đăng ký )?niêm yết/;
 
+const ISSUE = /quyền mua|cổ phiếu thưởng|phát hành (thêm|cổ phiếu)|chào bán (thêm )?cổ phiếu|esop/;
+
 /** Sự kiện từ công bố VNDirect. Mua/bán ở đây chỉ là nguồn dự phòng khi CafeF lỗi (bỏ đăng ký, không rõ hướng). */
 export function toChartEvent(n: StockNotice): ChartEvent | null {
   const base = { id: n.id, date: n.date, title: n.title, detail: '', url: n.url };
@@ -53,12 +55,31 @@ export function toChartEvent(n: StockNotice): ChartEvent | null {
   const text = [n.title, ...n.summary].join('. ');
   if (EXTRA.test(n.title.normalize('NFC').toLowerCase())) return { ...base, kind: 'extra', detail: extraVolume(text) };
   if (n.kind === 'dividend') return { ...base, kind: 'dividend', detail: dividendText(text) };
+  const title = n.title.normalize('NFC').toLowerCase();
+  if (ISSUE.test(title) && !/trái phiếu|chứng quyền/.test(title)) return { ...base, kind: 'extra', detail: issueText(text) };
   return n.kind === 'report' ? { ...base, kind: 'report' } : null;
 }
 
+const DAY = 86_400_000;
+const hasNumber = (e: ChartEvent) => !!e.detail && !e.detail.includes('công bố chưa ghi');
+
 /**
- * Sự kiện được vẽ. Mặc định đáy biểu đồ chỉ có lợi nhuận quý (mỗi quý một dấu);
- * `all` bật lại mọi công bố: ĐHĐCĐ, cổ tức, giao dịch bổ sung, giải trình, hợp đồng kiểm toán...
+ * Một đợt cổ tức hay phát hành thường có nhiều công bố: cách nhau dưới 60 ngày và cùng con số thì giữ một,
+ * công bố chưa ghi số bị bỏ nếu gần đó đã có công bố ghi số.
+ */
+function corporate(list: ChartEvent[]): ChartEvent[] {
+  const near = (a: ChartEvent, b: ChartEvent) => a.kind === b.kind && Math.abs(Date.parse(a.date) - Date.parse(b.date)) <= 60 * DAY;
+  const kept: ChartEvent[] = [];
+  // công bố có số xét trước, rồi theo ngày
+  for (const e of [...list].sort((a, b) => Number(hasNumber(b)) - Number(hasNumber(a)) || a.date.localeCompare(b.date))) {
+    if (!kept.some(k => near(k, e) && (!hasNumber(e) || k.detail === e.detail))) kept.push(e);
+  }
+  return kept;
+}
+
+/**
+ * Sự kiện được vẽ. Mặc định đáy biểu đồ có lợi nhuận quý (mỗi quý một dấu), cổ tức và phát hành thêm;
+ * `all` bật lại mọi công bố: ĐHĐCĐ, giải trình, hợp đồng kiểm toán, các công bố lặp lại...
  */
 export function visibleEvents(list: ChartEvent[], off: MarkKind[], all: boolean): ChartEvent[] {
   const on = list.filter(e => !off.includes(e.kind));
@@ -71,5 +92,5 @@ export function visibleEvents(list: ChartEvent[], off: MarkKind[], all: boolean)
     const best = quarters.get(q);
     if (!best || (!best.detail && e.detail) || (!!best.detail === !!e.detail && e.date < best.date)) quarters.set(q, e);
   }
-  return [...on.filter(e => MARKS[e.kind].top), ...quarters.values()];
+  return [...on.filter(e => MARKS[e.kind].top), ...quarters.values(), ...corporate(on.filter(e => e.kind === 'dividend' || e.kind === 'extra'))];
 }

@@ -79,7 +79,7 @@ function Hero({ closes }: { closes: number[] }) {
 }
 
 const FADE = 'radial-gradient(ellipse 72% 72% at center, #000 68%, transparent 100%)';
-const PAPER = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .2 0 0 0 .18 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E")`;
+const PAPER = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .2 0 0 0 .28 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E")`;
 const WIDTH = 1200;
 
 /** Thu nhỏ bản tin cho vừa màn hình (từ 768px trở lên) nên không cần cuộn. */
@@ -153,12 +153,11 @@ export default function MarketBulletin({ data, onClose }: { data: StockIndicator
   const heading = 'mb-2 text-xs font-bold uppercase tracking-widest';
   return (
     <dialog ref={dialog} onClose={onClose} onClick={e => { if (e.target === e.currentTarget) onClose(); }} aria-label="Bản tin thị trường"
-      className="m-auto max-h-[96dvh] w-[96vw] overflow-y-auto [scrollbar-width:none] md:max-h-none md:w-fit md:max-w-none md:overflow-hidden rounded-2xl bg-[#e4ddcb] text-[#1b1b1b] shadow-2xl backdrop:bg-black/70">
+      className="m-auto max-h-[96dvh] w-[96vw] overflow-y-auto [scrollbar-width:none] md:max-h-none md:w-fit md:max-w-none md:overflow-hidden rounded-2xl bg-[#dcd5c2] text-[#1b1b1b] shadow-2xl backdrop:bg-black/70">
       <link rel="stylesheet" precedence="default" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Be+Vietnam+Pro:wght@400;600;700&display=swap" />
       <div ref={sheet} className="p-4 text-sm md:w-[1200px] md:px-8 md:py-5"
-        style={{ zoom, fontFamily: "'Be Vietnam Pro', sans-serif", backgroundImage: PAPER }}>
-        <div className="flex items-center justify-between gap-3">
-          <b className="text-2xl italic text-[#6b2fd6]">Stock AI</b>
+        style={{ zoom, fontFamily: "'Be Vietnam Pro', sans-serif", backgroundImage: `${PAPER}, radial-gradient(ellipse at center, #e9e4d4 45%, #d6ceb8 100%)` }}>
+        <div className="flex items-center justify-end gap-3">
           <div className="flex items-center gap-3">
             {b && <span style={serif}>{new Date(b.date).toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' })}</span>}
             <button onClick={onClose} aria-label="Đóng bản tin" className="rounded p-1 hover:bg-black/10"><X size={20} /></button>
@@ -230,9 +229,6 @@ export default function MarketBulletin({ data, onClose }: { data: StockIndicator
                 {groups.map(g => <p key={g.name}>{g.name} <b>{num(g.now, 0)} tỷ</b> <Delta v={g.pct} /></p>)}
               </section>
             </div>
-            <p className="mt-4 text-center text-xs text-[#5c574b]">
-              Stock AI • Độ rộng, ngành, điểm ảnh hưởng và GTGD là ước tính trên {rows.length} mã đang theo dõi, không phải toàn thị trường.
-            </p>
           </>
         )}
       </div>

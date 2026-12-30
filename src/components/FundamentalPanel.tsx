@@ -193,7 +193,7 @@ export default function FundamentalPanel() {
         {view && <span className="ml-auto pr-3 font-bold text-[#3fbf6f]">BCTC Mới - {view.quarters.at(-1)?.replace('/', ' ')} ✓</span>}
       </div>
       <div className="flex flex-col gap-4 lg:flex-row">
-      {top === 'Thông tin chung' && <Side ticker={ticker} bars={bars} />}
+      {top === 'Thông tin chung' && <Side ticker={ticker} bars={bars} eps={view?.metrics.find(m => m[0] === 'EPS 4 quý')?.[2].at(-1) ?? null} equity={view?.metrics.find(m => m[0] === 'Vốn chủ sở hữu')?.[2].at(-1) ?? null} />}
       <div className="min-w-0 flex-1 space-y-2">
       <div className="flex flex-wrap gap-px">{MENU[top].map(t => <button key={t} onClick={() => setSub(t)} className={`bg-[#262a3b] px-5 py-2 text-sm font-bold ${sub === t ? 'text-[#a935ff]' : ''}`}>{t}</button>)}</div>
       {tab === 'Nước ngoài' || tab === 'Tự doanh' ? <Trading key={`${ticker}${tab}`} ticker={ticker} tab={tab === 'Nước ngoài' ? 'foreign' : 'prop'} bars={bars} /> : tab === 'Sự kiện' ? <Events ticker={ticker} /> : tab === 'Cổ đông' ? <Holders ticker={ticker} /> : tab === 'Thông tin giao dịch' ? <Insiders ticker={ticker} /> : tab === 'BCTC gốc' ? <Documents ticker={ticker} /> : tab === 'Hồ sơ' ? <div className="flex flex-col gap-4 xl:flex-row"><div className="min-w-0 flex-1"><Profile ticker={ticker} /></div><Leaders ticker={ticker} /></div> : tab === 'So sánh' ? (

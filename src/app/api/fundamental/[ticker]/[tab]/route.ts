@@ -9,6 +9,8 @@ const SOURCES: Record<string, (t: string) => string> = {
   holders: t => `${BASE}/${t}/shareholder`,
   valuation: t => `${BASE}/${t}/statistics-financial`,
   intraday: t => `https://dchart-api.vndirect.com.vn/dchart/history?symbol=${t}&resolution=1&from=${Math.floor(Date.now() / 1000) - 4 * 86400}&to=${Math.floor(Date.now() / 1000)}`,
+  company: t => `https://api-finfo.vndirect.com.vn/v4/company_profiles?q=code:${t}`,
+  market: () => `https://dchart-api.vndirect.com.vn/dchart/history?symbol=VNINDEX&resolution=D&from=${Math.floor(Date.now() / 1000) - 400 * 86400}&to=${Math.floor(Date.now() / 1000)}`,
   insider: t => cafef('GDCoDong', t),
   foreign: t => cafef('GDKhoiNgoai', t),
   prop: t => cafef('GDTuDoanh', t),

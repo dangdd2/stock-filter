@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CandlestickSeries, createChart, HistogramSeries, LineSeries, type UTCTimestamp } from 'lightweight-charts';
 import { Bar, BarChart, Cell, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import type { StockChartData } from '@/lib/stockApi';
+import Info from './FundamentalInfo';
 import { records, useSource } from './FundamentalExtras';
 
 const RANGES = { '1d': 0, '1m': 22, '3m': 66, '6m': 132, '1y': 252, '3y': 756, '5y': 1300 };
@@ -24,7 +25,7 @@ export function useBars(ticker: string) {
 }
 const msOf = (b: StockChartData) => (b.time > 1e12 ? b.time : b.time * 1000);
 
-export function Side({ ticker, bars }: { ticker: string; bars: StockChartData[] }) {
+export function Side({ ticker, bars, eps, equity }: { ticker: string; bars: StockChartData[]; eps: number | null; equity: number | null }) {
   const box = useRef<HTMLDivElement>(null);
   const [range, setRange] = useState<keyof typeof RANGES>('1m');
   const p = useSource(ticker, 'profile').data as Obj | undefined;
@@ -64,11 +65,6 @@ export function Side({ ticker, bars }: { ticker: string; bars: StockChartData[] 
   const last = bars.at(-1), prev = bars.at(-2);
   const diff = last && prev ? last.close - prev.close : 0;
   const name = String(p?.viOrganName ?? p?.organName ?? ticker);
-  const info: [string, unknown][] = [
-    ['Mã', ticker], ['Tên công ty', name], ['Trang web', p?.website], ['Sàn niêm yết', p?.comGroupCode ?? p?.exchange],
-    ['Địa chỉ trụ sở', p?.address], ['Vốn điều lệ', p?.charterCapital && `${n0(Number(p.charterCapital) / 1e9)} tỷ VNĐ`],
-    ['Vốn hóa thị trường', p?.marketCap && `${n0(Number(p.marketCap) / 1e9)} tỷ VNĐ`], ['Số lượng cổ phiếu', p?.numberOfSharesMktCap && n0(Number(p.numberOfSharesMktCap))],
-  ];
   return (
     <aside className="w-full shrink-0 space-y-2 lg:w-[460px]">
       <h2 className="text-lg font-bold">{name} ({ticker})</h2>
@@ -78,10 +74,7 @@ export function Side({ ticker, bars }: { ticker: string; bars: StockChartData[] 
       </div>
       <div ref={box} className="h-72" />
       <div className="flex justify-between">{(Object.keys(RANGES) as (keyof typeof RANGES)[]).map(r => <button key={r} onClick={() => setRange(r)} className={`rounded px-4 py-1.5 text-sm font-bold ${r === range ? 'bg-[#a935ff]' : ''}`}>{r}</button>)}</div>
-      <div className="max-h-80 overflow-y-auto border border-[#33374a] text-sm">
-        <h3 className="bg-[#262a3b] p-2 font-bold">Thông tin chung</h3>
-        {info.map(([k, v]) => <div key={k} className="grid grid-cols-[150px_1fr] px-3 py-1.5 odd:bg-[#222434]"><span>{k}</span><b>{String(v || '—')}</b></div>)}
-      </div>
+      <Info ticker={ticker} bars={bars} eps={eps} equity={equity} />
     </aside>
   );
 }

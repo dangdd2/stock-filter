@@ -12,17 +12,6 @@ export type Tool = Kind | 'cursor' | 'eraser';
 export type Drawing = { id: number; kind: Kind; pts: Point[]; text?: string };
 export type Api = { chart: IChartApi; main: ISeriesApi<'Candlestick'> | ISeriesApi<'Bar'> | ISeriesApi<'Line'> | ISeriesApi<'Area'> | ISeriesApi<'Baseline'>; list: Bar[] };
 
-const read = <T,>(key: string, def: T): T => {
-  try { return JSON.parse(localStorage.getItem(key) ?? '') as T; } catch { return def; }
-};
-/** Hình vẽ theo mã, dùng chung giữa trang Biểu đồ và tab Cơ hội. Bản cũ chỉ lưu đường 1 hoặc 2 điểm. */
-export const loadDrawings = (): Record<string, Drawing[]> => read('prochart:draw', Object.fromEntries(
-  Object.entries(read<Record<string, Drawing['pts'][]>>('prochart:lines', {}))
-    .map(([k, lines]) => [k, lines.map((pts, i): Drawing => ({ id: i + 1, kind: pts.length === 1 ? 'hline' : 'trend', pts }))])));
-export const saveDrawings = (ticker: string, list: Drawing[]) => {
-  try { localStorage.setItem('prochart:draw', JSON.stringify({ ...loadDrawings(), [ticker]: list })); } catch { /* bộ nhớ bị chặn */ }
-};
-
 const NEED: Partial<Record<Kind, number>> = { hline: 1, vline: 1, text: 1, emoji: 1, channel: 3, xabcd: 5, ...FIB_NEED };
 const fmt = (v: number) => (Math.abs(v) >= 1000 ? v / 1000 : v).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 

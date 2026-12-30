@@ -24,7 +24,7 @@ function Chart({ p, bars }: { p: Position; bars: Bar[] }) {
   const first = at(p.buys[0].time);
   const from = Math.max(0, Math.min(bars.length - 80, first < 0 ? bars.length : first - 8));
   return (
-    <SetupChart key={p.ticker} ticker={p.ticker} bars={bars} from={from} levels={[{ price: p.cost, color: '#ca8a04', title: 'Giá vốn' }]}>
+    <SetupChart key={p.ticker} bars={bars} from={from} levels={[{ price: p.cost, color: '#ca8a04', title: 'Giá vốn' }]}>
       {({ x, y, width }) => <>
         <line x1="0" x2={width} y1={y(p.cost)} y2={y(p.cost)} stroke="#eab308" strokeDasharray="3 3" />
         {marks.map(m => {

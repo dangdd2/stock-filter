@@ -33,10 +33,9 @@ function analyze(o: Opportunity, bars: Bar[]) {
 }
 
 /** Nhãn chữ trắng trên nền màu, canh phải tại x. */
+/** Chữ màu nằm trên đường giá, canh phải tại x. */
 function Label({ x, y, color, text }: { x: number; y: number; color: string; text: string }) {
-  const w = text.length * 5.3 + 10;
-  return <g><rect x={x - w} y={y - 7} width={w} height="14" rx="3" fill={color} />
-    <text x={x - w / 2} y={y + 3.5} textAnchor="middle" fill="#fff" fontWeight="bold">{text}</text></g>;
+  return <text x={x} y={y} textAnchor="end" fill={color} fontSize="12" fontWeight="bold">{text}</text>;
 }
 
 function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<typeof analyze> }) {
@@ -72,7 +71,7 @@ function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<type
   ];
 
   return (
-    <SetupChart key={o.ticker} ticker={o.ticker} bars={bars} from={start} levels={levels}>
+    <SetupChart key={o.ticker} bars={bars} from={start} levels={levels}>
       {({ x, y, width: W }: Geo) => {
         const zoneX = x(fired ? a.hit : last);
         return <>
@@ -126,10 +125,10 @@ function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<type
         <circle cx={x(a.hit)} cy={y(o.entry)} r="3.5" fill="#fff" stroke="#2563eb" strokeWidth="1.5" />
         <circle cx={x(last)} cy={y(price)} r="4" fill="#fff" stroke={pnl < 0 ? '#f43f5e' : '#10b981'} strokeWidth="2" />
       </>}
-      <Label x={W - 2} y={y(o.target) - 9} color="#059669" text="Mục tiêu" />
-      <Label x={W - 2} y={y(o.stop) - 9} color="#e11d48" text="Cắt lỗ" />
-      <Label x={W - 2} y={y(o.stop) + 9} color="#2563eb" text={`${fired ? 'Kích hoạt' : 'Chờ kích hoạt'} ${k(o.entry)}`} />
-      {fired && <Label x={W - 2} y={Math.min(y(price), y(o.entry)) - 9} color={pnl < 0 ? '#e11d48' : '#059669'} text={`${pnl < 0 ? 'Đang lỗ' : 'Đang lãi'} ${Math.abs(pnl).toFixed(2)}%`} />}
+      <Label x={W - 4} y={y(o.target) - 6} color="#10b981" text="Mục tiêu" />
+      <Label x={W - 4} y={y(o.entry) - 6} color="#60a5fa" text={fired ? 'Kích hoạt' : 'Dự kiến'} />
+      <Label x={W - 4} y={y(o.stop) - 6} color="#fb7185" text="Cắt lỗ" />
+      {fired && <Label x={W - 4} y={Math.min(y(price), y(o.entry)) - 22} color={pnl < 0 ? '#fb7185' : '#10b981'} text={`${pnl < 0 ? 'Đang lỗ' : 'Đang lãi'} ${Math.abs(pnl).toFixed(2)}%`} />}
         </>;
       }}
     </SetupChart>

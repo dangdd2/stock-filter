@@ -142,6 +142,7 @@ export default function Home() {
     dismiss: (id: string) => updateAlerts(a => (a.id === id ? { ...a, dismissed: true } : a)),
     clear: () => { clearAlerts(); sd.setSmartAlerts([]); },
   };
+  const [chartTicker, setChartTicker] = useState<string | null>(null); // pop-up biểu đồ từ ô tìm kiếm
   const needsMaster = MASTER_TABS.includes(activeTab);
   // Giờ 'Cập nhật' phải là của dữ liệu đang hiển thị (cả rổ hay watchlist), không phải của lần tải khác
   const viewUpdated = needsMaster && sd.masterData.length > 0 ? (sd.masterUpdated ?? sd.lastUpdated) : sd.lastUpdated;
@@ -153,7 +154,7 @@ export default function Home() {
     <div className={`text-slate-100 font-sans ${activeTab === 'chart' ? 'flex min-h-dvh flex-col bg-[var(--chart-page)] lg:h-dvh lg:overflow-hidden' : 'min-h-screen bg-slate-900 pb-24'}`}>
       <Header
         activeTab={activeTab} setActiveTab={t => { if (t === 'bulletin') { setShowBulletin(true); return; } setOppFocus(null); changeTab(t); }}
-        tickers={[...new Set(wl.watchlists.flatMap(w => w.tickers))].sort()} onSearch={onWatchlistTickerClick}
+        onSearch={setChartTicker}
         tools={<HeaderTools bell={bell} notices={notices} alerts={alerts} onPickTicker={onBellPick} onPickAlert={onWatchlistTickerClick} />}
       />
 
@@ -162,7 +163,7 @@ export default function Home() {
 
         {activeTab === 'ranking' && <RankingBoard data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} lastUpdated={viewUpdated} focus={rankFocus} />}
         {activeTab === 'macro' && <MacroBoard />}
-        {activeTab === 'chart' && <ProChart data={allData} wl={wl} />}
+        {activeTab === 'chart' && !chartTicker && <ProChart data={allData} wl={wl} />}
         {activeTab === 'gold' && <GoldBoard />}
         {activeTab === 'events' && <CompanyEventsPanel />}
         {activeTab === 'opportunity' && <OpportunityPanel key={oppFocus?.nonce ?? 0} initialQuery={oppFocus?.ticker} data={allData} onTickerClick={onWatchlistTickerClick} />}
@@ -201,6 +202,18 @@ export default function Home() {
           />
         )}
       </main>
+
+      {chartTicker && (
+        <div role="dialog" aria-modal="true" aria-label={`Biểu đồ ${chartTicker}`} className="fixed inset-0 z-50 flex flex-col bg-black/70 p-2 sm:p-5">
+          <div className="flex items-center justify-between rounded-t-xl border border-slate-700 bg-slate-900 px-4 py-2">
+            <b>Biểu đồ {chartTicker}</b>
+            <button onClick={() => setChartTicker(null)} aria-label="Đóng" className="rounded-lg p-1 text-slate-400 hover:bg-slate-700"><X size={18} /></button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-auto rounded-b-xl bg-[var(--chart-page)] p-1">
+            <ProChart key={chartTicker} data={allData} wl={wl} initialSymbol={chartTicker} />
+          </div>
+        </div>
+      )}
 
       {showBulletin && <MarketBulletin data={allData} onClose={() => setShowBulletin(false)} />}
 

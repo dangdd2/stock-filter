@@ -58,9 +58,12 @@ const item = (on = false) => `flex w-full items-center gap-2 whitespace-nowrap r
 const pop = 'absolute z-30 max-h-72 min-w-44 overflow-y-auto rounded-lg border border-slate-700 bg-slate-800 p-1 shadow-xl';
 const Sep = () => <span className="mx-0.5 h-5 w-px bg-slate-700" />;
 
-export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; wl: UseWatchlistsReturn }) {
-  const [tabs, setTabs] = useState<string[]>(() => load('prochart:tabs', [wl.activeWatchlist?.tickers[0] ?? 'VCB']));
-  const [symbol, setSymbol] = useState(() => tabs[0] ?? 'VCB');
+export default function ProChart({ data, wl, initialSymbol }: { data: StockIndicatorResult[]; wl: UseWatchlistsReturn; initialSymbol?: string }) {
+  const [tabs, setTabs] = useState<string[]>(() => {
+    const saved = load('prochart:tabs', [wl.activeWatchlist?.tickers[0] ?? 'VCB']);
+    return initialSymbol && !saved.includes(initialSymbol) ? [...saved, initialSymbol] : saved;
+  });
+  const [symbol, setSymbol] = useState(() => initialSymbol ?? tabs[0] ?? 'VCB');
   const [layout, setLayout] = useState(() => ({ ...DEFAULTS, ...load<Partial<typeof DEFAULTS>>('prochart:layout', {}) }));
   const [mine, setMine] = useState<Ind[] | null>(() => load('prochart:template', null));
   const [saved, setSaved] = useState(false);
@@ -424,7 +427,7 @@ export default function ProChart({ data, wl }: { data: StockIndicatorResult[]; w
             <div ref={box} className="absolute inset-0" />
             {!!own.length && <DrawingLayer key={symbol} api={api} tool={tool} drawings={lines} emoji={emoji} magnet={magnet} locked={locked} hidden={hidden}
               onAdd={d => { write([...lines, d]); setRedo([]); }} onRemove={remove} onDone={() => { if (!keep) setTool('cursor'); }} />}
-            {!!own.length && <EventLayer links={links} key={`${symbol}-events`} api={api} events={marked} />}
+            {!!own.length && <EventLayer ticker={symbol} links={links} key={`${symbol}-events`} api={api} events={marked} />}
           </div>
         </div>
 

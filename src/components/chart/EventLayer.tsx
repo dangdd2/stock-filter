@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { Logical } from 'lightweight-charts';
 import { MARKS, type ChartEvent } from '@/lib/chartEvents';
 import type { Api } from './DrawingLayer';
+import EventModal from '@/components/EventModal';
 
 const SIZE = 20, STEP = 23, MAX = 6;
 const day = (t: number) => new Date(t * 1000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
@@ -47,9 +48,10 @@ function place(a: Api, events: ChartEvent[]): Mark[] {
   return marks;
 }
 
-export default function EventLayer({ api, events, links }: { api: React.RefObject<Api | null>; events: ChartEvent[]; links: boolean }) {
+export default function EventLayer({ api, events, links, ticker }: { ticker: string; api: React.RefObject<Api | null>; events: ChartEvent[]; links: boolean }) {
   const [marks, setMarks] = useState<Mark[]>([]);
   const [open, setOpen] = useState('');
+  const [doc, setDoc] = useState<ChartEvent | null>(null); // công bố đang xem trong pop-up
 
   // Cập nhật khi người dùng kéo, thu phóng hoặc đổi thang giá
   useEffect(() => {
@@ -68,6 +70,9 @@ export default function EventLayer({ api, events, links }: { api: React.RefObjec
   const width = api.current?.chart.timeScale().width() ?? 0;
 
   return (
+    <>
+    {doc?.url && <EventModal ticker={ticker} onClose={() => setDoc(null)}
+      event={{ id: doc.id, date: doc.date, time: '', source: 'Công bố', title: doc.title, summary: doc.detail ? [doc.detail] : [], url: doc.url, files: [] }} />}
     <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden">
       {marks.map(m => (
         <button key={m.key} aria-label={`${m.events.length} sự kiện ngày ${vnDate(m.events[0].date)}`}
@@ -92,14 +97,15 @@ export default function EventLayer({ api, events, links }: { api: React.RefObjec
               {(MARKS[e.kind].top || !e.detail) && <span className="block font-semibold text-slate-100">{e.title}</span>}
               {e.detail && <b style={{ color: MARKS[e.kind].color }}>{e.detail}</b>}
               {links && e.url && (MARKS[e.kind].top || !e.detail || e.detail.includes('công bố chưa ghi')) && (
-                <a href={e.url} target="_blank" rel="noopener noreferrer" className="mt-1 block text-blue-400 underline">
+                <button type="button" onClick={() => { setDoc(e); setOpen(''); }} className="mt-1 block text-blue-400 underline">
                   {/\.pdf($|\?)/i.test(e.url) ? 'Mở file PDF' : 'Mở công bố'}
-                </a>
+                </button>
               )}
             </div>
           ))}
         </div>
       )}
     </div>
+    </>
   );
 }

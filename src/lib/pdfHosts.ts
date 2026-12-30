@@ -1,5 +1,5 @@
 // Tên miền được phép tải PDF qua proxy (chặn SSRF).
-const HOSTS = ['vndirect.com.vn', 'simplize.vn', 'hsx.vn', 'hnx.vn', 'vietstock.vn', 'cafef.vn', 'cafefcdn.com', 'ssc.gov.vn'];
+const HOSTS = ['vndirect.com.vn', 'simplize.vn', 'hsx.vn', 'hnx.vn', 'vietstock.vn', 'cafef.vn', 'cafefcdn.com', 'cafefnew.mediacdn.vn', 'ssc.gov.vn'];
 
 export function isAllowedPdfUrl(raw: string): boolean {
   try {

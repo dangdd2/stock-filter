@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Activity, ChevronDown, Info, Search } from 'lucide-react';
+import TickerSearch from './TickerSearch';
+import { Activity, ChevronDown, Info } from 'lucide-react';
 
 export type ActiveTab =
   | 'watchlist' | 'history' | 'screener' | 'multicharts'
@@ -44,41 +45,12 @@ const tone = (active: boolean) => (active
 interface Props {
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
-  /** Các mã tra cứu được ở ô tìm kiếm. */
-  tickers: string[];
   onSearch: (ticker: string) => void;
   /** Góc phải header: đổi giao diện + chuông. */
   tools?: ReactNode;
 }
 
-function TickerSearch({ tickers, onSearch }: Pick<Props, 'tickers' | 'onSearch'>) {
-  const [query, setQuery] = useState('');
-  const [missing, setMissing] = useState(false);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const ticker = query.trim().toUpperCase();
-    if (!ticker) return;
-    if (!tickers.includes(ticker)) { setMissing(true); return; }
-    onSearch(ticker);
-    setQuery('');
-  };
-  return (
-    <form role="search" onSubmit={submit} className="relative w-full max-w-sm">
-      <input value={query} onChange={e => { setQuery(e.target.value); setMissing(false); }} list="header-tickers"
-        aria-label="Tìm mã chứng khoán" aria-invalid={missing} placeholder="Tìm mã chứng khoán"
-        className="w-full rounded-md border border-[color:var(--nav-line)] bg-[var(--nav-input)] py-2 pl-4 pr-10 text-sm text-[color:var(--nav-fg)] placeholder:text-[color:var(--nav-muted)] focus:border-[#a729f5] focus:outline-none" />
-      <datalist id="header-tickers">{tickers.map(t => <option key={t} value={t} />)}</datalist>
-      <button type="submit" aria-label="Tìm" className="absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--nav-fg)]"><Search size={18} /></button>
-      {missing && (
-        <p role="alert" className="absolute left-0 top-full mt-1 rounded-md bg-[var(--nav-input)] px-3 py-1.5 text-xs text-[color:var(--nav-fg)] shadow-lg">
-          Mã này chưa có trong watchlist nào.
-        </p>
-      )}
-    </form>
-  );
-}
-
-export default function Header({ activeTab, setActiveTab, tickers, onSearch, tools }: Props) {
+export default function Header({ activeTab, setActiveTab, onSearch, tools }: Props) {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const navRef = useRef<HTMLElement>(null);
 
@@ -142,7 +114,7 @@ export default function Header({ activeTab, setActiveTab, tickers, onSearch, too
       </nav>
 
       <div className="ml-auto flex min-w-64 flex-1 items-center justify-end gap-5">
-        <TickerSearch tickers={tickers} onSearch={onSearch} />
+        <TickerSearch onSearch={onSearch} />
         {tools}
       </div>
     </header>

@@ -3,22 +3,10 @@ import { useEffect, useState } from 'react';
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { clean, WANTED, type Field, type Row } from '@/lib/vietcapFigures';
 
-import { Profile, Records, records, useSource } from './FundamentalExtras';
+import { Profile, records, useSource } from './FundamentalExtras';
+import { Documents, Events, Holders, Insiders, Leaders } from './FundamentalTabs';
 import { Side, Trading, useBars } from './FundamentalSide';
 
-function Events({ ticker }: { ticker: string }) {
-  const [items, setItems] = useState<{ id: string; date: string; title: string; url: string }[] | null>(null);
-  useEffect(() => {
-    fetch(`/api/events/${ticker}`).then(r => r.json()).then(d => setItems(d.article ?? [])).catch(() => setItems([]));
-  }, [ticker]);
-  if (!items) return <p>Đang tải…</p>;
-  return (
-    <table className="w-full text-sm">
-      <thead className="bg-[#262a3b]"><tr><th className="p-2">STT</th><th>Mã CK</th><th>Ngày</th><th>Nội dung</th></tr></thead>
-      <tbody>{items.map((e, i) => <tr key={e.id} className="text-center odd:bg-[#222434]"><td className="p-1.5">{i + 1}</td><td>{ticker}</td><td>{e.date}</td><td className="text-left"><a href={e.url} target="_blank" rel="noreferrer">{e.title}</a></td></tr>)}</tbody>
-    </table>
-  );
-}
 
 type Statement = { fields: Field[]; rows: Row[] };
 type Data = { balance: Statement; income: Statement; cash: Statement };
@@ -29,7 +17,6 @@ const MENU = {
   'Tài chính doanh nghiệp': ['Bảng cân đối kế toán', 'Kết quả kinh doanh', 'Lưu chuyển tiền tệ', 'Chỉ tiêu tài chính'],
   '4M & CANSLIM': [], 'Biểu đồ': [], 'So sánh': [], 'BCTC gốc': [],
 };
-const SOURCE_TABS: Record<string, string> = { 'Cổ đông': 'holders', 'Thông tin giao dịch': 'insider', 'BCTC gốc': 'docs' };
 const fmt = (v: number | null, d = 1) => (v == null ? '—' : v.toLocaleString('vi-VN', { maximumFractionDigits: d }));
 const label = (r: Row) => `Q${r.lengthReport}/${r.yearReport}`;
 const div = (a: number | null, b: number | null, k = 100) => (a == null || !b ? null : (a / b) * k);
@@ -220,7 +207,7 @@ export default function FundamentalPanel() {
       {top === 'Thông tin chung' && <Side ticker={ticker} bars={bars} />}
       <div className="min-w-0 flex-1 space-y-2">
       <div className="flex flex-wrap gap-px">{MENU[top].map(t => <button key={t} onClick={() => setSub(t)} className={`bg-[#262a3b] px-5 py-2 text-sm font-bold ${sub === t ? 'text-[#a935ff]' : ''}`}>{t}</button>)}</div>
-      {tab === 'Nước ngoài' || tab === 'Tự doanh' ? <Trading key={`${ticker}${tab}`} ticker={ticker} tab={tab === 'Nước ngoài' ? 'foreign' : 'prop'} bars={bars} /> : tab === 'Sự kiện' ? <Events ticker={ticker} /> : tab === 'Hồ sơ' ? <Profile ticker={ticker} /> : SOURCE_TABS[tab] ? <Records ticker={ticker} tab={SOURCE_TABS[tab]} /> : tab === 'So sánh' ? (
+      {tab === 'Nước ngoài' || tab === 'Tự doanh' ? <Trading key={`${ticker}${tab}`} ticker={ticker} tab={tab === 'Nước ngoài' ? 'foreign' : 'prop'} bars={bars} /> : tab === 'Sự kiện' ? <Events ticker={ticker} /> : tab === 'Cổ đông' ? <Holders ticker={ticker} /> : tab === 'Thông tin giao dịch' ? <Insiders ticker={ticker} /> : tab === 'BCTC gốc' ? <Documents ticker={ticker} /> : tab === 'Hồ sơ' ? <div className="flex flex-col gap-4 xl:flex-row"><div className="min-w-0 flex-1"><Profile ticker={ticker} /></div><Leaders ticker={ticker} /></div> : tab === 'So sánh' ? (
         <>
           <input defaultValue={peers} onKeyDown={e => e.key === 'Enter' && setPeers(e.currentTarget.value)} aria-label="Mã so sánh, Enter để áp dụng" className="w-full max-w-md rounded border border-[#33374a] bg-[#262a3b] px-3 py-1.5 uppercase" />
           {(() => {

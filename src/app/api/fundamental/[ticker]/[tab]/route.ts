@@ -8,6 +8,7 @@ const SOURCES: Record<string, (t: string) => string> = {
   profile: t => `${BASE}/${t}`,
   holders: t => `${BASE}/${t}/shareholder`,
   valuation: t => `${BASE}/${t}/statistics-financial`,
+  intraday: t => `https://dchart-api.vndirect.com.vn/dchart/history?symbol=${t}&resolution=1&from=${Math.floor(Date.now() / 1000) - 4 * 86400}&to=${Math.floor(Date.now() / 1000)}`,
   insider: t => cafef('GDCoDong', t),
   foreign: t => cafef('GDKhoiNgoai', t),
   prop: t => cafef('GDTuDoanh', t),

@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { IChartApi, ISeriesApi, Logical } from 'lightweight-charts';
 import type { Bar } from './indicators';
 import { getTheme } from '@/lib/theme';
+import { MORE_NEED, MoreShape, TYPED, isMore, type MoreKind } from './moreShapes';
 import { FIB_NEED, FibShape, isFib, type FibKind } from './fibGann';
 
 export type Point = { time: number; price: number };
-export type Kind = 'trend' | 'ray' | 'extended' | 'hline' | 'vline' | 'channel' | 'rect' | FibKind | 'xabcd' | 'long' | 'short' | 'brush' | 'text' | 'emoji' | 'measure' | 'zoom';
+export type Kind = 'trend' | 'ray' | 'extended' | 'hline' | 'vline' | 'channel' | 'rect' | FibKind | 'xabcd' | 'long' | 'short' | 'brush' | 'text' | 'emoji' | 'measure' | 'zoom' | MoreKind;
 export type Tool = Kind | 'cursor' | 'eraser';
 export type Drawing = { id: number; kind: Kind; pts: Point[]; text?: string };
 export type Api = { chart: IChartApi; main: ISeriesApi<'Candlestick'> | ISeriesApi<'Bar'> | ISeriesApi<'Line'> | ISeriesApi<'Area'> | ISeriesApi<'Baseline'>; list: Bar[] };
@@ -23,7 +24,7 @@ export const saveDrawings = (ticker: string, list: Drawing[]) => {
   try { localStorage.setItem('prochart:draw', JSON.stringify({ ...loadDrawings(), [ticker]: list })); } catch { /* bộ nhớ bị chặn */ }
 };
 
-const NEED: Partial<Record<Kind, number>> = { hline: 1, vline: 1, text: 1, emoji: 1, channel: 3, xabcd: 5, ...FIB_NEED };
+const NEED: Partial<Record<Kind, number>> = { hline: 1, vline: 1, text: 1, emoji: 1, channel: 3, xabcd: 5, ...FIB_NEED, ...MORE_NEED };
 const fmt = (v: number) => (Math.abs(v) >= 1000 ? v / 1000 : v).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 
 /** Vị trí (có phần lẻ) của một mốc thời gian trong dãy nến. */
@@ -58,6 +59,8 @@ export default function DrawingLayer({ api, tool, drawings, emoji, magnet, locke
   const [typing, setTyping] = useState<Point | null>(null);
   const [view, setView] = useState({ key: '', height: 0, width: 0 });
   const brushing = useRef(false);
+  const free = tool === 'brush' || tool === 'highlight';
+  const multiPoint = tool === 'path' || tool === 'polyline';
   const ref = useRef<SVGSVGElement>(null);
   const pts = draft.tool === tool ? draft.pts : [];
 
@@ -114,8 +117,8 @@ export default function DrawingLayer({ api, tool, drawings, emoji, magnet, locke
   const down = (e: React.PointerEvent) => {
     const p = fromEvent(e);
     if (!p || tool === 'cursor' || tool === 'eraser') return;
-    if (tool === 'text') { e.preventDefault(); setTyping(p); return; } // chặn để ô nhập không mất focus ngay
-    if (tool === 'brush') { brushing.current = true; e.currentTarget.setPointerCapture(e.pointerId); setDraft({ tool, pts: [p] }); return; }
+    if (TYPED.includes(tool)) { e.preventDefault(); setTyping(p); return; } // chặn để ô nhập không mất focus ngay
+    if (free) { brushing.current = true; e.currentTarget.setPointerCapture(e.pointerId); setDraft({ tool, pts: [p] }); return; }
     // thước đo: bấm lần thứ ba để xoá và đo lại
     if (tool === 'measure' && pts.length === 2) { setDraft({ tool, pts: [p] }); return; }
     const next = [...pts, p];
@@ -130,7 +133,7 @@ export default function DrawingLayer({ api, tool, drawings, emoji, magnet, locke
   const up = () => {
     if (!brushing.current) return;
     brushing.current = false;
-    if (pts.length > 1) finish('brush', pts);
+    if (pts.length > 1) finish(tool as Kind, pts);
   };
 
   const shape = (d: Drawing) => {
@@ -142,6 +145,11 @@ export default function DrawingLayer({ api, tool, drawings, emoji, magnet, locke
     const far = (W * 2) / Math.max(1, Math.abs(b[0] - a[0]));
     if (isFib(d.kind)) return <FibShape kind={d.kind} xy={xy} prices={d.pts.map(v => v.price)} width={W} height={H} fmt={fmt} />;
     const ink = getTheme() === 'light' ? '#131722' : '#f8fafc';
+    if (isMore(d.kind)) {
+      const list = api.current!.list;
+      return <MoreShape kind={d.kind} xy={xy} prices={d.pts.map(v => v.price)} idx={d.pts.map(v => indexOf(list, v.time))} bars={list}
+        toXY={(i, price) => toXY({ time: timeAt(list, i), price })} width={W} height={H} fmt={fmt} ink={ink} text={d.text} />;
+    }
     switch (d.kind) {
       case 'hline': return <>{seg(0, a[1], W, a[1])}{label(W - 60, a[1] - 4, fmt(p.price))}</>;
       case 'vline': return seg(a[0], 0, a[0], H);
@@ -177,12 +185,13 @@ export default function DrawingLayer({ api, tool, drawings, emoji, magnet, locke
   };
 
   const active = tool !== 'cursor' && tool !== 'eraser';
-  const preview = active && pts.length && mouse && tool !== 'brush' && !(tool === 'measure' && pts.length === 2) ? [...pts, mouse] : pts;
+  const preview = active && pts.length && mouse && !free && !(tool === 'measure' && pts.length === 2) ? [...pts, mouse] : pts;
   const ready = view.key !== '';
 
   return (
     <>
       <svg ref={ref} width={view.width} height={view.height} onPointerDown={down} onPointerMove={move} onPointerUp={up}
+        onDoubleClick={() => { if (multiPoint && pts.length > 2) finish(tool as Kind, pts.slice(0, -1)); }}
         className="drawing-layer absolute left-0 top-0 z-[5] overflow-hidden" style={{ pointerEvents: active ? 'all' : 'none', cursor: 'crosshair', touchAction: 'none' }}>
         {ready && !hidden && drawings.map(d => (
           <g key={d.id} onClick={() => { if (tool === 'eraser' && !locked) onRemove(d.id); }} style={tool === 'eraser' ? { pointerEvents: 'visiblePainted', cursor: 'pointer' } : undefined}>{shape(d)}</g>
@@ -193,7 +202,7 @@ export default function DrawingLayer({ api, tool, drawings, emoji, magnet, locke
         onBlur={() => setTyping(null)}
         onKeyDown={e => {
           if (e.key === 'Escape') setTyping(null);
-          if (e.key === 'Enter' && e.currentTarget.value.trim()) { finish('text', [typing], e.currentTarget.value.trim()); setTyping(null); }
+          if (e.key === 'Enter' && e.currentTarget.value.trim()) { finish(tool as Kind, [typing], e.currentTarget.value.trim()); setTyping(null); }
         }} />}
     </>
   );

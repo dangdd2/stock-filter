@@ -373,3 +373,50 @@ export const TUNES: Record<string, Tune> = {
   pvt: { params: [], lines: ['PVT'], run: b => STUDIES.pvt.run(b) },
   adl: { params: [], lines: ['A/D'], run: b => STUDIES.adl.run(b) },
 };
+
+// ---- Chỉ báo bổ sung ----
+const line = (name: string, f: (b: Bar[]) => Values, pane = false, color = BLUE): Study => ({ name, pane, run: b => [{ v: f(b), color }] });
+const multi = (name: string, f: (c: number[], b: Bar[]) => Values[], pane = false): Study =>
+  ({ name, pane, run: b => f(C(b), b).map((v, i) => ({ v, color: [BLUE, ORANGE, PURPLE, GREEN][i % 4] })) });
+const linreg = (v: number[], n: number) => roll(v, n, w => {
+  const mx = (n - 1) / 2, my = mean(w);
+  const k = w.reduce((s, y, i) => s + (i - mx) * (y - my), 0) / w.reduce((s, _, i) => s + (i - mx) ** 2, 0);
+  return my + k * mx;
+});
+const smma = (v: number[], n: number) => rma(v, n);
+const roc = (v: number[], n: number) => v.map((x, i) => (i < n ? 0 : (x / v[i - n] - 1) * 100));
+const total = (v: number[], n: number) => sum(v, n);
+const vortex = (b: Bar[], up: boolean) => div(total(b.map((x, i) => (i ? Math.abs(up ? x.high - b[i - 1].low : x.low - b[i - 1].high) : 0)), 14), total(trueRange(b), 14));
+const fractal = (v: number[], f: (...a: number[]) => number): Values => v.map((x, i) => (i > 1 && i < v.length - 2 && f(...v.slice(i - 2, i + 3)) === x ? x : null));
+
+Object.assign(STUDIES, {
+  maema: multi('MA with EMA Cross - MA và EMA giao cắt', c => [sma(c, 9), ema(c, 9)]),
+  ma2: multi('Moving Average Double - Cặp đường trung bình', c => [sma(c, 10), sma(c, 30)]),
+  ma3: multi('Moving Average Triple - Bộ ba đường trung bình', c => [sma(c, 5), sma(c, 10), sma(c, 20)]),
+  machan: multi('Moving Average Channel - Kênh trung bình trượt', (_, b) => [sma(H(b), 20), sma(L(b), 20)]),
+  mtfma: multi('MA đa khung (tuần ≈ 50, tháng ≈ 200 phiên)', c => [sma(c, 50), sma(c, 200)]),
+  smma: line('Smoothed Moving Average', b => smma(C(b), 14)),
+  lsma: line('Least Squares Moving Average', b => linreg(C(b), 25)),
+  alma: line('Arnaud Legoux Moving Average', b => roll(C(b), 9, w => { const g = w.map((_, i) => Math.exp(-((i - 6.8) ** 2) / 4.5)); return w.reduce((s, x, i) => s + x * g[i], 0) / g.reduce((s, x) => s + x, 0); })),
+  mcginley: line('McGinley Dynamic - Năng động McGinley', b => C(b).reduce<number[]>((o, x, i) => { const p = o[i - 1] ?? x; o.push(p + (x - p) / (14 * (x / p) ** 4)); return o; }, [])),
+  alligator: multi('Williams Alligator - Cá sấu', (_, b) => [shift(smma(median(b), 13), 8), shift(smma(median(b), 8), 5), shift(smma(median(b), 5), 3)]),
+  fractal: { name: 'Williams Fractal', run: (b: Bar[]) => [{ v: fractal(H(b), Math.max), color: GREEN, dots: true }, { v: fractal(L(b), Math.min), color: RED, dots: true }] },
+  pivot: multi('Pivot Points (P, R1, S1 theo phiên trước)', (_, b) => { const p = shift(typical(b), 1); return [p, zip(p, shift(L(b), 1), (x, l) => 2 * x - l), zip(p, shift(H(b), 1), (x, h) => 2 * x - h)]; }),
+  median: line('Median Price (H+L)/2 - Giá trung vị', median),
+  typical: line('Typical Price - Giá điển hình', typical),
+  avgprice: line('Average Price - Giá trung bình', b => series(b, 'ohlc4')),
+  linreg: line('Linear Regression Curve - Hồi quy tuyến tính', b => linreg(C(b), 50)),
+  majority: line('Majority Rule - Nguyên tắc đa số (%)', b => smooth(change(C(b)).map(d => (d > 0 ? 100 : 0)), 14), true),
+  mass: line('Mass Index - Chỉ số khối', b => { const r = ema(b.map(x => x.high - x.low), 9); return sum(div(r, ema(r, 9)), 25); }, true),
+  netvol: { name: 'Net Volume - Khối lượng ròng', pane: true, run: (b: Bar[]) => oscillator(change(C(b)).map((d, i) => Math.sign(d) * b[i].volume)) },
+  stddev: line('Standard Deviation - Độ lệch chuẩn', b => roll(C(b), 20, stdev), true),
+  tsi: multi('True Strength Index', (_, b) => { const t = smi(b, 25, 13).map(x => (x == null ? 0 : x * 100)); return [t, ema(t, 13)]; }, true),
+  kst: multi('Know Sure Thing', c => { const parts = [[10, 10], [15, 10], [20, 10], [30, 15]].map(([r, s]) => smooth(roc(c, r), s)); const k = parts.reduce((a, p, i) => zip(a, p, (x, y) => x + y * (i + 1)), c.map(() => 0) as Values); return [k, smooth(k, 9)]; }, true),
+  coppock: line('Coppock Curve', b => wma(roc(C(b), 14).map((x, i) => x + roc(C(b), 11)[i]), 10), true),
+  vortex: multi('Vortex Indicator', (_, b) => [vortex(b, true), vortex(b, false)], true),
+  fisher: multi('Fisher Transform', (_, b) => { const m = median(b), hi = highest(m, 9), lo = lowest(m, 9); let v = 0, f = 0; const out = m.map((x, i) => { const h = hi[i], l = lo[i]; if (h == null || l == null) return null; v = Math.max(-0.999, Math.min(0.999, 0.66 * ((x - l) / (h - l || 1) - 0.5) + 0.67 * v)); f = 0.5 * Math.log((1 + v) / (1 - v)) + 0.5 * f; return f; }); return [out, shift(out, 1)]; }, true),
+  bop: line('Balance of Power', b => smooth(b.map(x => (x.close - x.open) / (x.high - x.low || 1)), 14), true),
+  eom: line('Ease of Movement', b => smooth(change(median(b)).map((d, i) => d * (b[i].high - b[i].low) / (b[i].volume || 1) * 1e6), 14), true),
+  elderray: multi('Elder Ray (Bull / Bear Power)', (c, b) => { const e = ema(c, 13); return [sub(H(b), e), sub(L(b), e)]; }, true),
+  rvi: multi('Relative Vigor Index', (_, b) => { const v = div(sum(b.map(x => x.close - x.open), 10), sum(b.map(x => x.high - x.low), 10)); return [v, smooth(v, 4)]; }, true),
+});

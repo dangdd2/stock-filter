@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { BrushIcon, ClosedLockIcon, CrossIcon, DrawLockIcon, EyeIcon, EyeOffIcon, FibIcon, LayersIcon, MagnetIcon, OpenLockIcon, PatternIcon, PositionIcon, RulerIcon, SmileIcon, TextIcon, TrashIcon, TrendIcon, ZoomIcon } from '@/components/chart/toolbarIcons';
 import SidePanel from '@/components/chart/SidePanel';
+import { LINE_TOOLS, MEASURE_TOOLS, SHAPE_TOOLS, TEXT_TOOLS } from '@/components/chart/moreShapes';
 import DrawingLayer, { loadDrawings, type Api, type Drawing, type Tool } from '@/components/chart/DrawingLayer';
 import { STUDIES, TUNES, series as priceSeries, group, heikin, type Bar, type Frame } from '@/components/chart/indicators';
 import EventLayer from '@/components/chart/EventLayer';
@@ -26,14 +27,14 @@ type Ind = string;
 const TEMPLATES: [string, Ind[]][] = [['Mặc định', ['vol', 'ma20', 'ma50']], ['Xu hướng dài', ['vol', 'ma50', 'ma200']], ['Động lượng', ['vol', 'ema9', 'ema21', 'rsi', 'macd']], ['Dao động', ['bb', 'stoch', 'vol']], ['Chỉ nến', []]];
 const GROUPS: { title: string; icon: React.ComponentType<LucideProps>; items: (readonly [Tool, string, React.ComponentType<LucideProps>])[] }[] = [
   { title: 'Con trỏ', icon: CrossIcon, items: [['cursor', 'Chữ thập', Crosshair], ['eraser', 'Tẩy (bấm vào hình)', Eraser]] },
-  { title: 'Đường', icon: TrendIcon, items: [['trend', 'Đường xu hướng', TrendingUp], ['ray', 'Tia', ArrowUpRight], ['extended', 'Đường kéo dài', MoveDiagonal], ['hline', 'Đường ngang', Minus], ['vline', 'Đường dọc', GitCommitVertical], ['channel', 'Kênh song song (3 điểm)', Rows3]] },
+  { title: 'Đường', icon: TrendIcon, items: [['trend', 'Đường xu hướng', TrendingUp], ['ray', 'Tia', ArrowUpRight], ['extended', 'Đường kéo dài', MoveDiagonal], ['hline', 'Đường ngang', Minus], ['vline', 'Đường dọc', GitCommitVertical], ['channel', 'Kênh song song (3 điểm)', Rows3], ...LINE_TOOLS] },
   { title: 'Fibonacci', icon: FibIcon, items: [...FIB_TOOLS] },
   { title: 'Mô hình', icon: PatternIcon, items: [['xabcd', 'XABCD (5 điểm)', Waypoints]] },
-  { title: 'Vị thế', icon: PositionIcon, items: [['long', 'Vị thế mua', TrendingUp], ['short', 'Vị thế bán', TrendingDown]] },
-  { title: 'Hình vẽ', icon: BrushIcon, items: [['brush', 'Cọ vẽ tay', Brush], ['rect', 'Hình chữ nhật', Square]] },
-  { title: 'Chữ', icon: TextIcon, items: [['text', 'Ghi chữ', Type]] },
+  { title: 'Vị thế', icon: PositionIcon, items: [['long', 'Vị thế mua', TrendingUp], ['short', 'Vị thế bán', TrendingDown], ...MEASURE_TOOLS] },
+  { title: 'Hình vẽ', icon: BrushIcon, items: [['brush', 'Cọ vẽ tay', Brush], ['rect', 'Hình chữ nhật', Square], ...SHAPE_TOOLS] },
+  { title: 'Chữ', icon: TextIcon, items: [['text', 'Ghi chữ', Type], ...TEXT_TOOLS] },
 ];
-const EMOJIS = ['🚀', '🔥', '⭐', '✅', '❌', '⚠️', '🐂', '🐻', '⬆️', '⬇️'];
+const EMOJIS = '😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😜 🤨 🧐 🤓 😎 🤩 🥳 😏 😒 😞 😔 😟 🙁 😣 😢 😭 😤 😠 😡 🤯 😳 🥶 😱 😨 🤗 🤔 🤫 😶 😐 🙄 😴 🤢 🤑 🤡 💩 👻 💀 👽 🤖 👋 👌 ✌️ 🤞 👈 👉 👆 👇 👍 👎 👏 🙏 💪 🐂 🐻 🐳 🦈 🚀 🔥 💎 💰 💸 📈 📉 🎯 💡 ⏰ 🏆 ❤️ 💔 ⭐ ✅ ❌ ⚠️ ❓ ❗ ⬆️ ⬇️ 🚩 🏁'.split(' ');
 // thư viện vẽ trên canvas không đọc được biến CSS nên khai báo màu theo giao diện ở đây
 const CANVAS = {
   dark: { background: '#171b26', text: '#b2b5be', grid: '#232735', border: '#2b2b43' },
@@ -355,7 +356,7 @@ export default function ProChart({ data, wl, initialSymbol }: { data: StockIndic
                   <button onClick={() => choose(id)} title={name} aria-label={name} aria-pressed={on} className={railBtn(on)}><Icon size={28} className={glyph} /></button>
                   {g.items.length > 1 && <button onClick={() => toggle(g.title)} aria-label={`Thêm công cụ ${g.title}`} aria-expanded={menu === g.title}
                     className="absolute -right-1 top-0 h-full w-3 rounded bg-slate-700 text-xs text-slate-300 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">›</button>}
-                  {menu === g.title && <div className={`${pop} left-full top-0 ml-2 ${g.title === 'Fibonacci' ? '!max-h-[min(44rem,calc(100dvh-17rem))]' : ''}`}>
+                  {menu === g.title && <div className={`${pop} left-full top-0 ml-2 ${'!max-h-[min(32rem,calc(100dvh-17rem))]'}`}>
                     {g.items.map(([t, label, I]) => <Fragment key={t}>
                       {t === 'gannbox' && <p className="mt-1 border-t border-slate-600 px-2 pb-1 pt-2 text-xs text-slate-400">GANN</p>}
                       <button className={`${item()} ${tool === t ? '!bg-[#4a5bf5] text-white' : ''}`} onClick={() => choose(t)}>
@@ -368,7 +369,7 @@ export default function ProChart({ data, wl, initialSymbol }: { data: StockIndic
             })}
             <div className={`relative ${slot}`}>
               <button onClick={() => toggle('emoji')} title="Biểu tượng" aria-label="Biểu tượng" aria-expanded={menu === 'emoji'} className={railBtn(tool === 'emoji')}><SmileIcon className={glyph} /></button>
-              {menu === 'emoji' && <div className={`${pop} left-full top-0 ml-2 grid grid-cols-5`}>
+              {menu === 'emoji' && <div className={`${pop} left-full top-0 ml-2 grid w-72 grid-cols-8`}>
                 {EMOJIS.map(e => <button key={e} className="rounded p-1 text-xl hover:bg-slate-700" onClick={() => { setEmoji(e); setTool('emoji'); setHidden(false); setMenu(''); }}>{e}</button>)}
               </div>}
             </div>

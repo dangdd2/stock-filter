@@ -2,7 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Playfair_Display } from 'next/font/google';
+import { Share2 } from 'lucide-react';
 import type { GoldData, PremiumPoint, ShopId } from '@/lib/gold';
+import css from './GoldBoard.module.css';
+
+const serif = Playfair_Display({ subsets: ['latin', 'vietnamese'], weight: '700' });
+const Info = ({ text }: { text: string }) => <span tabIndex={0} title={text} aria-label={text} className={css.info}>i</span>;
 
 const RANGES = [['1 tuần', 7], ['1 tháng', 30], ['3 tháng', 90], ['6 tháng', 180], ['1 năm', 365]] as const;
 const vnd = (n: number) => n.toLocaleString('en-US');
@@ -26,6 +32,8 @@ export default function GoldBoard() {
   const [product, setProduct] = useState('');
   const [days, setDays] = useState<number>(90);
   const [history, setHistory] = useState<{ key: string; points: PremiumPoint[] } | null>(null);
+
+  const [shared, setShared] = useState('');
 
   useEffect(() => {
     const load = () => fetch('/api/gold').then(async r => {
@@ -54,93 +62,115 @@ export default function GoldBoard() {
     return () => { stale = true; };
   }, [key]);
 
-  const card = 'rounded-xl border border-slate-700 bg-slate-800 p-4';
-  if (!data) return <div className={`${card} text-sm text-slate-400`}>{error || 'Đang tải giá vàng…'}</div>;
+  if (!data) return <div className={`${css.board} ${css.panel} text-sm`}>{error || 'Đang tải giá vàng…'}</div>;
 
   const world = data.worldVnd;
   const g = item ? gap(item.sell, world) : null;
   const max = Math.max(world, item?.sell ?? 0);
   const points = history?.key === key ? history.points : null;
-  const pill = (on: boolean) => `px-3 py-1.5 rounded-lg text-xs border transition-colors ${on
-    ? 'bg-amber-400 border-amber-400 text-slate-900 font-semibold' : 'border-slate-700 text-slate-300 hover:bg-slate-700'}`;
+  const tab = (on: boolean) => `${css.tab} ${on ? css.on : ''}`;
+  const title = `${css.title} ${serif.className}`;
+
+  const share = async () => {
+    if (!item || !g) return;
+    const text = `${shop?.name} · ${item.name}: ${vnd(item.sell)} đ/lượng, ${word(g.diff).toLowerCase()} thế giới ${vnd(Math.abs(g.diff))} đ (${g.pct}%)`;
+    try {
+      if (navigator.share) await navigator.share({ text, url: location.href });
+      else { await navigator.clipboard.writeText(`${text}\n${location.href}`); setShared('Đã sao chép'); setTimeout(() => setShared(''), 2000); }
+    } catch { /* người dùng đóng hộp chia sẻ */ }
+  };
 
   return (
-    <div className="space-y-3">
+    <div className={`${css.board} space-y-3`}>
       {error && <p className="text-xs text-rose-400">{error}. Đang hiển thị số liệu lần trước.</p>}
-      <section className={`${card} border-amber-500/40 grid gap-4 lg:grid-cols-[3fr_2fr]`}>
+      <section className={`${css.panel} ${css.hero} grid gap-5 lg:grid-cols-[3fr_2fr]`}>
         <div className="space-y-3">
           <div className="flex items-center gap-4">
-            <h2 className="text-lg font-bold text-amber-300 shrink-0">Giá vàng</h2>
+            <h2 className={`${title} shrink-0`}>Giá vàng</h2>
             <select aria-label="Sản phẩm" value={item?.name ?? ''} onChange={e => setProduct(e.target.value)}
-              className="flex-1 min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm">
-              {shop?.items.map((i, n) => <option key={n} value={i.name}>{shop.name} · {i.name}</option>)}
+              className={`${css.box} flex-1 min-w-0 text-sm font-semibold`}>
+              {shop?.items.map((i, n) => <option key={n} value={i.name} className="bg-slate-900">{shop.name} · {i.name}</option>)}
             </select>
           </div>
-          <div className="rounded-lg border border-slate-700 p-3">
-            <p className="text-xs text-slate-400">Vàng thế giới</p>
-            <p><b className="text-2xl text-amber-300">{data.usdPerOz.toLocaleString('en-US', { maximumFractionDigits: 2 })}</b>
-              <span className="text-xs text-slate-400"> $/oz</span> <span className="ml-2 text-sm">≈ {vnd(world)} đ/lượng</span></p>
+          <div className={css.box}>
+            <p className={`${css.soft} text-sm`}>Vàng thế giới<Info text="Giá XAU/USD quy đổi ra đồng/lượng theo tỷ giá USD/VND" /></p>
+            <p><b className={`${css.big} ${serif.className}`}>{data.usdPerOz.toLocaleString('en-US', { maximumFractionDigits: 2 })}</b>
+              <span className={`${css.soft} text-xs`}> $/oz</span> <span className="ml-2 text-sm">≈ {vnd(world)} đ/lượng</span></p>
           </div>
           {item && g && (
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border border-slate-700 p-3">
-                <p className="text-xs text-slate-400">Vàng trong nước (bán ra)</p>
-                <p><b className="text-2xl text-amber-300">{vnd(item.sell)}</b><span className="text-xs text-slate-400"> đ/lượng</span></p>
+              <div className={css.box}>
+                <p className={`${css.soft} text-sm`}>Vàng trong nước<Info text="Giá bán ra của sản phẩm đang chọn" /></p>
+                <p><b className={`${css.big} ${serif.className}`}>{vnd(item.sell)}</b><span className={`${css.soft} text-xs`}> đ/lượng</span></p>
               </div>
-              <div className="rounded-lg border border-amber-400 p-3">
-                <p className="text-xs text-slate-400">Chênh lệch ({g.pct}%)</p>
-                <p className="text-sm">{word(g.diff)} <b className="text-2xl text-amber-300">{vnd(Math.abs(g.diff))}</b> đ/lượng</p>
+              <div className={`${css.box} ${css.gap}`}>
+                <p className={`${css.soft} text-sm`}>Chênh lệch ({g.pct}%)</p>
+                <p className="text-sm">{word(g.diff)} <b className={`${css.big} ${serif.className}`}>{vnd(Math.abs(g.diff))}</b> đ/lượng</p>
               </div>
             </div>
           )}
         </div>
         {item && g && (
-          <div className="self-center space-y-3 text-xs">
-            {([['Thế giới', world, 'bg-amber-200'], ['Trong nước', item.sell, 'bg-amber-400']] as const).map(([label, v, color]) => (
+          <div className="self-center space-y-3 text-sm">
+            <button onClick={share} className={`${css.box} ml-auto flex items-center gap-2 font-semibold`}>
+              <Share2 size={16} />{shared || 'Chia sẻ'}
+            </button>
+            {([['Thế giới', world, css.world], ['Trong nước', item.sell, css.local]] as const).map(([label, v, color]) => (
               <div key={label}>
-                <p className="mb-1 text-slate-400">{label}</p>
-                <div className={`${color} rounded px-3 py-2 font-semibold text-slate-900 whitespace-nowrap`} style={{ width: `${(v / max) * 100}%` }}>{million(v)}</div>
+                <p className={`${css.soft} mb-1`}>{label}</p>
+                <div className="relative">
+                  <div className={`${css.bar} ${color}`} style={{ width: `${(v / max) * 100}%` }}>{million(v)}</div>
+                  {v === max && v !== Math.min(world, item.sell) && (
+                    <div className={`${css.hatch} absolute inset-y-0 right-0 rounded-r`} style={{ width: `${(Math.abs(g.diff) / max) * 100}%` }} />
+                  )}
+                </div>
               </div>
             ))}
-            <p className="text-right font-semibold text-amber-300">{word(g.diff)} {million(Math.abs(g.diff))}</p>
+            <p className={`${css.gold} text-right font-bold`}>{word(g.diff)} {million(Math.abs(g.diff))}</p>
           </div>
         )}
       </section>
 
       <div className="grid gap-3 xl:grid-cols-[4fr_5fr]">
-        <section className={card}>
-          <h3 className="font-bold text-amber-300">Diễn biến theo ngày</h3>
-          <div className="my-2 flex flex-wrap gap-1">
-            {RANGES.map(([label, d]) => <button key={d} onClick={() => setDays(d)} className={pill(days === d)}>{label}</button>)}
+        <section className={css.panel}>
+          <h3 className={title}>Diễn biến theo ngày<Info text="Phần trăm giá bán trong nước cao hơn giá thế giới quy đổi, theo từng ngày" /></h3>
+          <div className={`${css.seg} my-2`}>
+            {RANGES.map(([label, d]) => <button key={d} onClick={() => setDays(d)} className={tab(days === d)}>{label}</button>)}
           </div>
-          <p className="text-xs text-slate-400">Chênh lệch so với thế giới (%), {line.label}</p>
+          <p className={`${css.soft} text-xs`}>Chênh lệch so với thế giới (%), {line.label}</p>
           <div className="h-80">
             {points?.length ? (
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={points}>
-                  <CartesianGrid stroke="#334155" vertical={false} />
-                  <XAxis dataKey="date" tickFormatter={ddmm} minTickGap={32} tick={{ fontSize: 11, fill: '#94a3b8' }} />
-                  <YAxis orientation="right" domain={['auto', 'auto']} unit="%" tick={{ fontSize: 11, fill: '#94a3b8' }} />
+                  <defs>
+                    <linearGradient id="goldFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stopColor="#e8c468" stopOpacity={0.35} />
+                      <stop offset="1" stopColor="#e8c468" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid stroke="var(--line)" vertical={false} />
+                  <XAxis dataKey="date" tickFormatter={ddmm} minTickGap={32} tick={{ fontSize: 11, fill: 'var(--soft)' }} axisLine={false} tickLine={false} />
+                  <YAxis orientation="right" domain={['auto', 'auto']} unit="%" tick={{ fontSize: 11, fill: 'var(--soft)' }} axisLine={false} tickLine={false} />
                   <Tooltip labelFormatter={d => ddmm(String(d))} formatter={v => [`${v}%`, 'Chênh lệch']}
-                    contentStyle={{ background: '#0f172a', border: '1px solid #334155' }} />
-                  <Area dataKey="premium" stroke="#fbbf24" strokeWidth={2} fill="#fbbf24" fillOpacity={0.12} isAnimationActive={false} />
+                    contentStyle={{ background: 'var(--panel)', border: '1px solid var(--gold)', borderRadius: 8 }} />
+                  <Area dataKey="premium" stroke="var(--gold)" strokeWidth={2} fill="url(#goldFill)" isAnimationActive={false} />
                 </AreaChart>
               </ResponsiveContainer>
             ) : <p className="pt-24 text-center text-sm text-slate-500">{points ? 'Chưa lấy được lịch sử giá. Thử lại sau.' : 'Đang tải…'}</p>}
           </div>
         </section>
 
-        <section className={card}>
-          <h3 className="font-bold text-amber-300">Bảng giá từng cửa hàng</h3>
+        <section className={css.panel}>
+          <h3 className={title}>Bảng giá từng cửa hàng</h3>
           <div className="my-2 flex flex-wrap gap-1">
             {data.shops.map(s => (
-              <button key={s.id} onClick={() => { setShopId(s.id); setProduct(''); }} className={pill(shopId === s.id)}>{s.name}</button>
+              <button key={s.id} onClick={() => { setShopId(s.id); setProduct(''); }} className={`${tab(shopId === s.id)} ${css.shop}`}>{s.name}</button>
             ))}
           </div>
           {shop?.error ? <p className="py-6 text-sm text-rose-400">{shop.error}</p> : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm whitespace-nowrap">
-                <thead className="text-xs text-slate-400">
+                <thead className={`${css.soft} text-xs`}>
                   <tr className="[&>th]:p-2 [&>th]:text-right [&>th:first-child]:text-left">
                     <th>Sản phẩm</th><th>Mua vào (đ/lượng)</th><th>Bán ra (đ/lượng)</th><th>Chênh lệch thế giới</th>
                   </tr>
@@ -149,9 +179,9 @@ export default function GoldBoard() {
                   {shop?.items.map((i, n) => {
                     const x = gap(i.sell, world);
                     return (
-                      <tr key={n} className="border-t border-slate-700 tabular-nums [&>td]:p-2 [&>td]:text-right [&>td:first-child]:text-left">
+                      <tr key={n} className="border-t border-(--line) tabular-nums [&>td]:px-2 [&>td]:py-3.5 [&>td:first-child]:font-bold [&>td]:text-right [&>td:first-child]:text-left">
                         <td>{i.name}</td><td>{i.buy ? vnd(i.buy) : '–'}</td><td className="font-bold">{vnd(i.sell)}</td>
-                        <td className="text-amber-300">{word(x.diff)} {vnd(Math.abs(x.diff))} ({x.pct}%)</td>
+                        <td className={`${css.gold} font-bold`}>{word(x.diff)} {vnd(Math.abs(x.diff))} ({x.pct}%)</td>
                       </tr>
                     );
                   })}
@@ -159,7 +189,7 @@ export default function GoldBoard() {
               </table>
             </div>
           )}
-          <p className="mt-2 text-xs text-slate-500">
+          <p className="mt-2 text-xs opacity-60">
             Tải lúc {new Date(data.updatedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} · Tỷ giá USD/VND {vnd(Math.round(data.usdVnd))}
           </p>
         </section>

@@ -1,0 +1,25 @@
+.board { --panel:#16113a; --ink:#fff; --soft:#b9b2d6; --line:#3d3668; --gold:#e8c468; --head:#e8c468; --edge:#8d6f3a;
+  color: var(--ink); }
+:global(html[data-theme='light']) .board { --panel:#fffdf7; --ink:#1d1740; --soft:#5d5680; --line:#ddd5ee; --gold:#94660c; --head:#80570a; --edge:#c9a455; }
+.panel { min-width:0; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+/* Nền hoa văn hồi (chữ triện) như ảnh mẫu */
+.hero { border-color:var(--edge);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' fill='none' stroke='%23a98fe0' stroke-opacity='.13' stroke-width='2'%3E%3Cpath d='M16 64V16H64V64H28V28H52V52H40V40'/%3E%3C/svg%3E"),
+    linear-gradient(115deg, color-mix(in srgb, var(--panel), #5b3fd0 30%), var(--panel) 55%, color-mix(in srgb, var(--panel), #8a5a2a 18%)); }
+.title { color:var(--head); font-weight:700; font-size:1.25rem; }
+.box { border:1px solid var(--line); border-radius:10px; padding:10px 14px; background:color-mix(in srgb, var(--panel), transparent 45%); }
+.gap { border:1.5px solid var(--gold); box-shadow:0 0 18px color-mix(in srgb, var(--gold), transparent 75%); }
+.big { color:var(--gold); font-size:1.75rem; font-weight:700; font-variant-numeric:tabular-nums; }
+.soft { color:var(--soft); }
+.gold { color:var(--gold); }
+.bar { border-radius:4px; padding:9px 14px; font-weight:700; color:#1d1400; white-space:nowrap; }
+.world { background:linear-gradient(180deg,#eee3c4,#a8946a); }
+.local { background:linear-gradient(180deg,#f8dc7a,#b8862b); }
+.hatch { background:repeating-linear-gradient(135deg,#c79a3e 0 6px,#6d5a5a 6px 12px); }
+.seg { display:inline-flex; flex-wrap:wrap; gap:2px; border:1px solid var(--line); border-radius:9px; padding:3px; }
+.tab { border-radius:7px; padding:5px 12px; font-size:.8rem; font-weight:600; border:1px solid transparent; }
+.tab:hover { border-color:var(--gold); }
+.on { background:#e8c468; color:#1d1400; }
+.shop { border-color:var(--line); }
+.board :focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+.info { display:inline-grid; place-items:center; width:16px; height:16px; margin-left:6px; border:1px solid currentColor; border-radius:50%; font:600 11px Arial; cursor:help; }

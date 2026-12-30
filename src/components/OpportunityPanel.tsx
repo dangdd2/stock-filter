@@ -124,7 +124,7 @@ function SetupsView({ data, onTickerClick, tabs, initialQuery = '' }: { data: St
       </div>
       </div>
 
-      <div className="grid xl:grid-cols-[1fr_420px] gap-3 items-start">
+      <div className="grid xl:grid-cols-[minmax(0,1fr)_minmax(420px,40%)] gap-3 items-start">
         <div className="space-y-3 min-w-0">
         <div className="overflow-x-auto rounded-xl border border-slate-700">
           <table className="w-full text-sm whitespace-nowrap">

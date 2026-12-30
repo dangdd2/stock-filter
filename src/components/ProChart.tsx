@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { BrushIcon, ClosedLockIcon, CrossIcon, DrawLockIcon, EyeIcon, EyeOffIcon, FibIcon, LayersIcon, MagnetIcon, OpenLockIcon, PatternIcon, PositionIcon, RulerIcon, SmileIcon, TextIcon, TrashIcon, TrendIcon, ZoomIcon } from '@/components/chart/toolbarIcons';
 import SidePanel from '@/components/chart/SidePanel';
-import DrawingLayer, { type Api, type Drawing, type Tool } from '@/components/chart/DrawingLayer';
+import DrawingLayer, { loadDrawings, type Api, type Drawing, type Tool } from '@/components/chart/DrawingLayer';
 import { STUDIES, TUNES, series as priceSeries, group, heikin, type Bar, type Frame } from '@/components/chart/indicators';
 import EventLayer from '@/components/chart/EventLayer';
 import { FIB_TOOLS } from '@/components/chart/fibGann';
@@ -47,11 +47,6 @@ const load = <T,>(key: string, def: T): T => {
   try { return JSON.parse(localStorage.getItem(key) ?? '') as T; } catch { return def; }
 };
 const save = (key: string, v: unknown) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* bộ nhớ bị chặn */ } };
-
-/** Hình vẽ của bản trước: mỗi đường là 1 hoặc 2 điểm. */
-const loadDrawings = (): Record<string, Drawing[]> => load('prochart:draw', Object.fromEntries(
-  Object.entries(load<Record<string, Drawing['pts'][]>>('prochart:lines', {}))
-    .map(([k, lines]) => [k, lines.map((pts, i): Drawing => ({ id: i + 1, kind: pts.length === 1 ? 'hline' : 'trend', pts }))])));
 
 const btn = (on = false) => `flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold ${on ? 'bg-violet-600 text-white' : 'text-slate-300 hover:bg-slate-700'}`;
 const item = (on = false) => `flex w-full items-center gap-2 whitespace-nowrap rounded px-2 py-1.5 text-left text-sm ${on ? 'bg-violet-600 text-white' : 'hover:bg-slate-700'}`;

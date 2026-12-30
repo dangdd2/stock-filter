@@ -4,12 +4,12 @@ import { useEffect, useState } from 'react';
 import { findPivots } from '@/lib/patternRecognition';
 import { BADGE, SETUPS, STATUSES, hitRate, isPocketPivot, pocketVolume, type Opportunity } from '@/lib/opportunities';
 import SetupIcon from '@/components/SetupIcon';
+import SetupChart, { type Geo } from '@/components/SetupChart';
 import type { StockChartData as Bar } from '@/lib/stockApi';
 
 const k = (v: number) => (v / 1000).toFixed(2);
 const sign = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
 const day = (t: number) => new Date(t * 1000).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: '2-digit' });
-const MAS = [[10, '#f87171'], [20, '#4ade80'], [50, '#94a3b8'], [200, '#c084fc']] as const;
 const sma = (v: number[], n: number) => v.map((_, i) => i < n - 1 ? null : v.slice(i - n + 1, i + 1).reduce((a, b) => a + b, 0) / n);
 
 /** Các mốc của thiết lập, tính trên chuỗi nến đầy đủ. */
@@ -50,16 +50,6 @@ function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<type
   const start = Math.max(0, Math.min(bars.length - 110, points[0].i - 8));
   const view = bars.slice(start);
   const closes = bars.map(b => b.close);
-  const all = [...view.flatMap(b => [b.high, b.low]), o.target, o.stop, ...(o.box ? [o.box.hi, o.box.lo] : [])];
-  const min = Math.min(...all), max = Math.max(...all);
-  const W = 330, step = (W - 100) / view.length; // chừa chỗ bên phải cho vùng R:R
-  const x = (i: number) => (i - start) * step + step / 2;
-  const y = (v: number) => 18 + (1 - (v - min) / (max - min || 1)) * 230;
-  const maxVol = Math.max(...view.map(b => b.volume), 1);
-  const vy = (v: number) => 320 - (v / maxVol) * 55;
-  const path = (vals: (number | null)[], fy: (v: number) => number) =>
-    vals.map((v, i) => v == null || i < start ? '' : `${x(i)},${fy(v)}`).filter(Boolean).join(' ');
-
   const pivots = findPivots(view.map(b => b.high), view.map(b => b.low), 4);
   const swings = pivots.flatMap((p, i) => {
     const prev = pivots.slice(0, i).filter(q => q.type === p.type).pop();
@@ -74,18 +64,20 @@ function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<type
 
   const last = bars.length - 1, price = closes[last];
   const fired = a.hit >= start && !!bars[a.hit];
-  const zoneX = x(fired ? a.hit : last);
   const pnl = (price / o.entry - 1) * 100;
-  // nhãn giá trên trục: xếp từ trên xuống, đẩy xuống nếu đè nhau
-  const tags = [[o.target, '#059669'], [price, '#0f766e'], [o.entry, '#2563eb'], [o.stop, '#e11d48']]
-    .map(([v, color]) => ({ v: v as number, color: color as string, at: y(v as number) }))
-    .sort((p, q) => p.at - q.at);
-  tags.forEach((t, i) => { if (i) t.at = Math.max(t.at, tags[i - 1].at + 15); });
+  const levels = [
+    { price: o.target, color: '#059669' },
+    { price: o.entry, color: '#2563eb' },
+    { price: o.stop, color: '#e11d48' },
+  ];
 
   return (
-    <svg viewBox="0 0 380 325" className="w-full text-slate-400" fontSize="10">
-      <rect x={zoneX} y={y(o.target)} width={W - zoneX} height={y(o.entry) - y(o.target)} fill="#10b98126" />
-      <rect x={zoneX} y={y(o.entry)} width={W - zoneX} height={y(o.stop) - y(o.entry)} fill="#f43f5e26" />
+    <SetupChart key={o.ticker} ticker={o.ticker} bars={bars} from={start} levels={levels}>
+      {({ x, y, width: W }: Geo) => {
+        const zoneX = x(fired ? a.hit : last);
+        return <>
+      <rect x={zoneX} y={y(o.target)} width={Math.max(0, W - zoneX)} height={y(o.entry) - y(o.target)} fill="#10b98126" />
+      <rect x={zoneX} y={y(o.entry)} width={Math.max(0, W - zoneX)} height={y(o.stop) - y(o.entry)} fill="#f43f5e26" />
       {([[o.target, '#10b981'], [o.entry, '#3b82f6'], [o.stop, '#f43f5e']] as const).map(([v, color]) => (
         <line key={color} x1={zoneX} x2={W} y1={y(v)} y2={y(v)} stroke={color} strokeDasharray="4 3" />
       ))}
@@ -100,16 +92,6 @@ function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<type
       </g>}
       {gap && <g><rect x={x(gap.i)} y={y(gap.hi)} width={x(bars.length - 1) - x(gap.i)} height={y(gap.lo) - y(gap.hi)} fill="#94a3b833" />
         <text x={x(gap.i) + 3} y={y(gap.hi) + 9} fill="currentColor">FVG</text></g>}
-      {view.map((b, j) => {
-        const i = start + j, color = b.close >= b.open ? '#10b981' : '#f43f5e';
-        return <g key={b.time} stroke={color} fill={color}>
-          <line x1={x(i)} x2={x(i)} y1={y(b.high)} y2={y(b.low)} />
-          <rect x={x(i) - step * 0.35} y={y(Math.max(b.open, b.close))} width={step * 0.7} height={Math.max(1, Math.abs(y(b.open) - y(b.close)))} stroke="none" />
-          <rect x={x(i) - step * 0.35} y={vy(b.volume)} width={step * 0.7} height={320 - vy(b.volume)} stroke="none" opacity="0.45" />
-        </g>;
-      })}
-      {MAS.map(([n, color]) => <polyline key={n} points={path(sma(closes, n), y)} fill="none" stroke={color} />)}
-      <polyline points={path(sma(bars.map(b => b.volume), 20), vy)} fill="none" stroke="#eab308" />
       {o.type === 'round' && points.length === 2
         ? <path d={`M${x(points[0].i)},${y(points[0].price)} Q${x(points[0].i)},${y(points[1].price)} ${x(points[1].i)},${y(points[1].price)} T${x(bars.length - 1)},${y(closes[closes.length - 1])}`} fill="none" stroke="#60a5fa" strokeWidth="1.5" />
         : o.type === 'base' || o.type === 'ai' ? null
@@ -135,7 +117,7 @@ function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<type
       ))}
       {a.choch >= start && <g stroke="#22c55e"><line x1={x(a.choch) - 40} x2={x(a.choch)} y1={y(a.lh)} y2={y(a.lh)} strokeDasharray="4 2" />
         <text x={x(a.choch)} y={y(a.lh) - 3} fill="#22c55e" stroke="none">CHoCH</text></g>}
-      {a.hit >= start && <g><line x1={x(a.hit)} x2={x(a.hit)} y1="12" y2="320" stroke="#a78bfa" strokeDasharray="3 3" />
+      {a.hit >= start && <g><line x1={x(a.hit)} x2={x(a.hit)} y1="0" y2="100%" stroke="#a78bfa" strokeDasharray="3 3" />
 </g>}
       {fired && <>
         {/* mũi tên chỉ lên, ngay dưới đáy nến kích hoạt */}
@@ -148,13 +130,9 @@ function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<type
       <Label x={W - 2} y={y(o.stop) - 9} color="#e11d48" text="Cắt lỗ" />
       <Label x={W - 2} y={y(o.stop) + 9} color="#2563eb" text={`${fired ? 'Kích hoạt' : 'Chờ kích hoạt'} ${k(o.entry)}`} />
       {fired && <Label x={W - 2} y={Math.min(y(price), y(o.entry)) - 9} color={pnl < 0 ? '#e11d48' : '#059669'} text={`${pnl < 0 ? 'Đang lỗ' : 'Đang lãi'} ${Math.abs(pnl).toFixed(2)}%`} />}
-      {tags.map(t => (
-        <g key={t.color}>
-          <rect x={W + 3} y={t.at - 7} width="45" height="14" rx="2" fill={t.color} />
-          <text x={W + 25.5} y={t.at + 3.5} textAnchor="middle" fill="#fff" fontWeight="bold">{k(t.v)}</text>
-        </g>
-      ))}
-    </svg>
+        </>;
+      }}
+    </SetupChart>
   );
 }
 
@@ -272,7 +250,6 @@ export default function SetupDetail({ o }: { o: Opportunity }) {
       </div>
       <div className="rounded-lg border border-slate-700 p-2">
         {bars && a ? <>
-          <div className="flex flex-wrap gap-x-2 text-xs">{MAS.map(([n, color]) => { const v = last(n); return v ? <span key={n} style={{ color }}>MA{n}: {k(v)}</span> : null; })}</div>
           <Chart o={o} bars={bars} a={a} />
         </> : <p className="py-16 text-center text-sm text-slate-500">{current ? 'Không tải được biểu đồ. Chọn lại mã để thử lại.' : 'Đang tải biểu đồ...'}</p>}
       </div>

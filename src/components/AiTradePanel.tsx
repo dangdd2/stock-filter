@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import MarketBar from '@/components/MarketBar';
+import SetupChart from '@/components/SetupChart';
 import { AI_RULES, findPositions, type Position } from '@/lib/aiTrades';
 import { getSector } from '@/lib/sectors';
 import type { StockChartData as Bar } from '@/lib/stockApi';
@@ -12,46 +13,29 @@ const k = (v: number) => (v / 1000).toFixed(2);
 const sign = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
 const tone = (v: number) => v < 0 ? 'text-rose-400' : 'text-emerald-400';
 const day = (t: number) => new Date(t * 1000).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: '2-digit' });
-const MAS = [[10, '#f87171'], [20, '#4ade80'], [50, '#94a3b8'], [200, '#c084fc']] as const;
 const field = 'bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs';
 
 function Chart({ p, bars }: { p: Position; bars: Bar[] }) {
-  const view = bars.slice(-80);
-  const start = bars.length - view.length;
-  const min = Math.min(...view.map(b => b.low), p.cost), max = Math.max(...view.map(b => b.high), p.cost);
-  const step = 340 / view.length;
-  const x = (i: number) => i * step + step / 2;
-  const y = (v: number) => 12 + (1 - (v - min) / (max - min || 1)) * 225;
-  const maxVol = Math.max(...view.map(b => b.volume), 1);
-  const at = (time: number) => view.findIndex(b => day(b.time) === day(time));
+  const at = (time: number) => bars.findIndex(b => day(b.time) === day(time));
   const marks = [
     ...p.buys.map((b, n) => ({ ...b, label: `${n ? 'Mua thêm' : 'Mua mới'} ${k(b.price)}`, color: '#a78bfa', dy: 16 })),
     ...(p.exit ? [{ ...p.exit, label: `Bán ${k(p.exit.price)}`, color: '#fb7185', dy: -10 }] : []),
   ];
+  const first = at(p.buys[0].time);
+  const from = Math.max(0, Math.min(bars.length - 80, first < 0 ? bars.length : first - 8));
   return (
-    <svg viewBox="0 0 380 310" className="w-full text-slate-400" fontSize="10">
-      {view.map((b, j) => {
-        const color = b.close >= b.open ? '#10b981' : '#f43f5e';
-        return <g key={b.time} stroke={color} fill={color}>
-          <line x1={x(j)} x2={x(j)} y1={y(b.high)} y2={y(b.low)} />
-          <rect x={x(j) - step * 0.35} y={y(Math.max(b.open, b.close))} width={step * 0.7} height={Math.max(1, Math.abs(y(b.open) - y(b.close)))} stroke="none" />
-          <rect x={x(j) - step * 0.35} y={305 - b.volume / maxVol * 45} width={step * 0.7} height={b.volume / maxVol * 45} stroke="none" opacity="0.45" />
-        </g>;
-      })}
-      {MAS.map(([n, color]) => <polyline key={n} fill="none" stroke={color} points={view.map((_, j) => {
-        const end = start + j + 1;
-        return end < n ? '' : `${x(j)},${y(bars.slice(end - n, end).reduce((s, b) => s + b.close, 0) / n)}`;
-      }).join(' ')} />)}
-      <line x1="0" x2="340" y1={y(p.cost)} y2={y(p.cost)} stroke="#eab308" strokeDasharray="3 3" />
-      <text x="344" y={y(p.cost) + 3} fill="#eab308">{k(p.cost)}</text>
-      {marks.map(m => {
-        const j = at(m.time);
-        return j < 0 ? null : <g key={m.label + m.time} fill={m.color}>
-          <circle cx={x(j)} cy={y(m.price)} r="4" />
-          <text x={Math.min(290, Math.max(45, x(j)))} y={y(m.price) + m.dy} textAnchor="middle" fontWeight="bold">{m.label}</text>
-        </g>;
-      })}
-    </svg>
+    <SetupChart key={p.ticker} ticker={p.ticker} bars={bars} from={from} levels={[{ price: p.cost, color: '#ca8a04', title: 'Giá vốn' }]}>
+      {({ x, y, width }) => <>
+        <line x1="0" x2={width} y1={y(p.cost)} y2={y(p.cost)} stroke="#eab308" strokeDasharray="3 3" />
+        {marks.map(m => {
+          const j = at(m.time);
+          return j < 0 ? null : <g key={m.label + m.time} fill={m.color}>
+            <circle cx={x(j)} cy={y(m.price)} r="4" />
+            <text x={x(j)} y={y(m.price) + m.dy} textAnchor="middle" fontWeight="bold">{m.label}</text>
+          </g>;
+        })}
+      </>}
+    </SetupChart>
   );
 }
 
@@ -72,7 +56,6 @@ function Detail({ p }: { p: Position }) {
     <>
       <div className="rounded-lg border border-slate-700 p-2">
         {current?.bars ? <>
-          <div className="flex flex-wrap gap-x-2 text-xs">{MAS.map(([n, color]) => <span key={n} style={{ color }}>MA{n}</span>)}</div>
           <Chart p={p} bars={current.bars} />
         </> : <p className="py-16 text-center text-sm text-slate-500">{current ? 'Không tải được biểu đồ. Chọn lại mã để thử lại.' : 'Đang tải biểu đồ...'}</p>}
       </div>
@@ -134,7 +117,7 @@ export default function AiTradePanel({ data, onTickerClick, tabs }: { data: Stoc
           <option value="sold">Đã bán (20 phiên)</option>
         </select>
       </MarketBar>
-      <div className="grid xl:grid-cols-[1fr_420px] gap-3 items-start">
+      <div className="grid xl:grid-cols-[minmax(0,1fr)_minmax(420px,40%)] gap-3 items-start">
         <div className="overflow-x-auto rounded-xl border border-slate-700 min-w-0">
           <table className="w-full text-sm whitespace-nowrap">
             <thead className="text-xs text-slate-400"><tr>

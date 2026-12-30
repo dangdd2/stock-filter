@@ -1,0 +1,26 @@
+import { NextResponse } from 'next/server';
+import { BASE, get } from '@/lib/vietcapFigures';
+
+const cafef = (file: string, t: string) =>
+  `https://cafef.vn/du-lieu/Ajax/PageNew/DataHistory/${file}.ashx?Symbol=${t}&StartDate=&EndDate=&PageIndex=1&PageSize=30`;
+
+const SOURCES: Record<string, (t: string) => string> = {
+  profile: t => `${BASE}/${t}`,
+  holders: t => `${BASE}/${t}/shareholder`,
+  valuation: t => `${BASE}/${t}/statistics-financial`,
+  insider: t => cafef('GDCoDong', t),
+  foreign: t => cafef('GDKhoiNgoai', t),
+  prop: t => cafef('GDTuDoanh', t),
+  docs: t => `https://api-finfo.vndirect.com.vn/v4/news?q=tagCodes:${t}~newsGroup:disclosure~locale:VN&sort=newsDate:desc~newsTime:desc&size=500`,
+};
+
+export async function GET(_req: Request, { params }: { params: Promise<{ ticker: string; tab: string }> }) {
+  const { ticker, tab } = await params;
+  const t = ticker.toUpperCase();
+  if (!/^[A-Z0-9]{3,10}$/.test(t) || !Object.hasOwn(SOURCES, tab)) return NextResponse.json({ error: 'Yêu cầu không hợp lệ' }, { status: 400 });
+  try {
+    return NextResponse.json({ data: await get<unknown>(SOURCES[tab](t)) });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Không tải được dữ liệu' }, { status: 502 });
+  }
+}

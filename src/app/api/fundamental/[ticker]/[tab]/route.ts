@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { BASE, get } from '@/lib/vietcapFigures';
 
 const cafef = (file: string, t: string) =>
-  `https://cafef.vn/du-lieu/Ajax/PageNew/DataHistory/${file}.ashx?Symbol=${t}&StartDate=&EndDate=&PageIndex=1&PageSize=30`;
+  `https://cafef.vn/du-lieu/Ajax/PageNew/DataHistory/${file}.ashx?Symbol=${t}&StartDate=&EndDate=&PageIndex=1&PageSize=200`;
 
 const SOURCES: Record<string, (t: string) => string> = {
   profile: t => `${BASE}/${t}`,

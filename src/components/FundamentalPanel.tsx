@@ -4,13 +4,32 @@ import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, T
 import { clean, WANTED, type Field, type Row } from '@/lib/vietcapFigures';
 
 import { Profile, Records, records, useSource } from './FundamentalExtras';
+import { Side, Trading, useBars } from './FundamentalSide';
+
+function Events({ ticker }: { ticker: string }) {
+  const [items, setItems] = useState<{ id: string; date: string; title: string; url: string }[] | null>(null);
+  useEffect(() => {
+    fetch(`/api/events/${ticker}`).then(r => r.json()).then(d => setItems(d.article ?? [])).catch(() => setItems([]));
+  }, [ticker]);
+  if (!items) return <p>Đang tải…</p>;
+  return (
+    <table className="w-full text-sm">
+      <thead className="bg-[#262a3b]"><tr><th className="p-2">STT</th><th>Mã CK</th><th>Ngày</th><th>Nội dung</th></tr></thead>
+      <tbody>{items.map((e, i) => <tr key={e.id} className="text-center odd:bg-[#222434]"><td className="p-1.5">{i + 1}</td><td>{ticker}</td><td>{e.date}</td><td className="text-left"><a href={e.url} target="_blank" rel="noreferrer">{e.title}</a></td></tr>)}</tbody>
+    </table>
+  );
+}
 
 type Statement = { fields: Field[]; rows: Row[] };
 type Data = { balance: Statement; income: Statement; cash: Statement };
 type Metric = [label: string, unit: string, values: (number | null)[]];
 
-const TABS = ['Tổng quan', 'Cân đối kế toán', 'Kết quả kinh doanh', 'Lưu chuyển tiền tệ', 'So sánh', '4M & CANSLIM', 'Hồ sơ', 'Cổ đông', 'Nội bộ', 'Nước ngoài', 'Tự doanh', 'BCTC gốc'] as const;
-const SOURCE_TABS: Partial<Record<(typeof TABS)[number], string>> = { 'Cổ đông': 'holders', 'Nội bộ': 'insider', 'Nước ngoài': 'foreign', 'Tự doanh': 'prop', 'BCTC gốc': 'docs' };
+const MENU = {
+  'Thông tin chung': ['Thông tin tài chính', 'Hồ sơ', 'Cổ đông', 'Thông tin giao dịch', 'Sự kiện', 'Nước ngoài', 'Tự doanh'],
+  'Tài chính doanh nghiệp': ['Bảng cân đối kế toán', 'Kết quả kinh doanh', 'Lưu chuyển tiền tệ', 'Chỉ tiêu tài chính'],
+  '4M & CANSLIM': [], 'Biểu đồ': [], 'So sánh': [], 'BCTC gốc': [],
+};
+const SOURCE_TABS: Record<string, string> = { 'Cổ đông': 'holders', 'Thông tin giao dịch': 'insider', 'BCTC gốc': 'docs' };
 const fmt = (v: number | null, d = 1) => (v == null ? '—' : v.toLocaleString('vi-VN', { maximumFractionDigits: d }));
 const label = (r: Row) => `Q${r.lengthReport}/${r.yearReport}`;
 const div = (a: number | null, b: number | null, k = 100) => (a == null || !b ? null : (a / b) * k);
@@ -133,15 +152,15 @@ function useFundamentals(tickers: string[]) {
 
 function Table({ heads, rows }: { heads: string[]; rows: Metric[] }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-700">
+    <div className="overflow-x-auto rounded-lg border border-[#33374a]">
       <table className="w-full text-sm tabular-nums">
-        <thead className="bg-slate-800"><tr>
-          <th className="sticky left-0 bg-slate-800 p-2 text-left">Chỉ tiêu</th>
+        <thead className="bg-[#262a3b]"><tr>
+          <th className="sticky left-0 bg-[#262a3b] p-2 text-left">Chỉ tiêu</th>
           {heads.map(h => <th key={h} className="p-2 text-right">{h}</th>)}
         </tr></thead>
         <tbody>{rows.map(([name, unit, values], i) => (
-          <tr key={i} className="border-t border-slate-800">
-            <td className="sticky left-0 min-w-56 bg-slate-900 p-2">{name} <span className="text-slate-500">({unit})</span></td>
+          <tr key={i} className="border-t border-[#33374a]">
+            <td className="sticky left-0 min-w-56 bg-[#1a1b29] p-2">{name} <span className="text-slate-500">({unit})</span></td>
             {values.map((v, j) => <td key={j} className={`p-2 text-right ${v != null && v < 0 ? 'text-red-400' : ''}`}>{fmt(v, unit === 'lần' ? 2 : 1)}</td>)}
           </tr>
         ))}</tbody>
@@ -159,7 +178,10 @@ const CHARTS: [string, string[], string?][] = [
 export default function FundamentalPanel() {
   const [ticker, setTicker] = useState('BSR');
   const [peers, setPeers] = useState('PLX, OIL, GAS, PVS');
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Tổng quan');
+  const [top, setTop] = useState<keyof typeof MENU>('Thông tin chung');
+  const [sub, setSub] = useState('Thông tin tài chính');
+  const tab: string = MENU[top].length ? sub : top;
+  const bars = useBars(ticker);
   const [yearly, setYearly] = useState(false);
   const compare = tab === 'So sánh'
     ? [...new Set([ticker, ...peers.toUpperCase().split(/[\s,]+/).filter(t => /^[A-Z0-9]{3,10}$/.test(t))])].slice(0, 6)
@@ -170,8 +192,8 @@ export default function FundamentalPanel() {
 
   const statement = () => {
     const d = data as Data;
-    const s = tab === 'Cân đối kế toán' ? d.balance : tab === 'Kết quả kinh doanh' ? d.income : d.cash;
-    const shown = (yearly ? annual(s, tab === 'Cân đối kế toán') : s).rows.slice(-8);
+    const s = tab === 'Bảng cân đối kế toán' ? d.balance : tab === 'Kết quả kinh doanh' ? d.income : d.cash;
+    const shown = (yearly ? annual(s, tab === 'Bảng cân đối kế toán') : s).rows.slice(-8);
     const head = (r: Row) => (yearly ? String(r.yearReport) : label(r));
     const rows = s.fields.map((f): Metric => {
       const perShare = /cổ phiếu.*\(|\beps\b|lãi (cơ bản|suy giảm)/.test(clean(f.titleVi));
@@ -179,24 +201,28 @@ export default function FundamentalPanel() {
     }).filter(([, , v]) => v.some(Boolean));
     return (
       <>
-        <select value={yearly ? 'y' : 'q'} onChange={e => setYearly(e.target.value === 'y')} aria-label="Kỳ báo cáo" className="rounded border border-slate-700 bg-slate-800 px-2 py-1"><option value="q">Quý</option><option value="y">Năm</option></select>
+        <select value={yearly ? 'y' : 'q'} onChange={e => setYearly(e.target.value === 'y')} aria-label="Kỳ báo cáo" className="rounded border border-[#33374a] bg-[#262a3b] px-2 py-1"><option value="q">Quý</option><option value="y">Năm</option></select>
         <Table heads={shown.map(head)} rows={rows} />
       </>
     );
   };
 
   return (
-    <section className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
+    <section className="space-y-2 bg-[#1a1b29] p-2 text-slate-100">
+      <div className="flex flex-wrap items-center gap-px border-b border-[#33374a]">
         <form onSubmit={e => { e.preventDefault(); const t = String(new FormData(e.currentTarget).get('t')).trim().toUpperCase(); if (/^[A-Z0-9]{3,10}$/.test(t)) setTicker(t); }}>
-          <input name="t" defaultValue={ticker} aria-label="Mã cổ phiếu" className="w-28 rounded border border-slate-700 bg-slate-800 px-3 py-1.5 font-bold uppercase" />
+          <input name="t" defaultValue={ticker} aria-label="Mã cổ phiếu" className="w-56 bg-[#2f3342] px-3 py-2 uppercase" />
         </form>
-        {TABS.map(t => <button key={t} onClick={() => setTab(t)} className={`rounded px-3 py-1.5 text-sm font-bold ${tab === t ? 'bg-purple-600 text-white' : 'bg-slate-800'}`}>{t}</button>)}
+        {(Object.keys(MENU) as (keyof typeof MENU)[]).map(t => <button key={t} onClick={() => { setTop(t); setSub(MENU[t][0] ?? ''); }} className={`bg-[#262a3b] px-5 py-2 font-bold ${top === t ? 'text-[#a935ff]' : ''}`}>{t}</button>)}
+        {view && <span className="ml-auto pr-3 font-bold text-[#3fbf6f]">BCTC Mới - {view.quarters.at(-1)?.replace('/', ' ')} ✓</span>}
       </div>
-
-      {tab === 'Hồ sơ' ? <Profile ticker={ticker} /> : SOURCE_TABS[tab] ? <Records ticker={ticker} tab={SOURCE_TABS[tab]} /> : tab === 'So sánh' ? (
+      <div className="flex flex-col gap-4 lg:flex-row">
+      {top === 'Thông tin chung' && <Side ticker={ticker} bars={bars} />}
+      <div className="min-w-0 flex-1 space-y-2">
+      <div className="flex flex-wrap gap-px">{MENU[top].map(t => <button key={t} onClick={() => setSub(t)} className={`bg-[#262a3b] px-5 py-2 text-sm font-bold ${sub === t ? 'text-[#a935ff]' : ''}`}>{t}</button>)}</div>
+      {tab === 'Nước ngoài' || tab === 'Tự doanh' ? <Trading key={`${ticker}${tab}`} ticker={ticker} tab={tab === 'Nước ngoài' ? 'foreign' : 'prop'} bars={bars} /> : tab === 'Sự kiện' ? <Events ticker={ticker} /> : tab === 'Hồ sơ' ? <Profile ticker={ticker} /> : SOURCE_TABS[tab] ? <Records ticker={ticker} tab={SOURCE_TABS[tab]} /> : tab === 'So sánh' ? (
         <>
-          <input defaultValue={peers} onKeyDown={e => e.key === 'Enter' && setPeers(e.currentTarget.value)} aria-label="Mã so sánh, Enter để áp dụng" className="w-full max-w-md rounded border border-slate-700 bg-slate-800 px-3 py-1.5 uppercase" />
+          <input defaultValue={peers} onKeyDown={e => e.key === 'Enter' && setPeers(e.currentTarget.value)} aria-label="Mã so sánh, Enter để áp dụng" className="w-full max-w-md rounded border border-[#33374a] bg-[#262a3b] px-3 py-1.5 uppercase" />
           {(() => {
             const cols = compare.map(t => (typeof all[t] === 'object' ? analyse(all[t] as Data) : null));
             const base = cols.find(Boolean);
@@ -207,12 +233,13 @@ export default function FundamentalPanel() {
         </>
       ) : !view ? (
         <p>{typeof data === 'string' ? data : 'Đang tải báo cáo tài chính…'}</p>
-      ) : tab === '4M & CANSLIM' ? <Scorecard metrics={view.metrics} /> : tab !== 'Tổng quan' ? statement() : (
+      ) : tab === '4M & CANSLIM' ? <Scorecard metrics={view.metrics} /> : tab === 'Chỉ tiêu tài chính' ? <Table heads={view.quarters.slice(-10)} rows={view.metrics.map(([n, u, v]): Metric => [n, u, v.slice(-10)])} /> : tab !== 'Thông tin tài chính' && tab !== 'Biểu đồ' ? statement() : (
         <>
           <Valuation ticker={ticker} equity={view.metrics.find(m => m[0] === 'Vốn chủ sở hữu')?.[2].at(-1) ?? null} />
-          <div className="grid gap-3 lg:grid-cols-3">
+          <div className={tab === 'Biểu đồ' ? 'grid gap-3 lg:grid-cols-3' : 'flex flex-col gap-3 xl:flex-row-reverse'}>
+          <div className={tab === 'Biểu đồ' ? 'contents' : 'w-full shrink-0 space-y-3 xl:w-80'}>
             {CHARTS.map(([title, bars, line]) => (
-              <figure key={title} className="rounded-lg border border-slate-700 p-2">
+              <figure key={title} className="rounded-lg border border-[#33374a] p-2">
                 <figcaption className="text-sm font-bold">{title}</figcaption>
                 <ResponsiveContainer width="100%" height={220}>
                   <ComposedChart data={view.chart}>
@@ -229,9 +256,12 @@ export default function FundamentalPanel() {
               </figure>
             ))}
           </div>
-          <Table heads={view.quarters.slice(-8)} rows={view.metrics.map(([n, u, v]): Metric => [n, u, v.slice(-8)])} />
+          {tab !== 'Biểu đồ' && <div className="min-w-0 flex-1"><Table heads={view.quarters.slice(-4)} rows={view.metrics.map(([n, u, v]): Metric => [n, u, v.slice(-4)])} /></div>}
+          </div>
         </>
       )}
+      </div>
+      </div>
     </section>
   );
 }

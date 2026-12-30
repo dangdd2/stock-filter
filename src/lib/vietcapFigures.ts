@@ -1,5 +1,5 @@
 // Doanh thu, LNST, EPS theo quý từ Vietcap IQ (API công khai, không chính thức; cách gọi theo thư viện vnstock-js).
-const BASE = 'https://iq.vietcap.com.vn/api/iq-insight-service/v1/company';
+export const BASE = 'https://iq.vietcap.com.vn/api/iq-insight-service/v1/company';
 const HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
   Accept: 'application/json',
@@ -11,13 +11,13 @@ export type Field = { field: string; titleVi?: string; fullTitleVi?: string };
 export type Row = Record<string, unknown> & { yearReport?: number; lengthReport?: number };
 
 // Xếp theo ưu tiên: doanh nghiệp thường, ngân hàng, chứng khoán, bảo hiểm
-const WANTED = {
+export const WANTED = {
   revenue: [/^doanh thu thuần/, /^tổng thu nhập hoạt động/, /^doanh thu hoạt động$|^cộng doanh thu hoạt động/, /^doanh thu/],
   profit: [/(lợi nhuận|cổ đông)[^.]*công ty mẹ/, /^(lãi\/\(lỗ\) thuần|lợi nhuận( thuần)?) sau thuế/],
   eps: [/lãi cơ bản trên cổ phiếu|\beps\b/],
 };
 
-const clean = (s?: string) => (s ?? '').normalize('NFC').toLowerCase().replace(/^[\s\d.ivx\-–]+(?=\p{L})(?<=[.\-–\s])/u, '').trim();
+export const clean = (s?: string) => (s ?? '').normalize('NFC').toLowerCase().replace(/^[\s\d.ivx\-–]+(?=\p{L})(?<=[.\-–\s])/u, '').trim();
 const vi = (n: number, d = 0) => n.toLocaleString('vi-VN', { maximumFractionDigits: d });
 
 /** "2/2026" → "BCTC Q2/2026: DT: … tỷ, LNST: … tỷ (±% cùng kỳ), EPS: … đ". */
@@ -48,7 +48,7 @@ export function vietcapFigures(fields: Field[], rows: Row[]): Map<string, string
   return out;
 }
 
-async function get<T>(url: string): Promise<T> {
+export async function get<T>(url: string): Promise<T> {
   const res = await fetch(url, { headers: HEADERS, cache: 'no-store', signal: AbortSignal.timeout(8_000) });
   if (!res.ok) throw new Error(`Vietcap trả lỗi ${res.status}`);
   const json = await res.json();

@@ -5,7 +5,7 @@ import { Activity, ChevronDown, Info } from 'lucide-react';
 
 export type ActiveTab =
   | 'watchlist' | 'history' | 'screener' | 'multicharts'
-  | 'sector' | 'news' | 'sentiment' | 'ranking' | 'overview' | 'opportunity' | 'gold' | 'strength' | 'events' | 'macro' | 'chart' | 'bulletin';
+  | 'sector' | 'news' | 'sentiment' | 'ranking' | 'overview' | 'opportunity' | 'gold' | 'strength' | 'events' | 'macro' | 'chart' | 'bulletin' | 'fundamental';
 
 interface Item { id: ActiveTab; label: string }
 type Entry = Item | { label: string; children: Item[] };
@@ -28,6 +28,7 @@ const MENU: Entry[] = [
     { id: 'multicharts', label: 'Nhiều mã' },
   ] },
   { label: 'Phân tích cơ bản', children: [
+    { id: 'fundamental', label: 'Doanh nghiệp' },
     { id: 'sector', label: 'Ngành' },
     { id: 'macro', label: 'Vĩ mô' },
     { id: 'news', label: 'Tin tức' },

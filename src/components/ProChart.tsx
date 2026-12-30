@@ -10,7 +10,7 @@ import SidePanel from '@/components/chart/SidePanel';
 import { LINE_TOOLS, MEASURE_TOOLS, SHAPE_TOOLS, TEXT_TOOLS } from '@/components/chart/moreShapes';
 import DrawingLayer, { type Api, type Drawing, type Tool } from '@/components/chart/DrawingLayer';
 import { STUDIES, TUNES, group, heikin, type Bar, type Frame } from '@/components/chart/indicators';
-import { linesOf } from '@/components/chart/compute';
+import { align, linesOf, shownIn } from '@/components/chart/compute';
 import EventLayer from '@/components/chart/EventLayer';
 import { FIB_TOOLS } from '@/components/chart/fibGann';
 import { MARKS, visibleEvents, type ChartEvent, type MarkKind } from '@/lib/chartEvents';
@@ -44,7 +44,7 @@ const CANVAS = {
 const DEFAULTS = { frame: 'D' as Frame, type: 'candle' as keyof typeof TYPES, inds: TEMPLATES[0][1], grid: true, watermark: false };
 
 const price = (v: number) => (Math.abs(v) >= 1000 ? v / 1000 : v).toFixed(2);
-const short = (v: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(3)} M` : v >= 1e3 ? `${(v / 1e3).toFixed(1)} K` : String(v));
+const short = (v: number, d?: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(d ?? 3)} M` : v >= 1e3 ? `${(v / 1e3).toFixed(d ?? 1)} K` : v.toFixed(d ?? 0));
 const load = <T,>(key: string, def: T): T => {
   try { return JSON.parse(localStorage.getItem(key) ?? '') as T; } catch { return def; }
 };
@@ -105,6 +105,16 @@ export default function ProChart({ data, wl, initialSymbol }: { data: StockIndic
   const [tuning, setTuning] = useState(''); // chỉ báo đang mở hộp cài đặt
   const [links, setLinks] = useState<boolean>(() => load('prochart:event-links', true));
   useEffect(() => { save('prochart:event-links', links); }, [links]);
+  const volSymbol = cfg.vol?.symbol;
+  const [volSrc, setVolSrc] = useState<{ symbol: string; list: Bar[] }>({ symbol: '', list: [] });
+  useEffect(() => {
+    if (!volSymbol) return;
+    let alive = true;
+    fetch(`/api/chart/${volSymbol}?range=5y`).then(r => (r.ok ? r.json() : Promise.reject()))
+      .then((list: Bar[]) => { if (alive) setVolSrc({ symbol: volSymbol, list }); })
+      .catch(() => { if (alive) setVolSrc({ symbol: volSymbol, list: [] }); });
+    return () => { alive = false; };
+  }, [volSymbol]);
   const set = (p: Partial<typeof DEFAULTS>) => { setLayout(l => ({ ...l, ...p })); setSaved(false); };
 
   useEffect(() => { save('prochart:tabs', tabs); }, [tabs]);
@@ -154,14 +164,25 @@ export default function ProChart({ data, wl, initialSymbol }: { data: StockIndic
     main.setData(list.map(b => ({ time: at(b), open: b.open, high: b.high, low: b.low, close: b.close, value: b.close })));
 
     const quiet = { lineWidth: 1 as const, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
-    if (inds.includes('vol') && !cfg.vol?.hidden && !cfg.vol?.noFrames?.includes(frame)) {
-      const vol = chart.addSeries(HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: cfg.vol?.axisLabel !== false, priceLineVisible: false });
-      vol.setData(raw.map((b, i) => ({ time: at(b), value: b.volume, color: `${b.close >= (cfg.vol?.prevClose ? raw[i - 1]?.close ?? b.open : b.open) ? cfg.vol?.lines?.[0]?.color ?? '#089981' : cfg.vol?.lines?.[1]?.color ?? '#f23645'}80` })));
+    if (inds.includes('vol') && !cfg.vol?.hidden && shownIn(cfg.vol, frame)) {
+      const source = volSymbol ? align(raw, volSrc.symbol === volSymbol ? volSrc.list : []) : raw;
+      const digits = cfg.vol?.precision;
+      const volFormat = digits == null ? { type: 'volume' as const } : { type: 'custom' as const, minMove: 1, formatter: (v: number) => short(v, digits) };
+      const alpha = Math.round((cfg.vol?.opacity ?? 50) * 2.55).toString(16).padStart(2, '0');
+      const shape = cfg.vol?.volPlot ?? 'columns';
+      if (!cfg.vol?.volOff) {
+        const common = { priceScaleId: 'vol', priceFormat: volFormat, lastValueVisible: cfg.vol?.axisLabel !== false, priceLineVisible: false };
+        const points = source.map((b, i) => ({ time: at(b), value: b.volume, color: `${b.close >= (cfg.vol?.prevClose ? source[i - 1]?.close ?? b.open : b.open) ? cfg.vol?.lines?.[0]?.color ?? '#089981' : cfg.vol?.lines?.[1]?.color ?? '#f23645'}${alpha}` }));
+        const vol = shape === 'columns' ? chart.addSeries(HistogramSeries, common)
+          : shape === 'area' ? chart.addSeries(AreaSeries, { ...common, lineColor: '#64748b', topColor: `#64748b${alpha}`, bottomColor: '#64748b00' })
+          : chart.addSeries(LineSeries, { ...common, lineWidth: 1, lineType: shape === 'step' ? 1 : 0 });
+        vol.setData(shape === 'area' ? points.map(({ time, value }) => ({ time, value })) : points);
+      }
       chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
-      for (const l of linesOf('vol', raw, cfg.vol)) {
+      for (const l of linesOf('vol', source, cfg.vol)) {
         if (l.off) continue;
         const style = cfg.vol?.lines?.[l.i];
-        chart.addSeries(LineSeries, { ...quiet, priceScaleId: 'vol', priceFormat: { type: 'volume' }, color: style?.color ?? l.color, lineWidth: style?.width ?? 1, lineStyle: [0, 1, 2][style?.style ?? 0],
+        chart.addSeries(LineSeries, { ...quiet, priceScaleId: 'vol', priceFormat: volFormat, color: style?.color ?? l.color, lineWidth: style?.width ?? 1, lineStyle: [0, 1, 2][style?.style ?? 0],
           lineType: style?.plot === 'step' ? 1 : 0, lineVisible: style?.plot !== 'dots', pointMarkersVisible: style?.plot === 'dots', pointMarkersRadius: 1.5 })
           .setData(list.flatMap((b, i) => (l.v[i] == null ? [] : [{ time: at(b), value: l.v[i]! }])));
       }
@@ -170,7 +191,7 @@ export default function ProChart({ data, wl, initialSymbol }: { data: StockIndic
     for (const id of inds) {
       const study = STUDIES[id];
       const tune = TUNES[id], c = cfg[id];
-      if (id === 'vol' || c?.hidden || c?.noFrames?.includes(frame)) continue;
+      if (id === 'vol' || c?.hidden || !shownIn(c, frame)) continue;
       const plots = linesOf(id, raw, c);
       if (!plots.length) continue;
       const where = study.pane ? pane++ : 0;
@@ -213,7 +234,7 @@ export default function ProChart({ data, wl, initialSymbol }: { data: StockIndic
     chart.subscribeCrosshairMove(p => setHover(raw.find(b => b.time === p.time) ?? null));
     api.current = { chart, main, list };
     return () => { api.current = null; chart.remove(); };
-  }, [bars, symbol, frame, type, inds, grid, compare, log, percent, range, cfg, theme]);
+  }, [bars, symbol, frame, type, inds, grid, compare, log, percent, range, cfg, theme, volSymbol, volSrc]);
 
   useEffect(() => {
     const tick = () => setNow(new Date().toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }));
@@ -283,10 +304,14 @@ export default function ProChart({ data, wl, initialSymbol }: { data: StockIndic
   const before = shown && all[all.findIndex(b => b.time === shown.time) - 1];
   const change = shown && before ? shown.close - before.close : 0;
   const at = shown ? all.findIndex(b => b.time === shown.time) : -1;
+  const volBars = useMemo(() => {
+    const raw = group(bars.symbol === symbol ? bars.list : [], frame);
+    return volSymbol ? align(raw, volSrc.symbol === volSymbol ? volSrc.list : []) : raw;
+  }, [bars, symbol, frame, volSymbol, volSrc]);
   const computed = useMemo(() => {
     const raw = group(bars.symbol === symbol ? bars.list : [], frame);
-    return Object.fromEntries(inds.filter(k => STUDIES[k]).map(k => [k, linesOf(k, raw, cfg[k])]));
-  }, [bars, symbol, frame, inds, cfg]);
+    return Object.fromEntries(inds.filter(k => STUDIES[k]).map(k => [k, linesOf(k, k === 'vol' ? volBars : raw, cfg[k])]));
+  }, [bars, symbol, frame, inds, cfg, volBars]);
   const company = corp.symbol === symbol ? corp : null;
   const toggle = (id: string) => setMenu(m => (m === id ? '' : id));
   const symbolForm = (submit: (t: string) => void, label: string) => (
@@ -432,14 +457,14 @@ export default function ProChart({ data, wl, initialSymbol }: { data: StockIndic
               <IndicatorLegend
                 items={inds.filter(k => STUDIES[k]).map(k => {
                   const c = cfg[k] ?? {}, tune = TUNES[k];
-                  const args = k === 'vol' ? [c.maLen ?? 20] : [...(tune?.params.map(([, v], i) => c.p?.[i] ?? v) ?? []), ...(tune?.source ? [c.src ?? 'close'] : []), ...(tune ? [c.offset ?? 0] : [])];
-                  const fmt = (v: number) => (k === 'vol' ? short(Math.round(v)) : c.precision != null ? (!STUDIES[k].pane && Math.abs(v) >= 1000 ? v / 1000 : v).toFixed(c.precision) : STUDIES[k].pane ? (Math.abs(v) >= 1e4 ? short(Math.round(v)) : v.toFixed(2)) : price(v));
+                  const args = k === 'vol' ? [...(volSymbol ? [volSymbol, ...(volSrc.symbol === volSymbol && !volSrc.list.length ? ['(không có dữ liệu)'] : [])] : []), c.maLen ?? 20] : [...(tune?.params.map(([, v], i) => c.p?.[i] ?? v) ?? []), ...(tune?.source ? [c.src ?? 'close'] : []), ...(tune ? [c.offset ?? 0] : [])];
+                  const fmt = (v: number) => (k === 'vol' ? short(Math.round(v), c.precision) : c.precision != null ? (!STUDIES[k].pane && Math.abs(v) >= 1000 ? v / 1000 : v).toFixed(c.precision) : STUDIES[k].pane ? (Math.abs(v) >= 1e4 ? short(Math.round(v)) : v.toFixed(2)) : price(v));
                   return {
                     id: k,
                     name: tune?.short ?? STUDIES[k].name,
                     args: args.join(' '),
-                    value: c.statusValues !== false && !c.hidden && !c.noFrames?.includes(frame) && <span className="flex gap-2 tabular-nums">
-                      {k === 'vol' && shown && <span style={{ color: change >= 0 ? '#089981' : '#f23645' }}>{short(shown.volume)}</span>}
+                    value: c.statusValues !== false && !c.hidden && shownIn(c, frame) && <span className="flex gap-2 tabular-nums">
+                      {k === 'vol' && shown && <span style={{ color: change >= 0 ? '#089981' : '#f23645' }}>{short(volBars[at]?.volume ?? 0, c.precision)}</span>}
                       {computed[k]?.map(l => {
                         const v = l.v[at - (c.offset ?? 0)];
                         return !l.off && v != null && Number.isFinite(v) && <span key={l.i} style={{ color: c.lines?.[l.i]?.color ?? l.color }}>{fmt(v)}</span>;

@@ -27,3 +27,21 @@ export function linesOf(id: string, bars: Bar[], c: IndConfig = {}): Line[] {
   if (c.smoothed && out.length === 1) out.push({ i: 1, name: 'Smoothed MA', v: smoothed(out[0].v, c), color: '#2962ff', off: c.lines?.[1]?.off });
   return out;
 }
+
+/** Biểu đồ chỉ có 1D, 1W, 1M nên chỉ báo hiện khi khung được bật và khoảng chọn có chứa 1. */
+export const shownIn = (c: IndConfig | undefined, frame: string) => !c?.noFrames?.includes(frame) && (c?.minPeriod?.[frame] ?? 1) <= 1;
+
+/** Khối lượng của mã khác xếp theo nến của mã chính (gộp đủ cho khung tuần, tháng). */
+export function align(main: Bar[], other: Bar[]): Bar[] {
+  let j = 0;
+  return main.map((b, i) => {
+    const end = main[i + 1]?.time ?? Infinity;
+    while (j < other.length && other[j].time < b.time) j++;
+    let out: Bar = { ...b, open: 0, close: 0, volume: 0 };
+    for (; j < other.length && other[j].time < end; j++) {
+      const o = other[j];
+      out = { ...out, open: out.open || o.open, close: o.close, volume: out.volume + o.volume };
+    }
+    return out;
+  });
+}

@@ -7,6 +7,8 @@ import type { IndConfig, LineConfig } from './IndicatorLegend';
 import { linesOf, type Smooth } from './compute';
 
 const VOLUME = [{ name: 'Nến tăng', color: '#089981' }, { name: 'Nến giảm', color: '#f23645' }];
+const PERIODS = [['', 'Giây', 59], ['', 'Phút', 59], ['', 'Giờ', 24], ['D', 'Ngày', 366], ['W', 'Tuần', 52], ['M', 'Tháng', 12]] as const;
+const box = 'rounded border border-slate-600 bg-slate-900 px-2 py-1 disabled:opacity-40';
 const STYLES = ['Liền', 'Chấm', 'Gạch'];
 const field = 'w-32 rounded border border-slate-600 bg-slate-900 px-2 py-1';
 
@@ -20,10 +22,22 @@ export default function IndicatorSettings({ id, config, onChange, onClose }: Pro
   // ô số giữ nguyên chữ đang gõ, chỉ áp dụng khi là số hợp lệ
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [round, setRound] = useState(0);
+  const [other, setOther] = useState(!!config.symbol);
+  const key = `prochart:ind-default:${id}`;
+  const preset = (action: string) => {
+    try {
+      if (action === 'save') localStorage.setItem(key, JSON.stringify(config));
+      else {
+        onChange(action === 'mine' ? JSON.parse(localStorage.getItem(key) ?? '{}') : { hidden: config.hidden });
+        setOther(false); setDraft({}); setRound(r => r + 1);
+      }
+    } catch { /* bộ nhớ bị chặn */ }
+  };
+  const commit = (v: string) => { const s = v.trim().toUpperCase(); if (/^[A-Z0-9]{3,10}$/.test(s)) onChange({ ...config, symbol: s }); };
 
   // chạy với dữ liệu rỗng chỉ để lấy tên, màu, kiểu của từng đường
   const lines = linesOf(id, [], { smoothed: config.smoothed });
-  const shown = id === 'vol' ? [...VOLUME.map((v, i) => ({ ...v, i, bar: false, dots: false })), ...lines] : lines;
+  const shown = lines;
   const smoothable = id === 'vol' || tune?.lines.length === 1;
   const setLine = (i: number, l: LineConfig) => onChange({ ...config, lines: { ...config.lines, [i]: { ...config.lines?.[i], ...l } } });
   const number = (key: string, value: number, apply: (n: number) => void, opts: { min: number; max: number; step: number }) => (
@@ -53,13 +67,30 @@ export default function IndicatorSettings({ id, config, onChange, onClose }: Pro
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
           {tab === 'view' ? <>
-            {([['D', 'Khung ngày'], ['W', 'Khung tuần'], ['M', 'Khung tháng']] as const).map(([k, l]) => (
-              <label key={k} className={row}>{l}
-                <input type="checkbox" checked={!config.noFrames?.includes(k)} onChange={e => onChange({ ...config, noFrames: e.target.checked ? config.noFrames?.filter(x => x !== k) : [...(config.noFrames ?? []), k] })} />
-              </label>
-            ))}
+            {PERIODS.map(([k, label, top]) => {
+              const min = config.minPeriod?.[k] ?? 1, max = config.maxPeriod?.[k] ?? top;
+              const setMin = (n: number) => onChange({ ...config, minPeriod: { ...config.minPeriod, [k]: Math.min(n, max) } });
+              const setMax = (n: number) => onChange({ ...config, maxPeriod: { ...config.maxPeriod, [k]: Math.max(n, min) } });
+              return (
+                <div key={label} className="flex items-center gap-2 py-2">
+                  <label className="flex w-20 items-center gap-2"><input type="checkbox" disabled={!k} checked={!!k && !config.noFrames?.includes(k)} onChange={e => onChange({ ...config, noFrames: e.target.checked ? config.noFrames?.filter(x => x !== k) : [...(config.noFrames ?? []), k] })} />{label}</label>
+                  <input type="number" aria-label={`${label} từ`} disabled={!k} min={1} max={max} value={min} onChange={e => setMin(Math.max(1, Number(e.target.value) || 1))} className={`${box} w-16`} />
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <input type="range" aria-label={`${label} nhỏ nhất`} disabled={!k} min={1} max={top} value={min} onChange={e => setMin(Number(e.target.value))} className="h-3 accent-[#2962ff] disabled:opacity-40" />
+                    <input type="range" aria-label={`${label} lớn nhất`} disabled={!k} min={1} max={top} value={max} onChange={e => setMax(Number(e.target.value))} className="h-3 accent-[#2962ff] disabled:opacity-40" />
+                  </div>
+                  <input type="number" aria-label={`${label} đến`} disabled={!k} min={min} max={top} value={max} onChange={e => setMax(Math.min(top, Number(e.target.value) || top))} className={`${box} w-16`} />
+                </div>
+              );
+            })}
+            <p className="text-xs text-slate-400">Giây, phút, giờ bị khoá vì biểu đồ chỉ có dữ liệu ngày, tuần, tháng.</p>
           </> : tab === 'inputs' ? <>
             {id === 'vol' && <>
+              <label className="flex items-center gap-2 py-2"><input type="radio" name="vol-src" checked={!other} onChange={() => { setOther(false); onChange({ ...config, symbol: undefined }); }} />Mã giao dịch biểu đồ chính</label>
+              <div className={row}>
+                <label className="flex items-center gap-2"><input type="radio" name="vol-src" checked={other} onChange={() => setOther(true)} />Mã giao dịch khác</label>
+                <input key={round} aria-label="Mã giao dịch khác" disabled={!other} defaultValue={config.symbol} placeholder="VD: VNM" onBlur={e => commit(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') commit(e.currentTarget.value); }} className={`${field} uppercase disabled:opacity-40`} />
+              </div>
               <label className={row}>Chiều dài MA{number('maLen', config.maLen ?? 20, n => onChange({ ...config, maLen: n }), { min: 1, max: 500, step: 1 })}</label>
               <label className={row}>Tô màu theo giá đóng cửa phiên trước<input type="checkbox" checked={!!config.prevClose} onChange={e => onChange({ ...config, prevClose: e.target.checked })} /></label>
             </>}
@@ -91,7 +122,7 @@ export default function IndicatorSettings({ id, config, onChange, onClose }: Pro
                   { min: -10000, max: 10000, step: 0.1 })}
               </label>
             ))}
-          </> : <>{shown.map(line => {
+          </> : <>{id === 'vol' ? <VolumeStyle config={config} onChange={onChange} setLine={setLine} /> : shown.map(line => {
             const i = line.i;
             const c = config.lines?.[i] ?? {};
             const bar = !!line.bar, dots = !!line.dots, volume = id === 'vol' && i < 2;
@@ -116,7 +147,7 @@ export default function IndicatorSettings({ id, config, onChange, onClose }: Pro
               </div>
             );
           })}
-            {smoothable && <label className={row}>Smoothed MA<input type="checkbox" checked={!!config.smoothed} onChange={e => onChange({ ...config, smoothed: e.target.checked })} /></label>}
+            {id !== 'vol' && smoothable && <label className={row}>Smoothed MA<input type="checkbox" checked={!!config.smoothed} onChange={e => onChange({ ...config, smoothed: e.target.checked })} /></label>}
             <p className="mt-2 border-t border-slate-700 pt-3 text-xs text-slate-400">Đầu ra</p>
             <label className={row}>Độ chính xác
               <select value={config.precision ?? ''} onChange={e => onChange({ ...config, precision: e.target.value === '' ? undefined : Number(e.target.value) })} className={field}>
@@ -130,11 +161,56 @@ export default function IndicatorSettings({ id, config, onChange, onClose }: Pro
         </div>
 
         <div className="flex items-center gap-2 border-t border-slate-700 px-5 py-3">
-          <button onClick={() => { onChange({ hidden: config.hidden }); setDraft({}); setRound(r => r + 1); }} className="rounded border border-slate-600 px-3 py-1.5">Mặc định</button>
+          <select aria-label="Các mẫu" value="" onChange={e => preset(e.target.value)} className={`${box} py-1.5`}>
+            <option value="" disabled>Các mẫu…</option>
+            <option value="reset">Khôi phục cài đặt gốc</option>
+            <option value="save">Lưu làm mặc định của tôi</option>
+            <option value="mine">Áp dụng mặc định của tôi</option>
+          </select>
           <button onClick={() => { onChange(before); onClose(); }} className="ml-auto rounded border border-slate-600 px-4 py-1.5">Huỷ</button>
           <button onClick={onClose} className="rounded bg-[#2962ff] px-5 py-1.5 font-bold text-white">OK</button>
         </div>
       </div>
     </div>
   );
+}
+
+function VolumeStyle({ config, onChange, setLine }: { config: IndConfig; onChange: (c: IndConfig) => void; setLine: (i: number, l: LineConfig) => void }) {
+  const row = 'flex items-center gap-2 py-2';
+  const color = (i: number, name: string, def: string, off = false) => (
+    <input type="color" aria-label={`Màu ${name}`} disabled={off} value={config.lines?.[i]?.color ?? def} onChange={e => setLine(i, { color: e.target.value })} className="h-7 w-10 bg-transparent disabled:opacity-40" />
+  );
+  const ma = (i: number, name: string, def: string, on: boolean, toggle: (v: boolean) => void) => {
+    const c = config.lines?.[i] ?? {};
+    return (
+      <div className={row}>
+        <label className="flex flex-1 items-center gap-2"><input type="checkbox" checked={on} onChange={e => toggle(e.target.checked)} />{name}</label>
+        {color(i, name, def, !on)}
+        <select aria-label={`Độ dày ${name}`} disabled={!on} value={c.width ?? 1} onChange={e => setLine(i, { width: Number(e.target.value) as 1 })} className={box}>
+          {[1, 2, 3, 4].map(w => <option key={w} value={w}>{w}px</option>)}
+        </select>
+        <select aria-label={`Nét ${name}`} disabled={!on} value={c.style ?? 0} onChange={e => setLine(i, { style: Number(e.target.value) })} className={box}>
+          {STYLES.map((s, k) => <option key={s} value={k}>{s}</option>)}
+        </select>
+        <select aria-label={`Kiểu vẽ ${name}`} disabled={!on} value={c.plot ?? 'line'} onChange={e => setLine(i, { plot: e.target.value as 'line' })} className={box}>
+          <option value="line">Đường</option><option value="step">Bậc thang</option><option value="dots">Chấm tròn</option>
+        </select>
+      </div>
+    );
+  };
+  return <>
+    <div className={row}>
+      <label className="flex flex-1 items-center gap-2"><input type="checkbox" checked={!config.volOff} onChange={e => onChange({ ...config, volOff: !e.target.checked })} />Khối lượng</label>
+      <select aria-label="Kiểu vẽ khối lượng" value={config.volPlot ?? 'columns'} onChange={e => onChange({ ...config, volPlot: e.target.value as 'columns' })} className={box}>
+        <option value="columns">Cột</option><option value="line">Đường</option><option value="step">Bậc thang</option><option value="area">Vùng</option>
+      </select>
+    </div>
+    <div className={`${row} justify-between pl-6`}>Giảm giá{color(1, 'Giảm giá', VOLUME[1].color)}</div>
+    <div className={`${row} justify-between pl-6`}>Tăng trưởng{color(0, 'Tăng trưởng', VOLUME[0].color)}</div>
+    <label className={`${row} justify-between pl-6`}>Độ đậm ({config.opacity ?? 50}%)
+      <input type="range" min={10} max={100} step={5} value={config.opacity ?? 50} onChange={e => onChange({ ...config, opacity: Number(e.target.value) })} className="w-32 accent-[#2962ff]" />
+    </label>
+    {ma(2, 'Volume MA', '#4294f5', !config.lines?.[2]?.off, v => setLine(2, { off: !v }))}
+    {ma(3, 'Smoothed MA', '#f59e0b', !!config.smoothed, v => onChange({ ...config, smoothed: v }))}
+  </>;
 }

@@ -9,7 +9,9 @@ import type { Smooth } from './compute';
 export type LineConfig = { off?: boolean; color?: string; width?: 1 | 2 | 3 | 4; style?: number; plot?: 'line' | 'step' | 'dots' };
 export type IndConfig = { p?: number[]; src?: Source; offset?: number; levels?: number[]; lines?: Record<number, LineConfig>; hidden?: boolean;
   maLen?: number; smooth?: Smooth; smoothLen?: number; smoothed?: boolean; prevClose?: boolean;
-  precision?: number; axisLabel?: boolean; statusValues?: boolean; noFrames?: string[] };
+  precision?: number; axisLabel?: boolean; statusValues?: boolean; noFrames?: string[];
+  minPeriod?: Record<string, number>; maxPeriod?: Record<string, number>;
+  symbol?: string; volOff?: boolean; volPlot?: 'columns' | 'line' | 'step' | 'area'; opacity?: number };
 export interface LegendItem { id: string; name: string; args: string; value?: React.ReactNode }
 
 interface Props {

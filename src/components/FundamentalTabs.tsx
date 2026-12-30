@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { FileText } from 'lucide-react';
+import { toEvent, type RawNews } from '@/lib/companyEvents';
 import { records, useSource } from './FundamentalExtras';
 
 type Obj = Record<string, unknown>;
-type Event = { id: string; date: string; title: string; url: string; files?: { url: string }[] };
 const COLORS = ['#5b8cff', '#7dffb0', '#ffe066', '#f0245a', '#a935ff', '#94a3b8'];
 const th = 'border border-[#33374a] p-2', row = 'odd:bg-[#222434] hover:bg-[#38295c]';
 const num = (v: unknown) => (typeof v === 'number' ? v.toLocaleString('en-US') : '—');
@@ -77,68 +78,97 @@ export function Leaders({ ticker }: { ticker: string }) {
   );
 }
 
-function useJson(url: string) {
-  const [state, set] = useState<{ url: string; data?: { article?: Event[]; items?: { kind: string; date: string; detail: string }[] } }>({ url: '' });
+type Mark = { kind: string; date: string; title: string; detail: string };
+const dmy = (d: string) => d.slice(0, 10).split('-').reverse().join('-');
+
+function useMarks(ticker: string) {
+  const [state, set] = useState<{ ticker: string; items: Mark[] }>({ ticker: '', items: [] });
   useEffect(() => {
-    fetch(url).then(r => r.json()).then(data => set({ url, data })).catch(() => set({ url, data: {} }));
-  }, [url]);
-  return state.url === url ? state.data : undefined;
+    fetch(`/api/chart-events/${ticker}`).then(r => r.json()).then(d => set({ ticker, items: d.items ?? [] })).catch(() => set({ ticker, items: [] }));
+  }, [ticker]);
+  return state.ticker === ticker ? state.items : null;
 }
 
-const GROUPS: Record<string, RegExp> = {
-  'Niêm yết': /niêm yết|đăng ký giao dịch/i,
-  'Cổ tức, thưởng và phát hành thêm': /cổ tức|phát hành|cổ phiếu thưởng/i,
-  'Đại hội cổ đông': /đại hội|đhđcđ|đhcđ/i,
-};
+const SUBTABS = ['Niêm yết', 'Cổ tức, thưởng và phát hành thêm', 'Đại hội cổ đông'] as const;
+
+function DividendChart({ title, data }: { title: string; data: Map<string, number> }) {
+  return (
+    <figure>
+      <figcaption className="p-2 text-sm">{title}</figcaption>
+      <ResponsiveContainer width="100%" height={220}>
+        <BarChart data={[...data].sort().map(([year, v]) => ({ year, v }))} margin={{ top: 24, right: 8 }} style={{ background: '#140c2c' }}>
+          <XAxis dataKey="year" fontSize={11} /><YAxis width={40} fontSize={11} />
+          <Bar dataKey="v" fill="#5b8cff" label={{ position: 'top', fill: '#fff', fontSize: 11 }} />
+        </BarChart>
+      </ResponsiveContainer>
+    </figure>
+  );
+}
 
 export function Events({ ticker }: { ticker: string }) {
-  const news = useJson(`/api/events/${ticker}`);
-  const marks = useJson(`/api/chart-events/${ticker}`);
-  const [group, setGroup] = useState('Niêm yết');
-  if (!news) return <p>Đang tải…</p>;
-  const items = (news.article ?? []).filter(e => GROUPS[group].test(e.title));
-  // cổ tức tiền mặt theo năm, đọc số "… đ" trong chi tiết sự kiện
-  const cash = new Map<string, number>();
-  for (const m of marks?.items ?? []) {
-    const v = m.kind === 'dividend' ? /([\d.]+)\s*(đ|đồng)(?!\p{L})/u.exec(m.detail)?.[1] : undefined;
-    if (v) cash.set(m.date.slice(0, 4), (cash.get(m.date.slice(0, 4)) ?? 0) + Number(v.replaceAll('.', '')));
+  const { data, error } = useSource(ticker, 'docs');
+  const marks = useMarks(ticker);
+  const [group, setGroup] = useState<(typeof SUBTABS)[number]>('Niêm yết');
+  if (error) return <p>{error}</p>;
+  if (data === undefined || !marks) return <p>Đang tải…</p>;
+  const corporate = marks.filter(m => m.kind === 'dividend' || m.kind === 'extra');
+  const re = group === 'Niêm yết' ? /niêm yết|đăng ký giao dịch|ĐKGD/i : /đại hội|đhđcđ|đhcđ|lấy ý kiến cổ đông/i;
+  const items = group === SUBTABS[1]
+    ? corporate.map(m => ({ date: m.date, text: m.detail || m.title }))
+    : records(data).filter(r => re.test(String(r.newsTitle))).map(r => ({ date: String(r.newsDate), text: String(r.newsTitle) }));
+  const cash = new Map<string, number>(), stock = new Map<string, number>();
+  for (const m of corporate) {
+    const text = `${m.title} ${m.detail}`, year = m.date.slice(0, 4);
+    const money = /([\d.]+)\s*(?:đ|đồng)(?!\p{L})/u.exec(m.detail)?.[1];
+    const ratio = /cổ tức.*cổ phiếu/i.test(text) ? /(\d+)\s*:\s*([\d.,]+)/.exec(text) : null;
+    if (money) cash.set(year, (cash.get(year) ?? 0) + Number(money.replaceAll('.', '')));
+    if (ratio) stock.set(year, (Number(ratio[2].replace(',', '.')) / Number(ratio[1])) * 100);
   }
   return (
     <div className="flex flex-col gap-4 xl:flex-row">
-      <div className="min-w-0 flex-1">
-        <div className="flex gap-4 py-1">{Object.keys(GROUPS).map(g => <button key={g} onClick={() => setGroup(g)} className={g === group ? 'border-b-2 border-[#a935ff]' : ''}>{g}</button>)}</div>
+      <div className="min-w-0 flex-1 border border-[#33374a]">
+        <div className="flex gap-6 px-4 text-sm">{SUBTABS.map(g => <button key={g} onClick={() => setGroup(g)} className={`border-b-2 py-2 ${g === group ? 'border-[#a935ff]' : 'border-transparent'}`}>{g}</button>)}</div>
         <table className="w-full text-sm">
           <thead className="bg-[#262a3b]"><tr>{['STT', 'Mã CK', 'Ngày', 'Nội dung'].map(h => <th key={h} className={th}>{h}</th>)}</tr></thead>
-          <tbody>{items.map((e, i) => <tr key={e.id} className={`text-center ${row}`}><td className="p-1.5">{i + 1}</td><td>{ticker}</td><td>{e.date}</td><td className="text-left"><a href={e.url} target="_blank" rel="noreferrer">{e.title}</a></td></tr>)}</tbody>
+          <tbody>{items.map((e, i) => <tr key={i} className={`text-center ${row}`}><td className="w-16 p-1.5">{i + 1}</td><td className="w-24">{ticker}</td><td className="w-32">{dmy(e.date)}</td><td className="px-3 text-left">{e.text}</td></tr>)}</tbody>
         </table>
+        {!items.length && <p className="p-3 text-sm">Chưa có sự kiện trong mục này.</p>}
       </div>
-      <figure className="w-full shrink-0 border border-[#33374a] p-2 xl:w-80">
-        <figcaption className="text-sm">Cổ tức bằng tiền (đồng/cổ phiếu)</figcaption>
-        <ResponsiveContainer width="100%" height={220}>
-          <BarChart data={[...cash].sort().map(([year, v]) => ({ year, v }))}><XAxis dataKey="year" /><YAxis width={40} /><Tooltip contentStyle={{ color: '#0f172a' }} /><Bar dataKey="v" fill="#5b8cff" /></BarChart>
-        </ResponsiveContainer>
-      </figure>
+      <aside className="w-full shrink-0 bg-[#222434] xl:w-80">
+        <DividendChart title="Cổ tức bằng tiền" data={cash} />
+        <DividendChart title="Cổ tức bằng cổ phiếu" data={stock} />
+      </aside>
     </div>
   );
 }
 
 export function Documents({ ticker }: { ticker: string }) {
   const { data, error } = useSource(ticker, 'docs');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [draft, setDraft] = useState({ from: '', to: '' });
+  const [query, setQuery] = useState(draft);
+  const [page, setPage] = useState(0);
   if (error) return <p>{error}</p>;
   if (data === undefined) return <p>Đang tải…</p>;
-  const rows = records(data).filter(r => {
-    const d = String(r.newsDate);
-    return /báo cáo tài chính|bctc/i.test(String(r.newsTitle)) && (!from || d >= from) && (!to || d <= to);
-  });
+  const rows = (records(data) as unknown as RawNews[]).map(r => toEvent(r, ticker))
+    .filter(e => /báo cáo tài chính|bctc/i.test(e.title) && (!query.from || e.date >= query.from) && (!query.to || e.date <= query.to));
+  const pages = Math.max(1, Math.ceil(rows.length / 15)), at = Math.min(page, pages - 1);
+  const nums = [...new Set([0, 1, 2, 3, at, pages - 1])].filter(i => i < pages).sort((a, b) => a - b);
+  const pill = 'h-8 min-w-8 rounded-full px-2';
   return (
-    <div className="space-y-2">
-      <div className="flex gap-4">{([['Từ ngày', from, setFrom], ['Đến ngày', to, setTo]] as const).map(([name, v, set]) => <label key={name}>{name}: <input type="date" value={v} onChange={e => set(e.target.value)} className="bg-[#2f3342] px-2 py-1" /></label>)}</div>
+    <div className="min-h-[60vh] space-y-2">
+      <form className="flex flex-wrap items-center gap-4 text-sm" onSubmit={e => { e.preventDefault(); setQuery(draft); setPage(0); }}>
+        {([['from', 'Từ ngày'], ['to', 'Đến ngày']] as const).map(([k, name]) => <label key={k} className="font-bold">{name}: <input type="date" value={draft[k]} onChange={e => setDraft({ ...draft, [k]: e.target.value })} className="rounded border border-[#33374a] bg-[#262a3b] px-2 py-1 font-normal [color-scheme:dark]" /></label>)}
+        <button className="rounded-full border border-[#a935ff] px-4 py-1 text-[#c77dff]">Tìm kiếm</button>
+      </form>
       <table className="w-full text-sm">
-        <thead className="bg-[#262a3b] text-left"><tr>{['Mã CK', 'Tên tài liệu', 'File'].map(h => <th key={h} className={th}>{h}</th>)}</tr></thead>
-        <tbody>{rows.map((r, i) => <tr key={i} className={row}><td className="p-1.5">{ticker}</td><td>{String(r.newsTitle)}</td><td><a target="_blank" rel="noreferrer" href={`https://dstock.vndirect.com.vn/tin-tuc/${ticker}/${r.newsId}`}>📄</a></td></tr>)}</tbody>
+        <thead className="bg-[#262a3b] text-left"><tr><th className={`${th} w-72`}>Mã CK</th><th className={th}>Tên tài liệu</th><th className={`${th} w-48 text-center`}>File</th></tr></thead>
+        <tbody>{rows.slice(at * 15, at * 15 + 15).map(e => <tr key={e.id} className={row}><td className="p-1.5">{ticker}</td><td>{e.title.replace(`${ticker}: `, '')}</td><td className="text-center"><a href={e.url} target="_blank" rel="noreferrer" aria-label={`Mở ${e.title}`} className="inline-block text-[#8b7cf6]"><FileText size={16} /></a></td></tr>)}</tbody>
       </table>
+      <nav className="mx-auto flex w-fit items-center gap-2 rounded-full bg-[#262a3b] px-3 py-1 text-sm">
+        <button className={pill} disabled={!at} onClick={() => setPage(at - 1)} aria-label="Trang trước">‹</button>
+        {nums.map((n, i) => <span key={n} className="flex gap-2">{i > 0 && n - nums[i - 1] > 1 && <span className={pill}>…</span>}<button onClick={() => setPage(n)} className={`${pill} ${n === at ? 'bg-[#a935ff]' : ''}`}>{n + 1}</button></span>)}
+        <button className={pill} disabled={at === pages - 1} onClick={() => setPage(at + 1)} aria-label="Trang sau">›</button>
+      </nav>
     </div>
   );
 }

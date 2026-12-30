@@ -1,15 +1,15 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { clean, WANTED, type Field, type Row } from '@/lib/vietcapFigures';
+import { clean, WANTED, type Row } from '@/lib/vietcapFigures';
 
 import { Profile, records, useSource } from './FundamentalExtras';
+import { label, series, type Data, type Statement } from '@/lib/fundamental';
+import Charts from './FundamentalCharts';
 import { Documents, Events, Holders, Insiders, Leaders } from './FundamentalTabs';
 import { Side, Trading, useBars } from './FundamentalSide';
 
 
-type Statement = { fields: Field[]; rows: Row[] };
-type Data = { balance: Statement; income: Statement; cash: Statement };
 type Metric = [label: string, unit: string, values: (number | null)[]];
 
 const MENU = {
@@ -18,18 +18,7 @@ const MENU = {
   '4M & CANSLIM': [], 'Biểu đồ': [], 'So sánh': [], 'BCTC gốc': [],
 };
 const fmt = (v: number | null, d = 1) => (v == null ? '—' : v.toLocaleString('vi-VN', { maximumFractionDigits: d }));
-const label = (r: Row) => `Q${r.lengthReport}/${r.yearReport}`;
 const div = (a: number | null, b: number | null, k = 100) => (a == null || !b ? null : (a / b) * k);
-
-/** Chuỗi giá trị của chỉ tiêu đầu tiên khớp tên, canh theo quý của KQKD. */
-function series(s: Statement, patterns: RegExp[], quarters: Row[], scale = 1e9) {
-  const field = patterns.map(re => s.fields.find(f => re.test(clean(f.titleVi)) || re.test(clean(f.fullTitleVi)))).find(Boolean)?.field;
-  const by = new Map(s.rows.map(r => [label(r), r]));
-  return quarters.map(q => {
-    const v = field ? by.get(label(q))?.[field] : null;
-    return typeof v === 'number' ? v / scale : null;
-  });
-}
 
 function analyse({ balance, income, cash }: Data) {
   const q = income.rows;
@@ -220,11 +209,11 @@ export default function FundamentalPanel() {
         </>
       ) : !view ? (
         <p>{typeof data === 'string' ? data : 'Đang tải báo cáo tài chính…'}</p>
-      ) : tab === '4M & CANSLIM' ? <Scorecard metrics={view.metrics} /> : tab === 'Chỉ tiêu tài chính' ? <Table heads={view.quarters.slice(-10)} rows={view.metrics.map(([n, u, v]): Metric => [n, u, v.slice(-10)])} /> : tab !== 'Thông tin tài chính' && tab !== 'Biểu đồ' ? statement() : (
+      ) : tab === 'Biểu đồ' ? <Charts data={data as Data} /> : tab === '4M & CANSLIM' ? <Scorecard metrics={view.metrics} /> : tab === 'Chỉ tiêu tài chính' ? <Table heads={view.quarters.slice(-10)} rows={view.metrics.map(([n, u, v]): Metric => [n, u, v.slice(-10)])} /> : tab !== 'Thông tin tài chính' ? statement() : (
         <>
           <Valuation ticker={ticker} equity={view.metrics.find(m => m[0] === 'Vốn chủ sở hữu')?.[2].at(-1) ?? null} />
-          <div className={tab === 'Biểu đồ' ? 'grid gap-3 lg:grid-cols-3' : 'flex flex-col gap-3 xl:flex-row-reverse'}>
-          <div className={tab === 'Biểu đồ' ? 'contents' : 'w-full shrink-0 space-y-3 xl:w-80'}>
+          <div className="flex flex-col gap-3 xl:flex-row-reverse">
+          <div className="w-full shrink-0 space-y-3 xl:w-80">
             {CHARTS.map(([title, bars, line]) => (
               <figure key={title} className="rounded-lg border border-[#33374a] p-2">
                 <figcaption className="text-sm font-bold">{title}</figcaption>
@@ -243,7 +232,7 @@ export default function FundamentalPanel() {
               </figure>
             ))}
           </div>
-          {tab !== 'Biểu đồ' && <div className="min-w-0 flex-1"><Table heads={view.quarters.slice(-4)} rows={view.metrics.map(([n, u, v]): Metric => [n, u, v.slice(-4)])} /></div>}
+          <div className="min-w-0 flex-1"><Table heads={view.quarters.slice(-4)} rows={view.metrics.map(([n, u, v]): Metric => [n, u, v.slice(-4)])} /></div>
           </div>
         </>
       )}

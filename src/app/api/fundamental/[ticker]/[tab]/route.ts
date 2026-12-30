@@ -12,7 +12,7 @@ const SOURCES: Record<string, (t: string) => string> = {
   insider: t => cafef('GDCoDong', t),
   foreign: t => cafef('GDKhoiNgoai', t),
   prop: t => cafef('GDTuDoanh', t),
-  docs: t => `https://api-finfo.vndirect.com.vn/v4/news?q=tagCodes:${t}~newsGroup:disclosure~locale:VN&sort=newsDate:desc~newsTime:desc&size=500`,
+  docs: t => `https://api-finfo.vndirect.com.vn/v4/news?q=tagCodes:${t}~newsGroup:disclosure,rights_disclosure~locale:VN&sort=newsDate:desc~newsTime:desc&size=1000`,
 };
 
 export async function GET(_req: Request, { params }: { params: Promise<{ ticker: string; tab: string }> }) {

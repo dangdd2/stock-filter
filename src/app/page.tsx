@@ -155,7 +155,7 @@ export default function Home() {
       <Header
         activeTab={activeTab} setActiveTab={t => { if (t === 'bulletin') { setShowBulletin(true); return; } setOppFocus(null); changeTab(t); }}
         onSearch={setChartTicker}
-        tools={<HeaderTools bell={bell} notices={notices} alerts={alerts} onPickTicker={onBellPick} onPickAlert={onWatchlistTickerClick} />}
+        tools={<HeaderTools bell={bell} notices={notices} alerts={alerts} onPickTicker={onBellPick} onPickAlert={setChartTicker} />}
       />
 
       <main className={activeTab === 'chart' ? 'min-h-0 w-full flex-1 p-1' : 'w-full px-4 py-4 space-y-3'}>

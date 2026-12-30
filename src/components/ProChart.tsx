@@ -231,6 +231,11 @@ export default function ProChart({ data, wl, initialSymbol }: { data: StockIndic
     setTabs(x => (x.includes(t) ? x : [...x, t].slice(-6)));
     setSymbol(t); setHover(null); setRedo([]); setCompare(null); setMenu('');
   };
+  /** Bấm mã trong danh sách: đổi mã ngay trên tab đang mở (mã đã có tab thì chuyển sang tab đó). */
+  const swap = (t: string) => {
+    if (!tabs.includes(t)) setTabs(x => (x.includes(symbol) ? x.map(v => (v === symbol ? t : v)) : [...x, t].slice(-6)));
+    open(t);
+  };
   const close = (t: string) => {
     const rest = tabs.filter(x => x !== t);
     setTabs(rest);
@@ -445,7 +450,7 @@ export default function ProChart({ data, wl, initialSymbol }: { data: StockIndic
       {picking && <IndicatorDialog active={inds} onClose={() => setPicking(false)} onClear={() => set({ inds: [] })}
         onToggle={id => set({ inds: inds.includes(id) ? inds.filter(x => x !== id) : [...inds, id] })} />}
 
-      <SidePanel symbol={symbol} data={data} wl={wl} onOpen={open} onInfo={setCorp} />
+      <SidePanel symbol={symbol} data={data} wl={wl} onOpen={swap} onInfo={setCorp} />
     </div>
   );
 }

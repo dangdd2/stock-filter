@@ -33,6 +33,7 @@ import MoneyStrength              from '@/components/MoneyStrength';
 import CompanyEventsPanel         from '@/components/CompanyEventsPanel';
 import ChatbotWidget              from '@/components/ChatbotWidget';
 import MacroBoard                from '@/components/MacroBoard';
+import FundamentalPanel from '@/components/FundamentalPanel';
 import GoldBoard                 from '@/components/GoldBoard';
 import RankingBoard              from '@/components/RankingBoard';
 import MarketBulletin            from '@/components/MarketBulletin';
@@ -163,6 +164,7 @@ export default function Home() {
 
         {activeTab === 'ranking' && <RankingBoard data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} lastUpdated={viewUpdated} focus={rankFocus} />}
         {activeTab === 'macro' && <MacroBoard />}
+        {activeTab === 'fundamental' && <FundamentalPanel />}
         {activeTab === 'chart' && !chartTicker && <ProChart data={allData} wl={wl} />}
         {activeTab === 'gold' && <GoldBoard />}
         {activeTab === 'events' && <CompanyEventsPanel />}

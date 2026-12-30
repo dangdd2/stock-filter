@@ -52,6 +52,12 @@ export default function WatchlistTab({ wl, data, symbol, onOpen }: Props) {
   const [text, setText] = useState('');
   const [menu, setMenu] = useState<string | null>(null);
 
+  const [names, setNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    fetch('/api/company-names').then(r => (r.ok ? r.json() : Promise.reject()))
+      .then((j: { names?: Record<string, string> }) => setNames(j.names ?? {}))
+      .catch(() => { /* không có tên thì hiện ngành */ });
+  }, []);
   const editable = wl.activeWatchlistId !== MASTER_ID;
   const quotes = new Map(data.map(d => [d.ticker, d]));
   const saved = wl.activeWatchlist?.tickers ?? [];
@@ -121,7 +127,7 @@ export default function WatchlistTab({ wl, data, symbol, onOpen }: Props) {
                 onDrop={e => { e.preventDefault(); drop(i); }} onDragEnd={endDrag}
                 className={`flex cursor-grab items-center rounded-lg border ${drag === i ? 'opacity-40 ' : ''}${over === i && drag !== null && drag !== i ? (drag < i ? 'border-b-2 !border-b-violet-400 ' : 'border-t-2 !border-t-violet-400 ') : ''}${t === symbol ? 'border-violet-500 bg-violet-500/15' : 'border-transparent bg-slate-900/40 hover:bg-slate-700/60'}`}>
                 <button onClick={() => onOpen(t)} className="flex min-w-0 flex-1 items-center justify-between gap-2 px-2 py-1.5 text-left">
-                  <span className="min-w-0"><b className="text-violet-300">{t}</b><span className="block truncate text-[11px] font-bold uppercase text-slate-400">{getSector(t)}</span></span>
+                  <span className="min-w-0"><b className="text-violet-300">{t}</b><span title={names[t]} className="line-clamp-2 text-xs text-slate-400">{names[t] || getSector(t)}</span></span>
                   <span className="shrink-0 text-right tabular-nums" style={{ color: tone(d?.changePct ?? 0) }}>
                     <b>{d?.price ? px(d.price) : '—'}</b>
                     <span className="block text-xs">{d?.price && d.changePct != null ? `${d.price && d.change != null ? (d.price >= 1000 ? d.change / 1000 : d.change).toFixed(2) : ''} (${d.changePct.toFixed(2)}%)` : ''}</span>

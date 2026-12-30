@@ -81,7 +81,7 @@ const rma = (v: number[], n: number): Values => {
   let prev = 0;
   return v.map((x, i) => { prev += (x - prev) / Math.min(i + 1, n); return i < n - 1 ? null : prev; });
 };
-const wma = (v: number[], n: number) => roll(v, n, w => w.reduce((s, x, i) => s + x * (i + 1), 0) / (n * (n + 1) / 2));
+export const wma = (v: number[], n: number) => roll(v, n, w => w.reduce((s, x, i) => s + x * (i + 1), 0) / (n * (n + 1) / 2));
 const stdev = (w: number[]) => { const m = mean(w); return Math.sqrt(mean(w.map(x => (x - m) ** 2))); };
 
 const C = (b: Bar[]) => b.map(x => x.close);

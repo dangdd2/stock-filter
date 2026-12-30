@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { Info, NotebookPen, Sparkles, Star } from 'lucide-react';
+import { Bell, Info, NotebookPen, Sparkles, Star } from 'lucide-react';
 import { useAiAnalysis } from '@/hooks/useAiAnalysis';
 import VolumeByPrice from '@/components/chart/VolumeByPrice';
 import WatchlistTab from '@/components/chart/WatchlistTab';
@@ -23,6 +23,8 @@ const px = (v: number) => (v ? (v >= 1000 ? v / 1000 : v).toFixed(2) : '—');
 const clock = (t: number) => new Date(t * 1000).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 const TABS = ['Thông tin', 'Sổ lệnh', 'Cung cầu', 'Bài viết'] as const;
 const RAIL = [['AI Chart', Sparkles], ['Thông tin', Info], ['Watchlist', Star], ['Ghi chú', NotebookPen]] as const;
+// lệnh lớn: từ 30.000 cổ phiếu hoặc từ 1 tỷ đồng
+const isBig = (t: Tick) => t.vol >= 30_000 || t.price * t.vol >= 1e9;
 const GREEN = '#10b981', RED = '#f43f5e';
 
 const Row = ({ k, children }: { k: string; children: React.ReactNode }) => (
@@ -201,10 +203,10 @@ export default function SidePanel({ symbol, data, wl, onOpen, onInfo }: Props) {
               <table className="mt-2 w-full text-right text-sm tabular-nums">
                 <thead><tr className="text-slate-400"><th className="text-left">Khớp</th><th>Giá</th><th>+/-</th><th>KL</th><th>M/B</th></tr></thead>
                 <tbody>{ticks.slice(-100).reverse().map((t, i) => (
-                  <tr key={i} className="odd:bg-slate-900/40">
+                  <tr key={i} className={isBig(t) ? 'bg-amber-500/10 font-bold' : 'odd:bg-slate-900/40'}>
                     <td className="py-1 text-left">{clock(t.t)}</td><td style={{ color: color(t.price) }}>{px(t.price)}</td>
                     <td style={{ color: color(t.price) }}>{q?.ref ? ((t.price - q.ref) / 1000).toFixed(2) : '—'}</td>
-                    <td>{num(t.vol, 0)}</td><td style={{ color: t.side === 'M' ? GREEN : RED }}>{t.side}</td>
+                    <td>{isBig(t) && <Bell size={13} role="img" aria-label="Lệnh lớn" className="mr-1 inline fill-amber-400 text-amber-400" />}{num(t.vol, 0)}</td><td style={{ color: t.side === 'M' ? GREEN : RED }}>{t.side}</td>
                   </tr>
                 ))}</tbody>
               </table>
@@ -222,7 +224,8 @@ export default function SidePanel({ symbol, data, wl, onOpen, onInfo }: Props) {
           )) : <Empty text={cur.news === undefined ? 'Đang tải...' : cur.news ? 'Chưa có bài viết.' : 'Không lấy được bài viết.'} />)}
         </div>
         {rail === 'Thông tin' && tab === 'Sổ lệnh' && !!ticks?.length && <div className="border-t border-slate-700 pr-14">
-              <Row k="Tổng KL khớp">{num(ticks.reduce((s, t) => s + t.vol, 0), 0)}</Row>
+              <Row k="Lệnh lớn (≥ 30.000 CP hoặc ≥ 1 tỷ)">{ticks.filter(isBig).length} lệnh</Row>
+          <Row k="Tổng KL khớp">{num(ticks.reduce((s, t) => s + t.vol, 0), 0)}</Row>
           <Row k="KL mua chủ động"><span style={{ color: GREEN }}>{num(sum('M'), 0)}</span></Row>
           <Row k="KL bán chủ động"><span style={{ color: RED }}>{num(sum('B'), 0)}</span></Row>
         </div>}

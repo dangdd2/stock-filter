@@ -9,7 +9,8 @@ import { BrushIcon, ClosedLockIcon, CrossIcon, DrawLockIcon, EyeIcon, EyeOffIcon
 import SidePanel from '@/components/chart/SidePanel';
 import { LINE_TOOLS, MEASURE_TOOLS, SHAPE_TOOLS, TEXT_TOOLS } from '@/components/chart/moreShapes';
 import DrawingLayer, { type Api, type Drawing, type Tool } from '@/components/chart/DrawingLayer';
-import { STUDIES, TUNES, series as priceSeries, group, heikin, type Bar, type Frame } from '@/components/chart/indicators';
+import { STUDIES, TUNES, group, heikin, type Bar, type Frame } from '@/components/chart/indicators';
+import { linesOf } from '@/components/chart/compute';
 import EventLayer from '@/components/chart/EventLayer';
 import { FIB_TOOLS } from '@/components/chart/fibGann';
 import { MARKS, visibleEvents, type ChartEvent, type MarkKind } from '@/lib/chartEvents';
@@ -153,32 +154,42 @@ export default function ProChart({ data, wl, initialSymbol }: { data: StockIndic
     main.setData(list.map(b => ({ time: at(b), open: b.open, high: b.high, low: b.low, close: b.close, value: b.close })));
 
     const quiet = { lineWidth: 1 as const, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
-    if (inds.includes('vol') && !cfg.vol?.hidden) {
-      const vol = chart.addSeries(HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
-      vol.setData(raw.map(b => ({ time: at(b), value: b.volume, color: `${b.close >= b.open ? cfg.vol?.lines?.[0]?.color ?? '#089981' : cfg.vol?.lines?.[1]?.color ?? '#f23645'}80` })));
+    if (inds.includes('vol') && !cfg.vol?.hidden && !cfg.vol?.noFrames?.includes(frame)) {
+      const vol = chart.addSeries(HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: cfg.vol?.axisLabel !== false, priceLineVisible: false });
+      vol.setData(raw.map((b, i) => ({ time: at(b), value: b.volume, color: `${b.close >= (cfg.vol?.prevClose ? raw[i - 1]?.close ?? b.open : b.open) ? cfg.vol?.lines?.[0]?.color ?? '#089981' : cfg.vol?.lines?.[1]?.color ?? '#f23645'}80` })));
       chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+      for (const l of linesOf('vol', raw, cfg.vol)) {
+        if (l.off) continue;
+        const style = cfg.vol?.lines?.[l.i];
+        chart.addSeries(LineSeries, { ...quiet, priceScaleId: 'vol', priceFormat: { type: 'volume' }, color: style?.color ?? l.color, lineWidth: style?.width ?? 1, lineStyle: [0, 1, 2][style?.style ?? 0],
+          lineType: style?.plot === 'step' ? 1 : 0, lineVisible: style?.plot !== 'dots', pointMarkersVisible: style?.plot === 'dots', pointMarkersRadius: 1.5 })
+          .setData(list.flatMap((b, i) => (l.v[i] == null ? [] : [{ time: at(b), value: l.v[i]! }])));
+      }
     }
     let pane = 1;
     for (const id of inds) {
       const study = STUDIES[id];
       const tune = TUNES[id], c = cfg[id];
-      if (c?.hidden) continue;
-      const plots = (tune ? tune.run(raw, tune.params.map(([, v], i) => c?.p?.[i] ?? v), priceSeries(raw, c?.src)) : study?.run(raw)) ?? [];
+      if (id === 'vol' || c?.hidden || c?.noFrames?.includes(frame)) continue;
+      const plots = linesOf(id, raw, c);
       if (!plots.length) continue;
       const where = study.pane ? pane++ : 0;
-      const format = where === 0 ? { priceFormat } : {};
+      const digits = c?.precision;
+      const format = digits != null ? { priceFormat: { type: 'custom' as const, minMove: 10 ** -digits, formatter: (v: number) => (where === 0 && Math.abs(v) >= 1000 ? v / 1000 : v).toFixed(digits) } }
+        : where === 0 ? { priceFormat } : {};
       const offset = c?.offset ?? 0;
       let leveled = false;
-      plots.forEach((p, n) => {
-        const line = c?.lines?.[n];
-        if (line?.off) return;
+      plots.forEach(p => {
+        const line = c?.lines?.[p.i];
+        if (p.off) return;
+        const dots = p.dots || line?.plot === 'dots', labeled = c?.axisLabel !== false;
         const points = list.flatMap((b, i) => {
           const v = p.v[i - offset];
           return v == null || !Number.isFinite(v) ? [] : [{ time: at(b), value: v, ...(p.bar && { color: v >= 0 ? '#08998199' : '#f2364599' }) }];
         });
         const series = p.bar
-          ? chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, where)
-          : chart.addSeries(LineSeries, { ...quiet, ...format, color: line?.color ?? p.color, lineWidth: line?.width ?? 1, lineStyle: [0, 1, 2][line?.style ?? 0], ...(p.dots && { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 1.5 }) }, where);
+          ? chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: labeled, ...format }, where)
+          : chart.addSeries(LineSeries, { ...quiet, lastValueVisible: labeled, lineType: line?.plot === 'step' ? 1 : 0, ...format, color: line?.color ?? p.color, lineWidth: line?.width ?? 1, lineStyle: [0, 1, 2][line?.style ?? 0], ...(dots && { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 1.5 }) }, where);
         series.setData(points);
         if (!leveled && tune?.levels) {
           leveled = true;
@@ -271,6 +282,11 @@ export default function ProChart({ data, wl, initialSymbol }: { data: StockIndic
   const shown = hover ?? all.at(-1);
   const before = shown && all[all.findIndex(b => b.time === shown.time) - 1];
   const change = shown && before ? shown.close - before.close : 0;
+  const at = shown ? all.findIndex(b => b.time === shown.time) : -1;
+  const computed = useMemo(() => {
+    const raw = group(bars.symbol === symbol ? bars.list : [], frame);
+    return Object.fromEntries(inds.filter(k => STUDIES[k]).map(k => [k, linesOf(k, raw, cfg[k])]));
+  }, [bars, symbol, frame, inds, cfg]);
   const company = corp.symbol === symbol ? corp : null;
   const toggle = (id: string) => setMenu(m => (m === id ? '' : id));
   const symbolForm = (submit: (t: string) => void, label: string) => (
@@ -414,12 +430,23 @@ export default function ProChart({ data, wl, initialSymbol }: { data: StockIndic
                 </span>}
               </p>
               <IndicatorLegend
-                items={inds.filter(k => STUDIES[k]).map(k => ({
-                  id: k,
-                  name: TUNES[k]?.short ?? STUDIES[k].name,
-                  params: TUNES[k]?.params ?? [],
-                  value: k === 'vol' && shown && <span style={{ color: change >= 0 ? '#089981' : '#f23645' }}>{short(shown.volume)}</span>,
-                }))}
+                items={inds.filter(k => STUDIES[k]).map(k => {
+                  const c = cfg[k] ?? {}, tune = TUNES[k];
+                  const args = k === 'vol' ? [c.maLen ?? 20] : [...(tune?.params.map(([, v], i) => c.p?.[i] ?? v) ?? []), ...(tune?.source ? [c.src ?? 'close'] : []), ...(tune ? [c.offset ?? 0] : [])];
+                  const fmt = (v: number) => (k === 'vol' ? short(Math.round(v)) : c.precision != null ? (!STUDIES[k].pane && Math.abs(v) >= 1000 ? v / 1000 : v).toFixed(c.precision) : STUDIES[k].pane ? (Math.abs(v) >= 1e4 ? short(Math.round(v)) : v.toFixed(2)) : price(v));
+                  return {
+                    id: k,
+                    name: tune?.short ?? STUDIES[k].name,
+                    args: args.join(' '),
+                    value: c.statusValues !== false && !c.hidden && !c.noFrames?.includes(frame) && <span className="flex gap-2 tabular-nums">
+                      {k === 'vol' && shown && <span style={{ color: change >= 0 ? '#089981' : '#f23645' }}>{short(shown.volume)}</span>}
+                      {computed[k]?.map(l => {
+                        const v = l.v[at - (c.offset ?? 0)];
+                        return !l.off && v != null && Number.isFinite(v) && <span key={l.i} style={{ color: c.lines?.[l.i]?.color ?? l.color }}>{fmt(v)}</span>;
+                      })}
+                    </span>,
+                  };
+                })}
                 config={cfg}
                 onConfig={(id, c) => setCfg(x => ({ ...x, [id]: c }))}
                 onRemove={id => set({ inds: inds.filter(x => x !== id) })}

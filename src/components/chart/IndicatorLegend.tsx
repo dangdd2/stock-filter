@@ -4,10 +4,13 @@ import { useState } from 'react';
 import { ChevronDown, ChevronUp, Eye, EyeOff, MoreHorizontal, Settings, Trash2 } from 'lucide-react';
 
 import type { Source } from './indicators';
+import type { Smooth } from './compute';
 
-export type LineConfig = { off?: boolean; color?: string; width?: 1 | 2 | 3 | 4; style?: number };
-export type IndConfig = { p?: number[]; src?: Source; offset?: number; levels?: number[]; lines?: Record<number, LineConfig>; hidden?: boolean };
-export interface LegendItem { id: string; name: string; params: [label: string, value: number, step?: number][]; value?: React.ReactNode }
+export type LineConfig = { off?: boolean; color?: string; width?: 1 | 2 | 3 | 4; style?: number; plot?: 'line' | 'step' | 'dots' };
+export type IndConfig = { p?: number[]; src?: Source; offset?: number; levels?: number[]; lines?: Record<number, LineConfig>; hidden?: boolean;
+  maLen?: number; smooth?: Smooth; smoothLen?: number; smoothed?: boolean; prevClose?: boolean;
+  precision?: number; axisLabel?: boolean; statusValues?: boolean; noFrames?: string[] };
+export interface LegendItem { id: string; name: string; args: string; value?: React.ReactNode }
 
 interface Props {
   items: LegendItem[];
@@ -27,14 +30,13 @@ export default function IndicatorLegend({ items, config, onConfig, onRemove, onS
 
   return (
     <div className="pointer-events-auto flex w-max max-w-full flex-col items-start gap-0.5 text-sm" onKeyDown={e => { if (e.key === 'Escape') setOpen(null); }}>
-      {!folded && items.map(({ id, name, params, value }) => {
+      {!folded && items.map(({ id, name, args, value }) => {
         const c = config[id] ?? {}, active = open === id;
-        const values = params.map(([, v], i) => c.p?.[i] ?? v);
-        const full = `${name} ${values.join(' ')}`.trim();
+        const full = `${name} ${args}`.trim();
         return (
           <div key={id} className="relative">
             <div className={`group flex items-center gap-2 rounded-md border px-1.5 hover:border-slate-500 hover:bg-[var(--chart-bg)] ${active ? 'border-slate-500 bg-[var(--chart-bg)]' : 'border-transparent'}`}>
-              <span className={c.hidden ? 'text-slate-500' : 'text-slate-200'}>{name} <span className="text-slate-400">{values.join(' ')}</span></span>
+              <span className={c.hidden ? 'text-slate-500' : 'text-slate-200'}>{name} <span className="text-slate-400">{args}</span></span>
               {value}
               <span className={`items-center group-focus-within:flex group-hover:flex [@media(hover:none)]:flex ${active ? 'flex' : 'hidden'}`}>
                 <button className={btn} onClick={() => onConfig(id, { ...c, hidden: !c.hidden })} title={c.hidden ? 'Hiện' : 'Ẩn'} aria-label={`${c.hidden ? 'Hiện' : 'Ẩn'} ${full}`}>{c.hidden ? <EyeOff size={16} /> : <Eye size={16} />}</button>

@@ -9,6 +9,7 @@ export interface CompanyEvent {
   title: string;
   summary: string[];     // các ý cho tooltip
   url: string;
+  files: { name: string; url: string }[];
   docType?: string;      // Thường niên / Bản cáo bạch / Điều lệ
 }
 
@@ -54,6 +55,7 @@ export function toEvent(r: RawNews, ticker: string): CompanyEvent {
     source: r.newsSource || 'VNDirect',
     title: decode(r.newsTitle ?? '').trim(),
     summary: toLines(r.newsAbstract ?? ''),
+    files: files.map((a, i) => ({ name: a.name || `File ${i + 1}`, url: a.url })),
     url: file ?? (isHttp(r.newsUrl) ? r.newsUrl : `https://dstock.vndirect.com.vn/tin-tuc/${ticker}/${r.newsId}`),
   };
 }
@@ -76,4 +78,38 @@ export function classify(reports: CompanyEvent[], disclosures: CompanyEvent[]): 
     else if (type) out.document.push({ ...e, docType: type });
   }
   return out;
+}
+
+export interface SimplizeReport {
+  id?: number | string; issueDate?: string; source?: string; title?: string; attachedLink?: string;
+  recommend?: string; targetPrice?: number;
+}
+
+/** Báo cáo phân tích của nhiều công ty chứng khoán (Simplize). Bỏ bản ghi thiếu ngày, tên hoặc file. */
+export function fromSimplize(r: SimplizeReport): CompanyEvent | null {
+  const d = r.issueDate?.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (!d || !r.title || !isHttp(r.attachedLink)) return null;
+  const summary = [
+    r.recommend ? `Khuyến nghị: ${r.recommend}` : '',
+    r.targetPrice ? `Giá mục tiêu: ${r.targetPrice.toLocaleString('vi-VN')}` : '',
+  ].filter(Boolean);
+  return {
+    id: `spz-${r.id ?? r.attachedLink}`, date: `${d[3]}-${d[2]}-${d[1]}`, time: '', source: r.source || 'Khác',
+    title: decode(r.title).trim(), summary, url: r.attachedLink, files: [],
+  };
+}
+
+/** Gộp hai nguồn, bỏ báo cáo trùng (cùng công ty, cùng ngày), mới nhất lên đầu. */
+export function mergeReports(a: CompanyEvent[], b: CompanyEvent[]): CompanyEvent[] {
+  const key = (e: CompanyEvent) => `${e.source.toUpperCase()}|${e.date}`;
+  const seen = new Set(a.map(key));
+  return [...a, ...b.filter(e => !seen.has(key(e)))].sort((x, y) => y.date.localeCompare(x.date));
+}
+
+/** "Mới nhất": ưu tiên mỗi công ty chứng khoán một báo cáo, còn chỗ mới lấy thêm. */
+export function diverseLatest(list: CompanyEvent[], n = 10): CompanyEvent[] {
+  const seen = new Set<string>();
+  const first = list.filter(e => !seen.has(e.source) && !!seen.add(e.source)).slice(0, n);
+  const rest = list.filter(e => !first.includes(e)).slice(0, n - first.length);
+  return [...first, ...rest].sort((x, y) => y.date.localeCompare(x.date));
 }

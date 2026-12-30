@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { BarChart3, FileText, Newspaper, Search } from 'lucide-react';
-import type { CompanyEvent, CompanyEvents, EventKind } from '@/lib/companyEvents';
+import { diverseLatest, type CompanyEvent, type CompanyEvents, type EventKind } from '@/lib/companyEvents';
+import EventModal from './EventModal';
 
 const TABS: { id: EventKind; label: string; icon: typeof FileText }[] = [
   { id: 'report',     label: 'Báo cáo phân tích',  icon: BarChart3 },
@@ -49,6 +50,8 @@ export default function CompanyEventsPanel() {
   const [retry, setRetry]   = useState(0);
   const [tip, setTip]       = useState<{ e: CompanyEvent; x: number; y: number; above: boolean } | null>(null);
 
+  const [open, setOpen]     = useState<CompanyEvent | null>(null);
+
   useEffect(() => {
     const ctrl = new AbortController();
     fetch(`/api/events/${ticker}`, { signal: ctrl.signal })
@@ -71,13 +74,13 @@ export default function CompanyEventsPanel() {
   const current = loaded?.ticker === ticker ? loaded : null;
   const year = new Date().getFullYear();
 
-  const filter = (list: CompanyEvent[]) => {
+  const filter = (list: CompanyEvent[], kind: EventKind) => {
     if (from || to) return list.filter(e => (!from || e.date >= from) && (!to || e.date <= to));
-    if (preset === 'latest') return list.slice(0, 5);
+    if (preset === 'latest') return kind === 'report' ? diverseLatest(list) : list.slice(0, 5);
     if (preset === 'all') return list;
     return list.filter(e => e.date.startsWith(preset));
   };
-  const rows = filter(current?.data?.[tab] ?? []);
+  const rows = filter(current?.data?.[tab] ?? [], tab);
 
   const showTip = (e: CompanyEvent, el: HTMLElement) => {
     const r = el.getBoundingClientRect();
@@ -123,7 +126,7 @@ export default function CompanyEventsPanel() {
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => { setTab(id); setTip(null); }}
             className={`flex items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-sm ${tab === id ? 'border-violet-500 text-violet-300' : 'border-transparent text-slate-400 hover:text-slate-200'}`}>
             <Icon size={15}/> {label}
-            {current?.data && <span className="rounded bg-slate-700/60 px-1.5 text-xs font-semibold">{filter(current.data[id]).length}</span>}
+            {current?.data && <span className="rounded bg-slate-700/60 px-1.5 text-xs font-semibold">{filter(current.data[id], id).length}</span>}
           </button>
         ))}
       </div>
@@ -146,9 +149,9 @@ export default function CompanyEventsPanel() {
             <tbody>
               {rows.map(e => (
                 <tr key={e.id} tabIndex={0}
-                  className="group cursor-pointer border-b border-slate-700/60 hover:bg-violet-500/15 focus:bg-violet-500/15 focus:outline-none"
-                  onClick={() => window.open(e.url, '_blank', 'noopener,noreferrer')}
-                  onKeyDown={ev => { if (ev.key === 'Enter') window.open(e.url, '_blank', 'noopener,noreferrer'); }}
+                  className="group cursor-pointer select-none border-b border-slate-700/60 hover:bg-violet-500/15 focus:bg-violet-500/15 focus:outline-none"
+                  title="Nhấp đúp để xem file" onDoubleClick={() => { setTip(null); setOpen(e); }}
+                  onKeyDown={ev => { if (ev.key === 'Enter') { setTip(null); setOpen(e); } }}
                   onMouseEnter={ev => showTip(e, ev.currentTarget)} onMouseLeave={() => setTip(null)}
                   onFocus={ev => showTip(e, ev.currentTarget)} onBlur={() => setTip(null)}>
                   {COLUMNS[tab].map(c => <td key={c.head} className={`px-4 py-3.5 ${c.className}`}>{c.cell(e, ticker)}</td>)}
@@ -158,6 +161,8 @@ export default function CompanyEventsPanel() {
           </table>
         )}
       </div>
+
+      {open && <EventModal event={open} ticker={ticker} onClose={() => setOpen(null)} />}
 
       {tip && (
         <div role="tooltip" style={{ left: tip.x, ...(tip.above ? { bottom: tip.y } : { top: tip.y }) }}

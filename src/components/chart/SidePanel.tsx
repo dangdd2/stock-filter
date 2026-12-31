@@ -134,9 +134,9 @@ export default function SidePanel({ symbol, data, wl, onOpen, onInfo, onFundamen
       <div className="flex min-w-0 flex-1 flex-col p-3">
         {rail !== 'Watchlist' && <div className="flex justify-between gap-2">
           <div className="min-w-0">
-            <p className="truncate text-lg font-bold">{q?.name || symbol}</p>
+            <button onClick={() => onFundamental(symbol)} title={`Phân tích cơ bản ${symbol}`} className="block max-w-full truncate text-left text-lg font-bold hover:text-violet-400 hover:underline">{q?.name || symbol}</button>
             <div className="flex items-center gap-3 font-bold text-violet-400">
-              <span>{board ? `${board}: ` : ''}{symbol}</span>
+              <button onClick={() => onFundamental(symbol)} title={`Phân tích cơ bản ${symbol}`} className="hover:underline">{board ? `${board}: ` : ''}{symbol}</button>
               <button onClick={() => setRail('Ghi chú')} title={`Ghi chú ${symbol}`} aria-label={`Ghi chú ${symbol}`} className="text-slate-400 hover:text-violet-400"><Pencil size={17} /></button>
               <button onClick={() => onFundamental(symbol)} title={`Phân tích cơ bản ${symbol}`} aria-label={`Phân tích cơ bản ${symbol}`} className="text-slate-400 hover:text-violet-400"><ChartColumn size={18} /></button>
             </div>

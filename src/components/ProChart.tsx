@@ -510,7 +510,7 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
             </div>
             {watermark && <p className="pointer-events-none absolute inset-0 z-[1] grid place-content-center text-7xl font-black text-slate-100/5">{symbol}</p>}
             {!own.length && <p className="absolute inset-0 grid place-content-center text-sm text-slate-400">{bars.symbol === symbol && bars.error ? `Không tải được biểu đồ ${symbol}.` : 'Đang tải biểu đồ...'}</p>}
-            <div ref={box} className="absolute inset-0" />
+            <div ref={box} className="pan-chart absolute inset-0" />
             {!!own.length && <DrawingLayer key={symbol} api={api} tool={tool} drawings={lines} emoji={emoji} magnet={magnet} locked={locked} hidden={hidden}
               onAdd={d => { write([...lines, d]); setRedo([]); }} onRemove={remove} onDone={() => { if (!keep) setTool('cursor'); }} />}
             {!!own.length && <EventLayer ticker={symbol} links={links} key={`${symbol}-events`} api={api} events={marked} />}

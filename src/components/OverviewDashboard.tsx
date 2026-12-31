@@ -6,6 +6,7 @@ import WorldPanel from '@/components/dashboard/WorldPanel';
 import FlowPanel from '@/components/dashboard/FlowPanel';
 import AiNewsPanel from '@/components/dashboard/AiNewsPanel';
 import MacroBoard from '@/components/MacroBoard';
+import MarginChart from '@/components/dashboard/MarginChart';
 import OpportunityCard from '@/components/dashboard/OpportunityCard';
 import MarketPulse from '@/components/MarketPulse';
 import { getSector } from '@/lib/sectors';
@@ -47,6 +48,8 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
   ];
 
   return (
+    <div className="space-y-3">
+    {/* biểu đồ margin nằm ngoài lưới để cột trái (sticky) không đè lên khi cuộn */}
     <div className="grid gap-3 items-start xl:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_360px]">
       <div className="flex min-w-0 flex-col gap-3 max-h-[calc(100dvh-6rem)] xl:sticky xl:top-20 xl:row-span-2 2xl:row-span-1">
         <div role="tablist" className="flex gap-1 rounded-xl border border-slate-700 bg-slate-800 p-1">
@@ -150,6 +153,8 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
           <p className="text-[11px] text-slate-500 mt-2">Lọc tự động, không phải khuyến nghị mua bán.</p>
         </section>
       </aside>
+    </div>
+    <MarginChart />
     </div>
   );
 }

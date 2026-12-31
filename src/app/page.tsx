@@ -144,8 +144,8 @@ export default function Home() {
     clear: () => { clearAlerts(); sd.setSmartAlerts([]); },
   };
   const [chartTicker, setChartTicker] = useState<string | null>(null); // pop-up biểu đồ từ ô tìm kiếm
-  const [fundTicker, setFundTicker] = useState<string>(); // mã mở sang từ chi tiết cổ phiếu
-  const openFundamental = (t: string) => { setFundTicker(t); setChartTicker(null); changeTab('fundamental'); window.scrollTo(0, 0); };
+  const [fund, setFund] = useState<{ ticker?: string; nonce: number }>({ nonce: 0 }); // mã mở sang từ chi tiết cổ phiếu
+  const openFundamental = (t: string) => { setFund({ ticker: t, nonce: Date.now() }); setChartTicker(null); changeTab('fundamental'); window.scrollTo(0, 0); };
   const needsMaster = MASTER_TABS.includes(activeTab);
   // Giờ 'Cập nhật' phải là của dữ liệu đang hiển thị (cả rổ hay watchlist), không phải của lần tải khác
   const viewUpdated = needsMaster && sd.masterData.length > 0 ? (sd.masterUpdated ?? sd.lastUpdated) : sd.lastUpdated;
@@ -166,7 +166,7 @@ export default function Home() {
 
         {activeTab === 'ranking' && <RankingBoard data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} lastUpdated={viewUpdated} focus={rankFocus} />}
         {activeTab === 'macro' && <MacroBoard />}
-        {activeTab === 'fundamental' && <FundamentalPanel key={fundTicker} initialTicker={fundTicker} />}
+        {activeTab === 'fundamental' && <FundamentalPanel key={fund.nonce} initialTicker={fund.ticker} />}
         {activeTab === 'chart' && !chartTicker && <ProChart data={allData} wl={wl} onFundamental={openFundamental} />}
         {activeTab === 'gold' && <GoldBoard />}
         {activeTab === 'events' && <CompanyEventsPanel />}

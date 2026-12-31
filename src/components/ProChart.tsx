@@ -10,7 +10,7 @@ import SidePanel from '@/components/chart/SidePanel';
 import { LINE_TOOLS, MEASURE_TOOLS, SHAPE_TOOLS, TEXT_TOOLS } from '@/components/chart/moreShapes';
 import DrawingLayer, { type Api, type Drawing, type Tool } from '@/components/chart/DrawingLayer';
 import { STUDIES, TUNES, group, heikin, type Bar, type Frame } from '@/components/chart/indicators';
-import { useFeed, setFeed } from '@/lib/feed';
+import { useFeed } from '@/lib/feed';
 import { align, linesOf, shownIn } from '@/components/chart/compute';
 import EventLayer from '@/components/chart/EventLayer';
 import { FIB_TOOLS } from '@/components/chart/fibGann';
@@ -573,13 +573,7 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
         <div className="flex flex-wrap items-center gap-2 border-t-4 border-[var(--chart-line)] px-2 py-1.5 [&_button]:text-sm">
           {RANGES.map(([label, n]) => <button key={label} onClick={() => { set({ frame: 'D' }); setRange(n); api.current?.chart.priceScale('right').applyOptions({ autoScale: true }); }} className={btn(frame === 'D' && range === n)}>{label}</button>)}
           {bars.symbol === symbol && bars.source && bars.source !== feed && <span role="status" className="ml-auto text-xs text-amber-400">{feed === 'vietcap' ? 'Vietcap' : 'Yahoo'} không tải được, đang dùng {bars.source === 'vietcap' ? 'Vietcap' : 'Yahoo'}</span>}
-          <label className="ml-auto flex items-center gap-1 text-xs text-slate-400">Nguồn
-            <select value={feed} onChange={e => setFeed(e.target.value as 'vietcap' | 'yahoo')} className="rounded bg-[var(--chart-dialog)] px-1 py-0.5">
-              <option value="vietcap">Vietcap</option>
-              <option value="yahoo">Yahoo</option>
-            </select>
-          </label>
-          <span className="text-xs tabular-nums text-slate-400">{now} (UTC+7)</span>
+          <span className="ml-auto text-xs tabular-nums text-slate-400">{now} (UTC+7)</span>
           <button onClick={() => { setPercent(v => !v); setLog(false); }} className={btn(percent || !!compare)}>%</button>
           <button onClick={() => { setLog(v => !v); setPercent(false); }} className={btn(log && !compare)}>log</button>
           <button onClick={() => api.current?.chart.priceScale('right').applyOptions({ autoScale: true })} className={`${btn()} !text-blue-500`}>tự động</button>

@@ -6,9 +6,9 @@ export const dynamic = 'force-dynamic';
 const VCI = 'https://trading.vietcap.com.vn';
 type Row = { listingInfo?: { symbol?: string; refPrice?: number }; matchPrice?: { matchPrice?: number } };
 
-/** Giá khớp và giá tham chiếu của vài mã (API công khai, không chính thức của Vietcap). */
+/** Giá khớp và giá tham chiếu của nhiều mã trong một lệnh gọi (API công khai, không chính thức của Vietcap). */
 export async function GET(req: NextRequest) {
-  const symbols = (req.nextUrl.searchParams.get('symbols') ?? '').split(',').filter(s => /^[A-Z0-9]{3,10}$/.test(s)).slice(0, 10);
+  const symbols = (req.nextUrl.searchParams.get('symbols') ?? '').split(',').filter(s => /^[A-Z0-9]{3,10}$/.test(s)).slice(0, 500);
   if (!symbols.length) return NextResponse.json({});
   try {
     const res = await fetch(`${VCI}/api/price/symbols/getList`, {

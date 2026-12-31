@@ -41,11 +41,16 @@ export function useStockData(
     masterPriceMapRef.current = new Map(entries);
   }, [masterData]);
 
+  const run = React.useRef(0); // bỏ kết quả của lượt tải cũ khi đã đổi watchlist / nguồn
   const fetchData = useCallback(async () => {
+    const id = ++run.current;
     if (!activeWatchlist || activeWatchlist.tickers.length === 0) { setData([]); return; }
     setLoading(true); setError(null);
     try {
-      const { data: json, total, failed, firstError } = await fetchStocksChunked(activeWatchlist.tickers);
+      const { data: json, total, failed, firstError } = await fetchStocksChunked(activeWatchlist.tickers, {
+        onProgress: soFar => { if (id === run.current) setData(soFar); }, // hiện dần, không chờ đủ cả danh sách
+      });
+      if (id !== run.current) return;
       if (total > 0 && failed === total) {
         throw new Error(`Không tải được dữ liệu (${firstError ?? 'lỗi không xác định'}). Bấm Refresh để thử lại.`);
       }

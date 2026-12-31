@@ -23,6 +23,7 @@ export interface ChunkOptions {
   chunkSize?: number;
   concurrency?: number;
   retryDelayMs?: number;
+  onProgress?: (soFar: StockIndicatorResult[]) => void; // gọi sau mỗi đợt tải xong
   fetchImpl?: (url: string) => Promise<Pick<Response, 'ok' | 'status' | 'json'>>;
 }
 
@@ -43,6 +44,7 @@ export async function fetchStocksChunked(tickers: string[], opts: ChunkOptions =
     concurrency = CHUNK_CONCURRENCY,
     retryDelayMs = RETRY_DELAY_MS,
     fetchImpl = (url: string) => fetch(url),
+    onProgress,
   } = opts;
 
   const chunks: string[][] = [];
@@ -64,6 +66,7 @@ export async function fetchStocksChunked(tickers: string[], opts: ChunkOptions =
           if (retryDelayMs > 0) await new Promise(r => setTimeout(r, retryDelayMs));
           results[idx] = await fetchChunk(chunks[idx], fetchImpl); // thử lại 1 lần
         }
+        onProgress?.(results.flat());
       } catch (e) {
         failed += chunks[idx].length;
         if (firstError === null) firstError = e instanceof Error ? e.message : 'Lỗi không xác định';

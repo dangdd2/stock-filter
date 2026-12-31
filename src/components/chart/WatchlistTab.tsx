@@ -58,8 +58,22 @@ export default function WatchlistTab({ wl, data, symbol, onOpen }: Props) {
       .then((j: { names?: Record<string, string> }) => setNames(j.names ?? {}))
       .catch(() => { /* không có tên thì hiện ngành */ });
   }, []);
+  const key = (wl.activeWatchlist?.tickers ?? []).join(',');
+  const [board, setBoard] = useState<Record<string, { price: number; ref: number }>>({});
+  // Giá từ bảng giá: một lệnh gọi cho cả danh sách, không phải chờ tính chỉ báo từng mã
+  useEffect(() => {
+    let alive = true;
+    if (key) fetch(`/api/quotes?symbols=${key}`).then(r => (r.ok ? r.json() : {})).then(j => { if (alive) setBoard(j); }).catch(() => { /* giữ giá đang có */ });
+    return () => { alive = false; };
+  }, [key, data]);
   const editable = wl.activeWatchlistId !== MASTER_ID;
-  const quotes = new Map(data.map(d => [d.ticker, d]));
+  type Quote = Pick<StockIndicatorResult, 'price' | 'change' | 'changePct'>;
+  const quotes = new Map<string, Quote>(data.map(d => [d.ticker, d]));
+  for (const [t, { price, ref }] of Object.entries(board)) {
+    if (quotes.get(t)?.price || !(price || ref)) continue;
+    const change = price && ref ? price - ref : 0; // chưa khớp lệnh thì hiện giá tham chiếu
+    quotes.set(t, { price: price || ref, change, changePct: ref ? (change / ref) * 100 : 0 });
+  }
   const saved = wl.activeWatchlist?.tickers ?? [];
   const tickers = sort === 'manual' ? saved : [...saved].sort((a, b) =>
     sort === 'change' ? (quotes.get(b)?.changePct ?? -Infinity) - (quotes.get(a)?.changePct ?? -Infinity) : a.localeCompare(b));

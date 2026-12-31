@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Bell, Moon, Sun } from 'lucide-react';
+import { Bell, Moon, Settings, Sun } from 'lucide-react';
+import { useFeed, setFeed, type Feed } from '@/lib/feed';
 import { getTheme, getServerTheme, setTheme, subscribeTheme } from '@/lib/theme';
 import { BELL_MIN_JUMP, BELL_MAX_PER_SIDE, type BellEvent } from '@/lib/bell';
 import type { BellApi } from '@/hooks/useBell';
@@ -22,6 +23,40 @@ function ThemeToggle() {
       <Sun aria-hidden="true" size={22} className={`relative p-1 ${theme === 'light' ? 'text-[#d97706]' : 'text-[color:var(--nav-muted)]'}`} />
       <Moon aria-hidden="true" size={22} className={`relative p-1 ${theme === 'dark' ? 'text-[#f5e663]' : 'text-[color:var(--nav-muted)]'}`} />
     </button>
+  );
+}
+
+function SettingsMenu() {
+  const feed = useFeed();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', close);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close); };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open} aria-label="Cài đặt" title="Cài đặt"
+        className="flex h-8 w-8 items-center justify-center rounded-full text-[color:var(--nav-muted)]">
+        <Settings aria-hidden="true" size={20} />
+      </button>
+      {open && (
+        <div className="absolute right-0 top-10 z-50 w-64 rounded-xl border border-[color:var(--nav-line)] bg-[var(--nav-bg)] p-3 shadow-xl">
+          <label className="block text-sm font-bold text-[color:var(--nav-muted)]">Nguồn dữ liệu giá
+            <select value={feed} onChange={e => setFeed(e.target.value as Feed)} className="mt-1 w-full rounded-lg border border-[color:var(--nav-line)] bg-[var(--nav-input)] px-2 py-1.5">
+              <option value="vietcap">Vietcap</option>
+              <option value="yahoo">Yahoo</option>
+            </select>
+          </label>
+          <p className="mt-2 text-xs text-[color:var(--nav-muted)]">Áp dụng cho biểu đồ, watchlist và dashboard.</p>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -147,6 +182,7 @@ export default function HeaderTools(props: Props) {
   return (
     <div className="relative flex shrink-0 items-center gap-4">
       <ThemeToggle />
+      <SettingsMenu />
       <BellMenu {...props} />
     </div>
   );

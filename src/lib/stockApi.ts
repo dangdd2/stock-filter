@@ -13,7 +13,7 @@ export async function fetchYahooChart(ticker: string, range: '6mo' | '2y' | '5y'
   for (const symbol of yahooSymbolCandidates(ticker)) {
     try {
       const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1d&range=${range}`,
-        { headers: { 'User-Agent': 'Mozilla/5.0' }, cache: 'no-store' });
+        { headers: { 'User-Agent': 'Mozilla/5.0' }, cache: 'no-store', signal: AbortSignal.timeout(8_000) });
       if (!res.ok) { lastError = new Error(`Failed to fetch chart for ${ticker}`); continue; }
       const result = (await res.json()).chart?.result?.[0];
       if (!result?.timestamp?.length) { lastError = new Error(`No data for ${ticker}`); continue; }
@@ -371,23 +371,28 @@ export type ChartSource = 'vietcap' | 'yahoo';
 
 export async function fetchStockChartData(ticker: string, range: '6mo' | '2y' | '5y' = '6mo', prefer: ChartSource = 'yahoo'): Promise<{ data: StockChartData[]; source: ChartSource }> {
   try {
+    // Thử nguồn đã chọn trước; bị chặn, mất kết nối hoặc thiếu dữ liệu thì chuyển sang nguồn còn lại
+    const order: ChartSource[] = prefer === 'vietcap' ? ['vietcap', 'yahoo'] : ['yahoo', 'vietcap'];
     let source = prefer;
-    let bars: RawBar[];
-    if (prefer === 'vietcap') {
+    let validData: RawBar[] = [];
+    let lastError: unknown;
+    for (const candidate of order) {
       try {
-        bars = await fetchVietcapBars(ticker, range);
+        const bars = candidate === 'vietcap'
+          ? await fetchVietcapBars(ticker, range)
+          : (await yahooBars(ticker, range)).map(b => ({ ...b, time: sessionTime(b.time) }));
+        const usable = tradingBars(bars);
+        // Vietcap: mã mới lên sàn (ít phiên) vẫn vẽ được, chỉ báo thiếu dữ liệu để trống
+        if (usable.length < (candidate === 'vietcap' ? 2 : 30)) throw new Error(`Not enough data for ${ticker}`);
+        validData = usable;
+        source = candidate;
+        break;
       } catch (e) {
-        console.warn(`Vietcap lỗi với ${ticker}, chuyển sang Yahoo`, e);
-        source = 'yahoo';
-        bars = (await yahooBars(ticker, range)).map(b => ({ ...b, time: sessionTime(b.time) }));
+        lastError = e;
+        console.warn(`${candidate} lỗi với ${ticker}`, e);
       }
-    } else {
-      bars = await yahooBars(ticker, range);
     }
-    const validData = tradingBars(bars);
-
-    // Vietcap: mã mới lên sàn (ít phiên) vẫn vẽ được, chỉ báo thiếu dữ liệu để trống
-    if (validData.length < (prefer === 'vietcap' ? 2 : 30)) throw new Error(`Not enough data for ${ticker}`);
+    if (!validData.length) throw lastError;
 
     const closePrices = validData.map(d => d.close);
 

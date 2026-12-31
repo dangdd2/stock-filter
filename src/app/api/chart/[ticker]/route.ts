@@ -24,8 +24,8 @@ export async function GET(
 
   try {
     const { data, source } = await fetchStockChartData(symbol, range, prefer);
-    // đang dùng dự phòng thì không giữ cache, lần sau thử lại Vietcap
-    if (source === prefer) cache.set(key, { data, source, expiresAt: Date.now() + CACHE_TTL });
+    // đang dùng dự phòng thì chỉ giữ 1 phút, để sớm thử lại nguồn đã chọn
+    cache.set(key, { data, source, expiresAt: Date.now() + (source === prefer ? CACHE_TTL : 60_000) });
     return NextResponse.json(data, { headers: { 'X-Cache': 'MISS', 'X-Source': source } });
   } catch (e) {
     return NextResponse.json(

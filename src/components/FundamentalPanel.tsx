@@ -9,6 +9,7 @@ import Overview from './FundamentalOverview';
 import Holders from './FundamentalHolders';
 import Statement, { type Kind } from './FundamentalStatement';
 import Ratios from './FundamentalRatios';
+import FundamentalCompare from './FundamentalCompare';
 import { Documents, Events, Insiders, Leaders } from './FundamentalTabs';
 import { Side, Trading, useBars } from './FundamentalSide';
 
@@ -98,25 +99,6 @@ function useFundamentals(tickers: string[]) {
   return state;
 }
 
-function Table({ heads, rows }: { heads: string[]; rows: Metric[] }) {
-  return (
-    <div className="overflow-x-auto rounded-lg border border-[#33374a]">
-      <table className="w-full text-sm tabular-nums">
-        <thead className="bg-[#262a3b]"><tr>
-          <th className="sticky left-0 bg-[#262a3b] p-2 text-left">Chỉ tiêu</th>
-          {heads.map(h => <th key={h} className="p-2 text-right">{h}</th>)}
-        </tr></thead>
-        <tbody>{rows.map(([name, unit, values], i) => (
-          <tr key={i} className="border-t border-[#33374a]">
-            <td className="sticky left-0 min-w-56 bg-[#1a1b29] p-2">{name} <span className="text-slate-500">({unit})</span></td>
-            {values.map((v, j) => <td key={j} className={`p-2 text-right ${v != null && v < 0 ? 'text-red-400' : ''}`}>{fmt(v, unit === 'lần' ? 2 : 1)}</td>)}
-          </tr>
-        ))}</tbody>
-      </table>
-    </div>
-  );
-}
-
 export default function FundamentalPanel({ initialTicker = 'BSR' }: { initialTicker?: string }) {
   const [ticker, setTicker] = useState(initialTicker);
   const [peers, setPeers] = useState('PLX, OIL, GAS, PVS');
@@ -144,18 +126,7 @@ export default function FundamentalPanel({ initialTicker = 'BSR' }: { initialTic
       {top === 'Thông tin chung' && <Side ticker={ticker} bars={bars} eps={view?.metrics.find(m => m[0] === 'EPS 4 quý')?.[2].at(-1) ?? null} profit={view?.profitTtm ?? null} equity={view?.metrics.find(m => m[0] === 'Vốn chủ sở hữu')?.[2].at(-1) ?? null} />}
       <div className="min-w-0 flex-1 space-y-2">
       <div className="flex flex-wrap gap-px">{MENU[top].map(t => <button key={t} onClick={() => setSub(t)} className={`bg-[#262a3b] px-5 py-2 text-sm font-bold ${sub === t ? 'text-[#a935ff]' : ''}`}>{t}</button>)}</div>
-      {tab === 'Nước ngoài' || tab === 'Tự doanh' ? <Trading key={`${ticker}${tab}`} ticker={ticker} tab={tab === 'Nước ngoài' ? 'foreign' : 'prop'} bars={bars} /> : tab === 'Sự kiện' ? <Events ticker={ticker} /> : tab === 'Cổ đông' ? <Holders ticker={ticker} /> : tab === 'Thông tin giao dịch' ? <Insiders ticker={ticker} /> : tab === 'BCTC gốc' ? <Documents ticker={ticker} /> : tab === 'Hồ sơ' ? <div className="flex flex-col gap-4 xl:flex-row"><div className="min-w-0 flex-1"><Profile ticker={ticker} /></div><Leaders ticker={ticker} /></div> : tab === 'So sánh' ? (
-        <>
-          <input defaultValue={peers} onKeyDown={e => e.key === 'Enter' && setPeers(e.currentTarget.value)} aria-label="Mã so sánh, Enter để áp dụng" className="w-full max-w-md rounded border border-[#33374a] bg-[#262a3b] px-3 py-1.5 uppercase" />
-          {(() => {
-            const cols = compare.map(t => (typeof all[t] === 'object' ? analyse(all[t] as Data) : null));
-            const base = cols.find(Boolean);
-            if (!base) return <p>Đang tải…</p>;
-            return <Table heads={compare.map((t, i) => `${t} ${cols[i]?.quarters.at(-1) ?? '(chưa có)'}`)}
-              rows={base.metrics.map(([name, unit], m): Metric => [name, unit, cols.map(c => c?.metrics[m][2].at(-1) ?? null)])} />;
-          })()}
-        </>
-      ) : !view ? (
+      {tab === 'Nước ngoài' || tab === 'Tự doanh' ? <Trading key={`${ticker}${tab}`} ticker={ticker} tab={tab === 'Nước ngoài' ? 'foreign' : 'prop'} bars={bars} /> : tab === 'Sự kiện' ? <Events ticker={ticker} /> : tab === 'Cổ đông' ? <Holders ticker={ticker} /> : tab === 'Thông tin giao dịch' ? <Insiders ticker={ticker} /> : tab === 'BCTC gốc' ? <Documents ticker={ticker} /> : tab === 'Hồ sơ' ? <div className="flex flex-col gap-4 xl:flex-row"><div className="min-w-0 flex-1"><Profile ticker={ticker} /></div><Leaders ticker={ticker} /></div> : tab === 'So sánh' ? <FundamentalCompare ticker={ticker} tickers={compare} all={all} onPeers={setPeers} /> : !view ? (
         <p>{typeof data === 'string' ? data : 'Đang tải báo cáo tài chính…'}</p>
       ) : tab === 'Biểu đồ' ? <Charts data={data as Data} /> : tab === '4M & CANSLIM' ? <Scorecard metrics={view.metrics} /> : tab === 'Chỉ tiêu tài chính' ? <Ratios ticker={ticker} data={data as Data} bars={bars} /> : tab !== 'Thông tin tài chính' ? <Statement key={ticker} statement={(data as Data)[KINDS[tab]]} kind={KINDS[tab]} /> : (
         <Overview ticker={ticker} data={data as Data} />

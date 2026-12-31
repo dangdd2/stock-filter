@@ -190,3 +190,15 @@ body {
 /* Khung giá biểu đồ kỹ thuật: mặc định là mũi tên, chỉ thành bàn tay khi đang kéo */
 .pan-chart table tr td:nth-child(2), .pan-chart table tr td:nth-child(2) * { cursor: default !important; }
 .pan-chart.panning table tr td:nth-child(2), .pan-chart.panning table tr td:nth-child(2) * { cursor: grabbing !important; }
+
+/* Hình vẽ trên biểu đồ: màu, độ dày, kiểu nét người dùng chọn đè lên kiểu gốc của từng công cụ */
+[data-color] [stroke]:not([stroke='none']) { stroke: var(--dc) !important; }
+[data-color]:not([data-kind='long'], [data-kind='short']) [fill]:not([fill='none'], text) { fill: var(--dc) !important; }
+[data-color] [stroke]:not([stroke='none'])[fill]:not([fill='none']) { fill-opacity: 0.13; }
+[data-color]:is([data-kind='text'], [data-kind='note']) text { fill: var(--dc) !important; }
+/* vị thế mua/bán giữ màu xanh đỏ của vùng lãi, lỗ (không đổi phần tô) */
+[data-width] [stroke]:not([stroke='none']) { stroke-width: var(--dw) !important; }
+[data-dash] [stroke]:not([stroke='none']) { stroke-dasharray: var(--dd) !important; }
+.draw-hit * { pointer-events: visiblePainted; cursor: move; stroke: transparent !important; stroke-width: 12px !important; fill: transparent !important; }
+.draw-hit [fill='none'] { fill: none !important; }
+.draw-erase * { cursor: pointer; }

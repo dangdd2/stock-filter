@@ -26,10 +26,11 @@ interface Props {
   onStyle?: (s: number) => void;
   opacity?: boolean;
   disabled?: boolean;
+  trigger?: React.ReactNode; // nội dung nút thay cho ô màu mặc định
 }
 
 /** Nút ô màu + nét vẽ, bấm mở bảng chọn màu, độ mờ, độ dày và kiểu nét. */
-export default function ColorPicker({ label, color, onColor, width = 1, onWidth, style = 0, onStyle, opacity = true, disabled }: Props) {
+export default function ColorPicker({ label, color, onColor, width = 1, onWidth, style = 0, onStyle, opacity = true, disabled, trigger }: Props) {
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const base = color.slice(0, 7);
@@ -54,11 +55,14 @@ export default function ColorPicker({ label, color, onColor, width = 1, onWidth,
         onClick={e => {
           const r = e.currentTarget.getBoundingClientRect();
           // bảng rộng 288px, cao tối đa 460px: giữ nằm trong màn hình
-          setAt(at ? null : { left: Math.max(8, Math.min(r.left, window.innerWidth - 296)), top: Math.max(8, Math.min(r.bottom + 6, window.innerHeight - 468)) });
+          const host = e.currentTarget.closest('[role=toolbar]')?.getBoundingClientRect();
+          setAt(at ? null : { left: Math.max(8, Math.min(r.left, window.innerWidth - 296)) - (host?.left ?? 0), top: Math.max(8, Math.min(r.bottom + 6, window.innerHeight - 468)) - (host?.top ?? 0) });
         }}
-        className={`flex items-center gap-2 rounded-md border p-1.5 disabled:opacity-40 ${at ? 'border-[#4a5af7]' : 'border-slate-600'}`}>
-        <span className="h-6 w-6 rounded" style={{ background: color }} />
-        {onWidth && line(width, DASH[style], color)}
+        className={`flex items-center gap-2 rounded-md border disabled:opacity-40 ${trigger ? 'h-9 px-1.5 hover:bg-slate-700' : 'p-1.5'} ${at ? 'border-[#4a5af7]' : trigger ? 'border-transparent' : 'border-slate-600'}`}>
+        {trigger ?? <>
+          <span className="h-6 w-6 rounded" style={{ background: color }} />
+          {onWidth && line(width, DASH[style], color)}
+        </>}
       </button>
       {at && <div role="group" aria-label={`Bảng màu ${label}`} style={at} className="fixed z-50 max-h-[460px] w-72 overflow-y-auto rounded-lg border border-slate-700 bg-[var(--chart-dialog)] p-3 shadow-2xl">
         {PALETTE.map((row, i) => (

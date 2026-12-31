@@ -350,6 +350,13 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
     const done = () => { const a = document.createElement('a'); a.href = canvas.toDataURL(); a.download = `${symbol}.png`; a.click(); };
     const copy = svg.cloneNode(true) as SVGSVGElement;
     copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    const originals = svg.querySelectorAll('*'), copies = copy.querySelectorAll<SVGElement>('*');
+    originals.forEach((el, i) => {
+      if (!el.closest('[data-color], [data-width], [data-dash]')) return;
+      const css = getComputedStyle(el);
+      for (const name of ['stroke', 'stroke-width', 'stroke-dasharray', 'fill', 'fill-opacity']) copies[i].style.setProperty(name, css.getPropertyValue(name));
+    });
+    copy.querySelectorAll('[data-ui]').forEach(el => el.remove()); // bỏ vùng bấm và nút kéo
     const img = new Image();
     img.onload = () => { canvas.getContext('2d')?.drawImage(img, 0, 0, svg.clientWidth * k, svg.clientHeight * k); done(); };
     img.onerror = done;
@@ -491,14 +498,14 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
             {side('Khoá hình vẽ', locked ? ClosedLockIcon : OpenLockIcon, () => setLocked(v => !v), locked)}
             {side('Ẩn hoặc hiện hình vẽ', hidden ? EyeOffIcon : EyeIcon, () => setHidden(v => !v), hidden)}
             {sep}
-            {side('Xoá tất cả hình vẽ của mã này', TrashIcon, () => { if (!locked && lines.length) { setRedo([...lines].reverse()); write([]); } })}
+            {side('Xoá tất cả hình vẽ của mã này', TrashIcon, () => { if (!locked && lines.length) { setRedo(lines.filter(x => !x.locked).reverse()); write(lines.filter(x => x.locked)); } })}
             <div className={`relative mt-auto ${slot}`}>
               <button onClick={() => toggle('tree')} title="Danh sách hình vẽ" aria-label="Danh sách hình vẽ" aria-expanded={menu === 'tree'} className={railBtn(menu === 'tree')}><LayersIcon className={glyph} /></button>
               {menu === 'tree' && <div className={`${pop} bottom-0 left-full ml-2`}>
               {!lines.length && <p className="px-2 py-1 text-xs text-slate-400">Chưa có hình vẽ.</p>}
               {lines.map((d, i) => <div key={d.id} className="flex items-center justify-between gap-3 px-2 py-1 text-sm">
                 <span className="whitespace-nowrap">{i + 1}. {GROUPS.flatMap(g => g.items).find(x => x[0] === d.kind)?.[1] ?? d.text ?? d.kind}</span>
-                <button disabled={locked} onClick={() => remove(d.id)} aria-label={`Xoá hình ${i + 1}`} className="text-rose-400 disabled:opacity-40"><X size={14} /></button>
+                <button disabled={locked || d.locked} onClick={() => remove(d.id)} aria-label={`Xoá hình ${i + 1}`} className="text-rose-400 disabled:opacity-40"><X size={14} /></button>
               </div>)}
               </div>}
             </div>
@@ -542,7 +549,7 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
             {!own.length && <p className="absolute inset-0 grid place-content-center text-sm text-slate-400">{bars.symbol === symbol && bars.error ? `Không tải được biểu đồ ${symbol}.` : 'Đang tải biểu đồ...'}</p>}
             <div ref={box} className="pan-chart absolute inset-0" />
             {!!own.length && <DrawingLayer key={symbol} api={api} tool={tool} drawings={lines} emoji={emoji} magnet={magnet} locked={locked} hidden={hidden}
-              onAdd={d => { write([...lines, d]); setRedo([]); }} onRemove={remove} onDone={() => { if (!keep) setTool('cursor'); }} />}
+              onAdd={d => { write([...lines, d]); setRedo([]); }} onRemove={remove} onWrite={write} onDone={() => { if (!keep) setTool('cursor'); }} />}
             {!!own.length && <EventLayer ticker={symbol} links={links} key={`${symbol}-events`} api={api} events={marked} />}
           </div>
         </div>

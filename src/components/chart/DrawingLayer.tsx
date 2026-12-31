@@ -6,11 +6,12 @@ import type { Bar } from './indicators';
 import { getTheme } from '@/lib/theme';
 import { MORE_NEED, MoreShape, TYPED, isMore, type MoreKind } from './moreShapes';
 import { FIB_NEED, FibShape, isFib, type FibKind } from './fibGann';
+import DrawingToolbar from './DrawingToolbar';
 
 export type Point = { time: number; price: number };
 export type Kind = 'trend' | 'ray' | 'extended' | 'hline' | 'vline' | 'channel' | 'rect' | FibKind | 'xabcd' | 'long' | 'short' | 'brush' | 'text' | 'emoji' | 'measure' | 'zoom' | MoreKind;
 export type Tool = Kind | 'cursor' | 'eraser';
-export type Drawing = { id: number; kind: Kind; pts: Point[]; text?: string };
+export type Drawing = { id: number; kind: Kind; pts: Point[]; text?: string; color?: string; width?: 1 | 2 | 3 | 4; dash?: number; locked?: boolean };
 export type Api = { chart: IChartApi; main: ISeriesApi<'Candlestick'> | ISeriesApi<'Bar'> | ISeriesApi<'Line'> | ISeriesApi<'Area'> | ISeriesApi<'Baseline'>; list: Bar[] };
 
 const NEED: Partial<Record<Kind, number>> = { hline: 1, vline: 1, text: 1, emoji: 1, channel: 3, xabcd: 5, ...FIB_NEED, ...MORE_NEED };
@@ -39,10 +40,11 @@ interface Props {
   hidden: boolean;
   onAdd: (d: Drawing) => void;
   onRemove: (id: number) => void;
+  onWrite: (list: Drawing[]) => void;
   onDone: () => void;
 }
 
-export default function DrawingLayer({ api, tool, drawings, emoji, magnet, locked, hidden, onAdd, onRemove, onDone }: Props) {
+export default function DrawingLayer({ api, tool, drawings, emoji, magnet, locked, hidden, onAdd, onRemove, onWrite, onDone }: Props) {
   const [draft, setDraft] = useState<{ tool: Tool; pts: Point[] }>({ tool: 'cursor', pts: [] });
   const [mouse, setMouse] = useState<Point | null>(null);
   const [typing, setTyping] = useState<Point | null>(null);
@@ -52,6 +54,44 @@ export default function DrawingLayer({ api, tool, drawings, emoji, magnet, locke
   const multiPoint = tool === 'path' || tool === 'polyline';
   const ref = useRef<SVGSVGElement>(null);
   const pts = draft.tool === tool ? draft.pts : [];
+  const [sel, setSel] = useState(0); // id hình đang chọn
+  const drag = useRef<{ id: number; point: number | null; start: Point; pts: Point[] } | null>(null);
+  const selected = tool === 'cursor' && !hidden ? drawings.find(d => d.id === sel) : undefined;
+  const newId = () => drawings.reduce((m, d) => Math.max(m, d.id), 0) + 1;
+  const change = (next: Drawing) => onWrite(drawings.map(d => (d.id === next.id ? next : d)));
+  const remove = (d: Drawing) => { if (!locked && !d.locked) { onRemove(d.id); setSel(0); } };
+
+  // bấm ra ngoài hoặc Esc thì bỏ chọn, phím Delete xoá hình đang chọn
+  useEffect(() => {
+    if (!selected) return;
+    const outside = (e: PointerEvent) => { if (!(e.target as Element).closest('[data-draw]')) setSel(0); };
+    const key = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest('input, textarea, select, [role=dialog]')) return;
+      if (e.key === 'Escape') setSel(0);
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(selected); }
+    };
+    document.addEventListener('pointerdown', outside, true);
+    window.addEventListener('keydown', key);
+    return () => { document.removeEventListener('pointerdown', outside, true); window.removeEventListener('keydown', key); };
+  });
+
+  /** Bắt đầu kéo cả hình (point = null) hoặc một điểm của hình. */
+  const grab = (e: React.PointerEvent, d: Drawing, point: number | null) => {
+    if (tool !== 'cursor' || e.button !== 0) return;
+    setSel(d.id);
+    const start = fromEvent(e);
+    if (!start || locked || d.locked) return;
+    drag.current = { id: d.id, point, start, pts: d.pts };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const dragTo = (p: Point) => {
+    const g = drag.current, list = api.current?.list, d = drawings.find(x => x.id === g?.id);
+    if (!g || !list || !d) return;
+    const step = indexOf(list, p.time) - indexOf(list, g.start.time), rise = p.price - g.start.price;
+    change({ ...d, pts: g.point === null
+      ? g.pts.map(v => ({ time: timeAt(list, indexOf(list, v.time) + step), price: v.price + rise }))
+      : g.pts.map((v, i) => (i === g.point ? p : v)) });
+  };
 
   // Vẽ lại khi người dùng kéo, thu phóng hoặc đổi thang giá
   useEffect(() => {
@@ -98,7 +138,7 @@ export default function DrawingLayer({ api, tool, drawings, emoji, magnet, locke
       const a = api.current!;
       const [from, to] = list.map(p => indexOf(a.list, p.time)).sort((x, y) => x - y);
       if (to - from > 1) a.chart.timeScale().setVisibleLogicalRange({ from, to });
-    } else onAdd({ id: drawings.reduce((m, d) => Math.max(m, d.id), 0) + 1, kind, pts: list, text });
+    } else { const id = newId(); onAdd({ id, kind, pts: list, text }); setSel(id); }
     setDraft({ tool, pts: [] });
     onDone();
   };
@@ -117,9 +157,11 @@ export default function DrawingLayer({ api, tool, drawings, emoji, magnet, locke
   const move = (e: React.PointerEvent) => {
     const p = fromEvent(e);
     setMouse(p);
+    if (p) dragTo(p);
     if (p && brushing.current) setDraft(d => ({ tool: d.tool, pts: [...d.pts, p] }));
   };
   const up = () => {
+    drag.current = null;
     if (!brushing.current) return;
     brushing.current = false;
     if (pts.length > 1) finish(tool as Kind, pts);
@@ -179,14 +221,30 @@ export default function DrawingLayer({ api, tool, drawings, emoji, magnet, locke
 
   return (
     <>
-      <svg ref={ref} width={view.width} height={view.height} onPointerDown={down} onPointerMove={move} onPointerUp={up}
+      <svg ref={ref} width={view.width} height={view.height} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
         onDoubleClick={() => { if (multiPoint && pts.length > 2) finish(tool as Kind, pts.slice(0, -1)); }}
         className="drawing-layer absolute left-0 top-0 z-[5] overflow-hidden" style={{ pointerEvents: active ? 'all' : 'none', cursor: 'crosshair', touchAction: 'none' }}>
         {ready && !hidden && drawings.map(d => (
-          <g key={d.id} onClick={() => { if (tool === 'eraser' && !locked) onRemove(d.id); }} style={tool === 'eraser' ? { pointerEvents: 'visiblePainted', cursor: 'pointer' } : undefined}>{shape(d)}</g>
+          <g key={d.id} data-draw onClick={() => { if (tool === 'eraser' && !locked && !d.locked) onRemove(d.id); }}>
+            {/* kiểu người dùng chọn được áp bằng CSS (globals.css) lên mọi nét của hình */}
+            <g data-kind={d.kind} data-color={d.color ? '' : undefined} data-width={d.width ? '' : undefined} data-dash={d.dash != null ? '' : undefined}
+              style={{ '--dc': d.color, '--dw': `${(d.width ?? 2) * (d.kind === 'highlight' ? 8 : d.kind === 'arrowmark' ? 3.5 : 1)}px`, '--dd': [undefined, '2 4', '8 5'][d.dash ?? 0] ?? 'none' } as React.CSSProperties}>{shape(d)}</g>
+            {/* bản trong suốt, nét to để dễ bấm trúng */}
+            {(tool === 'cursor' || tool === 'eraser') && <g data-ui className={tool === 'eraser' ? 'draw-hit draw-erase' : 'draw-hit'} onPointerDown={e => grab(e, d, null)}>{shape(d)}</g>}
+          </g>
         ))}
+        {ready && selected && selected.pts.map((p, i) => {
+          // nét vẽ tay chỉ hiện hai đầu
+          if (selected.pts.length > 12 && i !== 0 && i !== selected.pts.length - 1) return null;
+          const [x, y] = toXY(p);
+          return <circle key={i} data-ui data-draw cx={x} cy={y} r="6" fill="var(--chart-bg)" stroke="#4a5af7" strokeWidth="2"
+            onPointerDown={e => grab(e, selected, selected.pts.length > 12 ? null : i)} style={{ pointerEvents: 'all', cursor: selected.locked || locked ? 'default' : 'pointer' }} />;
+        })}
         {ready && active && preview.length > 1 && <g opacity="0.8">{shape({ id: 0, kind: tool, pts: preview })}</g>}
       </svg>
+      {selected && <DrawingToolbar key={selected.id} drawing={selected} onChange={change} onRemove={() => remove(selected)}
+        onClone={() => { const id = newId(); onAdd({ ...selected, id, locked: false, pts: selected.pts.map(v => ({ ...v, price: v.price * 1.02 })) }); setSel(id); }}
+        onOrder={front => { const rest = drawings.filter(x => x.id !== selected.id); onWrite(front ? [...rest, selected] : [selected, ...rest]); }} />}
       {typing && <input autoFocus aria-label="Nội dung chữ" placeholder="Gõ rồi Enter" className="absolute left-2 top-10 z-20 rounded bg-slate-800 px-2 py-1 text-sm"
         onBlur={() => setTyping(null)}
         onKeyDown={e => {

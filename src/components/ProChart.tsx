@@ -69,7 +69,7 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
   const [layout, setLayout] = useState(() => ({ ...DEFAULTS, ...load<Partial<typeof DEFAULTS>>('prochart:layout', {}) }));
   const [mine, setMine] = useState<Ind[] | null>(() => load('prochart:template', null));
   const [saved, setSaved] = useState(false);
-  const [bars, setBars] = useState<{ symbol: string; list: Bar[]; error?: boolean }>({ symbol: '', list: [] });
+  const [bars, setBars] = useState<{ symbol: string; list: Bar[]; error?: boolean; source?: string }>({ symbol: '', list: [] });
   const [compare, setCompare] = useState<{ symbol: string; list: Bar[] } | null>(null);
   const [percent, setPercent] = useState(false);
   const [log, setLog] = useState(false);
@@ -110,7 +110,7 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
   useEffect(() => {
     if (!volSymbol) return;
     let alive = true;
-    fetch(`/api/chart/${volSymbol}?range=5y`).then(r => (r.ok ? r.json() : Promise.reject()))
+    fetch(`/api/chart/${volSymbol}?range=5y&source=vietcap`).then(r => (r.ok ? r.json() : Promise.reject()))
       .then((list: Bar[]) => { if (alive) setVolSrc({ symbol: volSymbol, list }); })
       .catch(() => { if (alive) setVolSrc({ symbol: volSymbol, list: [] }); });
     return () => { alive = false; };
@@ -121,9 +121,12 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
   useEffect(() => { save('prochart:draw', drawings); }, [drawings]);
   useEffect(() => {
     let alive = true;
-    fetch(`/api/chart/${symbol}?range=5y`)
-      .then(r => (r.ok ? r.json() : Promise.reject(r.status)))
-      .then((list: Bar[]) => { if (alive) setBars({ symbol, list }); })
+    fetch(`/api/chart/${symbol}?range=5y&source=vietcap`)
+      .then(async r => {
+        if (!r.ok) throw r.status;
+        const list: Bar[] = await r.json();
+        if (alive) setBars({ symbol, list, source: r.headers.get('X-Source') ?? '' });
+      })
       .catch(() => { if (alive) setBars({ symbol, list: [], error: true }); });
     return () => { alive = false; };
   }, [symbol]);
@@ -338,7 +341,7 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
   };
   const addCompare = (t: string) => {
     setMenu('');
-    fetch(`/api/chart/${t}?range=5y`).then(r => (r.ok ? r.json() : Promise.reject()))
+    fetch(`/api/chart/${t}?range=5y&source=vietcap`).then(r => (r.ok ? r.json() : Promise.reject()))
       .then((list: Bar[]) => setCompare({ symbol: t, list }))
       .catch(() => setCompare(null));
   };
@@ -556,7 +559,7 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
 
         <div className="flex flex-wrap items-center gap-2 border-t-4 border-[var(--chart-line)] px-2 py-1.5 [&_button]:text-sm">
           {RANGES.map(([label, n]) => <button key={label} onClick={() => { set({ frame: 'D' }); setRange(n); api.current?.chart.priceScale('right').applyOptions({ autoScale: true }); }} className={btn(frame === 'D' && range === n)}>{label}</button>)}
-          <span className="ml-auto text-xs tabular-nums text-slate-400">{now} (UTC+7)</span>
+          <span className="ml-auto text-xs tabular-nums text-slate-400">{bars.symbol === symbol && bars.source ? `Nguồn: ${bars.source === 'vietcap' ? 'Vietcap' : 'Yahoo (dự phòng)'} · ` : ''}{now} (UTC+7)</span>
           <button onClick={() => { setPercent(v => !v); setLog(false); }} className={btn(percent || !!compare)}>%</button>
           <button onClick={() => { setLog(v => !v); setPercent(false); }} className={btn(log && !compare)}>log</button>
           <button onClick={() => api.current?.chart.priceScale('right').applyOptions({ autoScale: true })} className={`${btn()} !text-blue-500`}>tự động</button>

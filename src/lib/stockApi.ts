@@ -2,6 +2,7 @@ import { RSI, MACD, StochasticRSI, BollingerBands, MFI, OBV } from 'technicalind
 import { yahooSymbolCandidates, rememberSymbol } from '@/lib/yahooSymbol';
 import YahooFinance from 'yahoo-finance2';
 import { tradingBars } from '@/lib/sessions';
+import { fetchVietcapBars, sessionTime, type RawBar } from '@/lib/vietcapChart';
 import type { PrevSessionMetrics } from '@/types';
 
 const yf = new YahooFinance({ suppressNotices: ['yahooSurvey'] });
@@ -354,37 +355,39 @@ export interface StockChartData {
   obv: number | null;
 }
 
-export async function fetchStockChartData(ticker: string, range: '6mo' | '2y' | '5y' = '6mo'): Promise<StockChartData[]> {
+async function yahooBars(ticker: string, range: '6mo' | '2y' | '5y'): Promise<RawBar[]> {
+  const { result } = await fetchYahooChart(ticker, range);
+  const q = result.indicators.quote[0];
+  const bars: RawBar[] = [];
+  for (const [i, time] of ((result.timestamp || []) as number[]).entries()) {
+    const open = q.open?.[i], high = q.high?.[i], low = q.low?.[i], close = q.close?.[i];
+    if (open == null || high == null || low == null || close == null) continue;
+    bars.push({ time, open, high, low, close, volume: q.volume?.[i] ?? 0 });
+  }
+  return bars;
+}
+
+export type ChartSource = 'vietcap' | 'yahoo';
+
+export async function fetchStockChartData(ticker: string, range: '6mo' | '2y' | '5y' = '6mo', prefer: ChartSource = 'yahoo'): Promise<{ data: StockChartData[]; source: ChartSource }> {
   try {
-    const { result } = await fetchYahooChart(ticker, range);
-
-    const timestamps = result.timestamp || [];
-    const quote = result.indicators.quote[0];
-    const closes: number[] = quote.close || [];
-    const opens: number[] = quote.open || [];
-    const highs: number[] = quote.high || [];
-    const lows: number[] = quote.low || [];
-    const volumes: number[] = quote.volume || [];
-
-    const bars = [];
-    for (let i = 0; i < closes.length; i++) {
-      if (closes[i] !== null && closes[i] !== undefined &&
-          opens[i] !== null && opens[i] !== undefined &&
-          highs[i] !== null && highs[i] !== undefined &&
-          lows[i] !== null && lows[i] !== undefined) {
-        bars.push({
-          close: closes[i],
-          open: opens[i],
-          high: highs[i],
-          low: lows[i],
-          volume: volumes[i] ?? 0,
-          time: timestamps[i]
-        });
+    let source = prefer;
+    let bars: RawBar[];
+    if (prefer === 'vietcap') {
+      try {
+        bars = await fetchVietcapBars(ticker, range);
+      } catch (e) {
+        console.warn(`Vietcap lỗi với ${ticker}, chuyển sang Yahoo`, e);
+        source = 'yahoo';
+        bars = (await yahooBars(ticker, range)).map(b => ({ ...b, time: sessionTime(b.time) }));
       }
+    } else {
+      bars = await yahooBars(ticker, range);
     }
     const validData = tradingBars(bars);
 
-    if (validData.length < 30) throw new Error(`Not enough data for ${ticker}`);
+    // Vietcap: mã mới lên sàn (ít phiên) vẫn vẽ được, chỉ báo thiếu dữ liệu để trống
+    if (validData.length < (prefer === 'vietcap' ? 2 : 30)) throw new Error(`Not enough data for ${ticker}`);
 
     const closePrices = validData.map(d => d.close);
 
@@ -424,7 +427,7 @@ export async function fetchStockChartData(ticker: string, range: '6mo' | '2y' | 
     const mfiOffset = validData.length - mfiValues.length;
     const obvOffset = validData.length - obvValues.length;
 
-    return validData.map((d, index) => {
+    const data = validData.map((d, index) => {
       const rsi = index >= rsiOffset ? rsiValues[index - rsiOffset] : null;
       const macd = index >= macdOffset ? macdValues[index - macdOffset] : null;
       const stoch = index >= stochOffset ? stochRsiValues[index - stochOffset] : null;
@@ -452,6 +455,7 @@ export async function fetchStockChartData(ticker: string, range: '6mo' | '2y' | 
         obv: obv ?? null,
       };
     });
+    return { data, source };
   } catch (error: unknown) {
     throw error instanceof Error ? error : new Error('Unknown error');
   }

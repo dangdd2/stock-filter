@@ -10,6 +10,7 @@ import SidePanel from '@/components/chart/SidePanel';
 import { LINE_TOOLS, MEASURE_TOOLS, SHAPE_TOOLS, TEXT_TOOLS } from '@/components/chart/moreShapes';
 import DrawingLayer, { type Api, type Drawing, type Tool } from '@/components/chart/DrawingLayer';
 import { STUDIES, TUNES, group, heikin, type Bar, type Frame } from '@/components/chart/indicators';
+import { useFeed, setFeed } from '@/lib/feed';
 import { align, linesOf, shownIn } from '@/components/chart/compute';
 import EventLayer from '@/components/chart/EventLayer';
 import { FIB_TOOLS } from '@/components/chart/fibGann';
@@ -105,8 +106,7 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
   const [tuning, setTuning] = useState(''); // chỉ báo đang mở hộp cài đặt
   const [links, setLinks] = useState<boolean>(() => load('prochart:event-links', true));
   useEffect(() => { save('prochart:event-links', links); }, [links]);
-  const [feed, setFeed] = useState<'vietcap' | 'yahoo'>(() => load('prochart:source', 'vietcap'));
-  useEffect(() => { save('prochart:source', feed); }, [feed]);
+  const feed = useFeed();
   const volSymbol = cfg.vol?.symbol;
   const [volSrc, setVolSrc] = useState<{ symbol: string; list: Bar[] }>({ symbol: '', list: [] });
   useEffect(() => {

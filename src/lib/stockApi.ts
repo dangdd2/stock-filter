@@ -2,7 +2,7 @@ import { RSI, MACD, StochasticRSI, BollingerBands, MFI, OBV } from 'technicalind
 import { yahooSymbolCandidates, rememberSymbol } from '@/lib/yahooSymbol';
 import YahooFinance from 'yahoo-finance2';
 import { tradingBars } from '@/lib/sessions';
-import { fetchVietcapBars, sessionTime, type RawBar } from '@/lib/vietcapChart';
+import { fetchVietcapBars, fetchVietcapMany, sessionTime, type RawBar } from '@/lib/vietcapChart';
 import type { PrevSessionMetrics } from '@/types';
 
 const yf = new YahooFinance({ suppressNotices: ['yahooSurvey'] });
@@ -243,10 +243,12 @@ function toPrevSession(m: SessionMetrics): PrevSessionMetrics {
   };
 }
 
-export async function fetchStockData(ticker: string): Promise<StockIndicatorResult> {
+/** `vietcapBars`: có thì tính từ nến Vietcap, không thì lấy nến Yahoo. */
+export async function fetchStockData(ticker: string, vietcapBars?: RawBar[]): Promise<StockIndicatorResult> {
   try {
     // Fetch chart data (essential)
-    const { symbol, result } = await fetchYahooChart(ticker);
+    const yahoo = vietcapBars ? null : await fetchYahooChart(ticker);
+    const symbol = yahoo?.symbol ?? yahooSymbolCandidates(ticker)[0];
 
     // Fetch fundamental data (optional)
     let pe: number | null = null;
@@ -255,7 +257,11 @@ export async function fetchStockData(ticker: string): Promise<StockIndicatorResu
     let marketCap: number | null = null;
     let bookValue: number | null = null;
     try {
-      const summary = await yf.quoteSummary(symbol, { modules: ['defaultKeyStatistics', 'summaryDetail'] });
+      // Yahoo bị chặn thì không được làm treo phần giá đã lấy từ nguồn khác
+      const summary = await Promise.race([
+        yf.quoteSummary(symbol, { modules: ['defaultKeyStatistics', 'summaryDetail'] }),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 5_000).unref()),
+      ]);
       pe = summary.summaryDetail?.trailingPE ?? summary.summaryDetail?.forwardPE ?? null;
       eps = summary.defaultKeyStatistics?.trailingEps ?? summary.defaultKeyStatistics?.forwardEps ?? null;
       beta = summary.defaultKeyStatistics?.beta ?? summary.summaryDetail?.beta ?? null;
@@ -265,31 +271,10 @@ export async function fetchStockData(ticker: string): Promise<StockIndicatorResu
       console.warn(`Fundamental data fetch failed for ${ticker}`, e);
     }
 
-    const timestamps = result.timestamp || [];
-    const quote = result.indicators.quote[0];
-    const closes: number[] = quote.close || [];
-    const highs:  number[] = quote.high  || [];
-    const lows:   number[] = quote.low   || [];
-    const volumes: number[] = quote.volume || [];
+    const validData = tradingBars(vietcapBars ?? yahooRows(yahoo!.result));
 
-    // Filter out nulls
-    const bars = [];
-    for (let i = 0; i < closes.length; i++) {
-      if (closes[i] !== null && closes[i] !== undefined &&
-          highs[i]  !== null && highs[i]  !== undefined &&
-          lows[i]   !== null && lows[i]   !== undefined) {
-        bars.push({
-          close:  closes[i],
-          high:   highs[i],
-          low:    lows[i],
-          volume: volumes[i] ?? 0,
-          time:   timestamps[i],
-        });
-      }
-    }
-    const validData = tradingBars(bars);
 
-    if (validData.length < 30) {
+    if (validData.length < (vietcapBars ? 2 : 30)) {
       throw new Error(`Not enough data for ${ticker}`);
     }
 
@@ -330,9 +315,22 @@ export async function fetchStockData(ticker: string): Promise<StockIndicatorResu
   }
 }
 
-export async function fetchTickersIndicators(tickers: string[]): Promise<StockIndicatorResult[]> {
-  const promises = tickers.map(ticker => fetchStockData(ticker.toUpperCase()));
-  return await Promise.all(promises);
+export async function fetchTickersIndicators(tickers: string[], prefer: ChartSource = 'yahoo'): Promise<StockIndicatorResult[]> {
+  const list = tickers.map(t => t.trim().toUpperCase());
+  const vietcap = (wanted: string[]) => fetchVietcapMany(wanted, '6mo').catch(e => {
+    console.warn('Vietcap lỗi khi tải danh sách', e);
+    return new Map<string, RawBar[]>();
+  });
+  if (prefer === 'vietcap') {
+    const bars = await vietcap(list);
+    // mã Vietcap không trả về thì lấy từ Yahoo
+    return Promise.all(list.map(t => fetchStockData(t, bars.get(t))));
+  }
+  const first = await Promise.all(list.map(t => fetchStockData(t)));
+  const missing = first.filter(r => r.error).map(r => r.ticker);
+  if (!missing.length) return first;
+  const bars = await vietcap(missing);
+  return Promise.all(first.map(r => (bars.has(r.ticker) ? fetchStockData(r.ticker, bars.get(r.ticker)) : r)));
 }
 
 export interface StockChartData {
@@ -355,17 +353,18 @@ export interface StockChartData {
   obv: number | null;
 }
 
-async function yahooBars(ticker: string, range: '6mo' | '2y' | '5y'): Promise<RawBar[]> {
-  const { result } = await fetchYahooChart(ticker, range);
+function yahooRows(result: Awaited<ReturnType<typeof fetchYahooChart>>['result']): RawBar[] {
   const q = result.indicators.quote[0];
   const bars: RawBar[] = [];
   for (const [i, time] of ((result.timestamp || []) as number[]).entries()) {
     const open = q.open?.[i], high = q.high?.[i], low = q.low?.[i], close = q.close?.[i];
-    if (open == null || high == null || low == null || close == null) continue;
-    bars.push({ time, open, high, low, close, volume: q.volume?.[i] ?? 0 });
+    if (high == null || low == null || close == null) continue;
+    bars.push({ time, open: open ?? close, high, low, close, volume: q.volume?.[i] ?? 0 });
   }
   return bars;
 }
+
+const yahooBars = async (ticker: string, range: '6mo' | '2y' | '5y') => yahooRows((await fetchYahooChart(ticker, range)).result);
 
 export type ChartSource = 'vietcap' | 'yahoo';
 

@@ -6,6 +6,7 @@ import { type StockIndicatorResult, type Watchlist, MASTER_ID } from '@/types';
 import { loadSignalHistory, saveSignalHistory, addNewSignals, fillSignalPrices, type SignalLog, type SignalInput } from '@/lib/signalHistory';
 import { loadAlerts, saveAlerts, detectAlerts, type SmartAlert } from '@/lib/smartAlerts';
 import { fetchStocksChunked } from '@/lib/fetchStocks';
+import { useFeed } from '@/lib/feed';
 
 export function useStockData(
   activeWatchlist: Watchlist | undefined,
@@ -13,6 +14,7 @@ export function useStockData(
   masterWatchlist: Watchlist | undefined,
   preventFetch: React.MutableRefObject<boolean>,
 ) {
+  const feed = useFeed(); // đổi nguồn thì tải lại
   const [data,          setData]          = useState<StockIndicatorResult[]>([]);
   const [loading,       setLoading]       = useState(false);
   const [error,         setError]         = useState<string | null>(null);
@@ -113,7 +115,7 @@ export function useStockData(
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unknown error');
     } finally { setLoading(false); }
-  }, [activeWatchlist]);
+  }, [activeWatchlist, feed]);
 
   const fetchMasterData = useCallback(async () => {
     const tickers = masterWatchlist?.tickers ?? [];
@@ -136,7 +138,7 @@ export function useStockData(
         return updated;
       });
     } catch { /* silent */ } finally { setMasterLoading(false); }
-  }, [masterWatchlist]);
+  }, [masterWatchlist, feed]);
 
   useEffect(() => {
     if (preventFetch.current) { preventFetch.current = false; return; }

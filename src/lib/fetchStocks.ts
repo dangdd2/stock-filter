@@ -6,6 +6,7 @@
 // ─────────────────────────────────────────────────────────────
 
 import type { StockIndicatorResult } from '@/types';
+import { getFeed } from '@/lib/feed';
 
 export const CHUNK_SIZE = 50;
 export const CHUNK_CONCURRENCY = 4;
@@ -29,7 +30,7 @@ async function fetchChunk(
   tickers: string[],
   fetchImpl: NonNullable<ChunkOptions['fetchImpl']>,
 ): Promise<StockIndicatorResult[]> {
-  const res = await fetchImpl(`/api/stocks?tickers=${tickers.join(',')}`);
+  const res = await fetchImpl(`/api/stocks?tickers=${tickers.join(',')}&source=${getFeed()}`);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json: unknown = await res.json();
   if (!Array.isArray(json)) throw new Error('Phản hồi không hợp lệ');

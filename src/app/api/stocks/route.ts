@@ -15,7 +15,7 @@ export async function GET(request: Request) {
       return NextResponse.json([]);
     }
 
-    const data = await fetchTickersIndicators(tickers);
+    const data = await fetchTickersIndicators(tickers, searchParams.get('source') === 'vietcap' ? 'vietcap' : 'yahoo');
     return NextResponse.json(data);
   } catch (error: unknown) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 });

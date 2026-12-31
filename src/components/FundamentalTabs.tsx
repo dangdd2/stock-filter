@@ -5,6 +5,8 @@ import { FileText } from 'lucide-react';
 import { toEvent, type RawNews } from '@/lib/companyEvents';
 import { dividendTotals, type ChartEvent } from '@/lib/chartEvents';
 import { records, useSource } from './FundamentalExtras';
+import { useJson } from '@/components/dashboard/useJson';
+import type { YearValue } from '@/lib/yahooDividends';
 
 type Obj = Record<string, unknown>;
 const COLORS = ['#5b8cff', '#7dffb0', '#ffe066', '#f0245a', '#a935ff', '#94a3b8'];
@@ -91,12 +93,13 @@ function useMarks(ticker: string) {
 
 const SUBTABS = ['Niêm yết', 'Cổ tức, thưởng và phát hành thêm', 'Đại hội cổ đông'] as const;
 
-function DividendChart({ title, data }: { title: string; data: Map<string, number> }) {
+function DividendChart({ title, data }: { title: string; data: YearValue[] }) {
+  if (!data.length) return null;
   return (
     <figure>
       <figcaption className="p-2 text-sm">{title}</figcaption>
       <ResponsiveContainer width="100%" height={220}>
-        <BarChart data={[...data].sort().map(([year, v]) => ({ year, v }))} margin={{ top: 24, right: 8 }} style={{ background: '#140c2c' }}>
+        <BarChart data={data.map(([year, v]) => ({ year, v }))} margin={{ top: 24, right: 8 }} style={{ background: '#140c2c' }}>
           <XAxis dataKey="year" fontSize={11} /><YAxis width={40} fontSize={11} />
           <Bar dataKey="v" fill="#5b8cff" label={{ position: 'top', fill: '#fff', fontSize: 11 }} />
         </BarChart>
@@ -108,6 +111,7 @@ function DividendChart({ title, data }: { title: string; data: Map<string, numbe
 export function Events({ ticker }: { ticker: string }) {
   const { data, error } = useSource(ticker, 'docs');
   const marks = useMarks(ticker);
+  const yahoo = useJson<{ cash: YearValue[]; stock: YearValue[] }>(`/api/dividends/${ticker}`);
   const [group, setGroup] = useState<(typeof SUBTABS)[number]>('Niêm yết');
   if (error) return <p>{error}</p>;
   if (data === undefined || !marks) return <p>Đang tải…</p>;
@@ -116,7 +120,11 @@ export function Events({ ticker }: { ticker: string }) {
   const items = group === SUBTABS[1]
     ? corporate.map(m => ({ date: m.date, text: m.detail || m.title }))
     : records(data).filter(r => re.test(String(r.newsTitle))).map(r => ({ date: String(r.newsDate), text: String(r.newsTitle) }));
-  const { cash, stock } = dividendTotals(marks);
+  // Yahoo trước; không có thì dùng số tách từ công bố; chờ Yahoo trả lời để biểu đồ không đổi số giữa chừng
+  const waiting = !yahoo.data && !yahoo.failed;
+  const parsed = dividendTotals(marks);
+  const pickSource = (key: 'cash' | 'stock') => (waiting ? [] : yahoo.data?.[key].length ? yahoo.data[key] : [...parsed[key]].sort());
+  const cash = pickSource('cash'), stock = pickSource('stock');
   return (
     <div className="flex flex-col gap-4 xl:flex-row">
       <div className="min-w-0 flex-1 border border-[#33374a]">
@@ -127,10 +135,12 @@ export function Events({ ticker }: { ticker: string }) {
         </table>
         {!items.length && <p className="p-3 text-sm">Chưa có sự kiện trong mục này.</p>}
       </div>
-      <aside className="w-full shrink-0 bg-[#222434] xl:w-80">
-        <DividendChart title="Cổ tức bằng tiền" data={cash} />
-        <DividendChart title="Cổ tức bằng cổ phiếu" data={stock} />
-      </aside>
+      {(cash.length > 0 || stock.length > 0) && (
+        <aside className="w-full shrink-0 bg-[#222434] xl:w-80">
+          <DividendChart title="Cổ tức bằng tiền (đồng/CP)" data={cash} />
+          <DividendChart title="Cổ phiếu cổ tức, thưởng (%)" data={stock} />
+        </aside>
+      )}
     </div>
   );
 }

@@ -187,5 +187,6 @@ body {
 .dual-range::-moz-range-thumb { box-sizing: border-box; width: 16px; height: 16px; border-radius: 9999px; background: #fff; border: 2px solid #4a5af7; pointer-events: auto; cursor: pointer; }
 .dual-range::-moz-range-track { background: transparent; }
 
-/* Đang kéo biểu đồ kỹ thuật thì con trỏ là bàn tay */
-.pan-chart.panning, .pan-chart.panning * { cursor: grabbing !important; }
+/* Khung giá biểu đồ kỹ thuật: mặc định là mũi tên, chỉ thành bàn tay khi đang kéo */
+.pan-chart table tr td:nth-child(2), .pan-chart table tr td:nth-child(2) * { cursor: default !important; }
+.pan-chart.panning table tr td:nth-child(2), .pan-chart.panning table tr td:nth-child(2) * { cursor: grabbing !important; }

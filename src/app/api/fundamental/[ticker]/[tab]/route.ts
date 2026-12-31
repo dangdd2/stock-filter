@@ -7,6 +7,7 @@ const cafef = (file: string, t: string) =>
 const SOURCES: Record<string, (t: string) => string> = {
   profile: t => `${BASE}/${t}`,
   holders: t => `${BASE}/${t}/shareholder`,
+  structure: t => `${BASE}/${t}/shareholder-structure`,
   valuation: t => `${BASE}/${t}/statistics-financial`,
   intraday: t => `https://dchart-api.vndirect.com.vn/dchart/history?symbol=${t}&resolution=1&from=${Math.floor(Date.now() / 1000) - 4 * 86400}&to=${Math.floor(Date.now() / 1000)}`,
   company: t => `https://api-finfo.vndirect.com.vn/v4/company_profiles?q=code:${t}`,

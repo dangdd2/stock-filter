@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import { FileText } from 'lucide-react';
 import { toEvent, type RawNews } from '@/lib/companyEvents';
 import { dividendTotals, type ChartEvent } from '@/lib/chartEvents';
@@ -9,43 +9,12 @@ import { useJson } from '@/components/dashboard/useJson';
 import type { YearValue } from '@/lib/yahooDividends';
 
 type Obj = Record<string, unknown>;
-const COLORS = ['#5b8cff', '#7dffb0', '#ffe066', '#f0245a', '#a935ff', '#94a3b8'];
 const th = 'border border-[#33374a] p-2', row = 'odd:bg-[#222434] hover:bg-[#38295c]';
 const num = (v: unknown) => (typeof v === 'number' ? v.toLocaleString('en-US') : '—');
 const date = (v: unknown) => {
   const net = /\/Date\((\d+)/.exec(String(v))?.[1];
   return net ? new Date(Number(net)).toLocaleDateString('en-GB') : String(v ?? '—').slice(0, 10);
 };
-const pct = (v: unknown) => (typeof v === 'number' ? (v <= 1 ? v * 100 : v) : 0);
-
-export function Holders({ ticker }: { ticker: string }) {
-  const { data, error } = useSource(ticker, 'holders');
-  if (error) return <p>{error}</p>;
-  if (data === undefined) return <p>Đang tải…</p>;
-  const rows = records(data);
-  const major = rows.filter(r => pct(r.percentage) >= 5).map(r => ({ name: String(r.ownerName), value: pct(r.percentage) }));
-  const rest = 100 - major.reduce((s, m) => s + m.value, 0);
-  return (
-    <div className="flex flex-col gap-4 xl:flex-row">
-      <table className="min-w-0 flex-1 self-start text-sm">
-        <thead className="bg-[#262a3b]"><tr>{['Ngày', 'Tên', 'Số lượng cổ phiếu', 'Tỷ lệ sở hữu'].map(h => <th key={h} className={th}>{h}</th>)}</tr></thead>
-        <tbody>{rows.map((r, i) => <tr key={i} className={row}><td className="p-1.5">{date(r.updateDate)}</td><td>{String(r.ownerName ?? '—')}</td><td>{num(r.quantity)}</td><td>{pct(r.percentage).toFixed(2)}%</td></tr>)}</tbody>
-      </table>
-      <figure className="w-full shrink-0 border border-[#33374a] p-2 xl:w-96">
-        <figcaption className="text-sm">Cổ đông lớn</figcaption>
-        <ResponsiveContainer width="100%" height={260}>
-          <PieChart>
-            <Pie data={rest > 0.01 ? [...major, { name: 'Khác', value: rest }] : major} dataKey="value" innerRadius={55} outerRadius={85}>
-              {COLORS.map(c => <Cell key={c} fill={c} />)}
-            </Pie>
-            <Tooltip formatter={v => `${Number(v).toFixed(2)}%`} />
-          </PieChart>
-        </ResponsiveContainer>
-        <ul className="text-xs">{major.map((m, i) => <li key={m.name}><span style={{ color: COLORS[i] }}>■</span> {m.name} ({m.value.toFixed(2)}%)</li>)}</ul>
-      </figure>
-    </div>
-  );
-}
 
 export function Insiders({ ticker }: { ticker: string }) {
   const { data, error } = useSource(ticker, 'insider');

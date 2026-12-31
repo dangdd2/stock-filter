@@ -1,12 +1,13 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { clean, WANTED, type Row } from '@/lib/vietcapFigures';
 
-import { Profile, records, useSource } from './FundamentalExtras';
+import { Profile } from './FundamentalExtras';
 import { label, series, type Data, type Statement } from '@/lib/fundamental';
 import Charts from './FundamentalCharts';
-import { Documents, Events, Holders, Insiders, Leaders } from './FundamentalTabs';
+import Overview from './FundamentalOverview';
+import Holders from './FundamentalHolders';
+import { Documents, Events, Insiders, Leaders } from './FundamentalTabs';
 import { Side, Trading, useBars } from './FundamentalSide';
 
 
@@ -53,11 +54,7 @@ function analyse({ balance, income, cash }: Data) {
     ['Nợ / Vốn chủ', 'lần', debt.map((v, i) => div(v, equity[i], 1))],
     ['Dòng tiền kinh doanh', 'tỷ', ocf],
   ];
-  const chart = q.map((r, i) => ({
-    q: label(r), 'Doanh thu': revenue[i], LNST: profit[i], 'Tổng tài sản': assets[i], 'Nợ phải trả': debt[i],
-    'Dòng tiền KD': ocf[i], 'Biên ròng %': div(profit[i], revenue[i]),
-  })).slice(-8);
-  return { metrics, chart, quarters: q.map(label), profitTtm: profitTtm.at(-1) ?? null };
+  return { metrics, quarters: q.map(label), profitTtm: profitTtm.at(-1) ?? null };
 }
 
 /** Gộp quý thành năm (chỉ năm đủ 4 quý). Số dư lấy quý cuối, tiền đầu kỳ lấy quý 1, còn lại cộng dồn. */
@@ -76,17 +73,6 @@ function annual(s: Statement, snapshot: boolean): Statement {
     return row;
   });
   return { fields: s.fields, rows };
-}
-
-/** P/E, P/B kỳ mới nhất từ Vietcap, BVPS tính từ vốn chủ và số cổ phiếu. */
-function Valuation({ ticker, equity }: { ticker: string; equity: number | null }) {
-  const stats = records(useSource(ticker, 'valuation').data);
-  const profile = useSource(ticker, 'profile').data as Record<string, unknown> | undefined;
-  const order = (r: Record<string, unknown>) => Number(r.year ?? r.yearReport) * 10 + Number(r.quarter ?? r.lengthReport);
-  const last = [...stats].sort((a, b) => order(a) - order(b)).at(-1);
-  const num = (v: unknown) => (typeof v === 'number' ? v : null);
-  const shares = num(profile?.numberOfSharesMktCap);
-  return <p className="font-bold">P/E: {fmt(num(last?.pe))} · P/B: {fmt(num(last?.pb))} · BVPS: {fmt(div(equity, shares, 1e9), 0)} đ</p>;
 }
 
 /** Chấm các tiêu chí tính được từ BCTC; phần cần đánh giá định tính không chấm. */
@@ -145,12 +131,6 @@ function Table({ heads, rows }: { heads: string[]; rows: Metric[] }) {
     </div>
   );
 }
-
-const CHARTS: [string, string[], string?][] = [
-  ['Doanh thu và lợi nhuận (tỷ)', ['Doanh thu', 'LNST'], 'Biên ròng %'],
-  ['Tài sản và nợ (tỷ)', ['Tổng tài sản', 'Nợ phải trả']],
-  ['Dòng tiền kinh doanh (tỷ)', ['Dòng tiền KD']],
-];
 
 export default function FundamentalPanel({ initialTicker = 'BSR' }: { initialTicker?: string }) {
   const [ticker, setTicker] = useState(initialTicker);
@@ -211,31 +191,7 @@ export default function FundamentalPanel({ initialTicker = 'BSR' }: { initialTic
       ) : !view ? (
         <p>{typeof data === 'string' ? data : 'Đang tải báo cáo tài chính…'}</p>
       ) : tab === 'Biểu đồ' ? <Charts data={data as Data} /> : tab === '4M & CANSLIM' ? <Scorecard metrics={view.metrics} /> : tab === 'Chỉ tiêu tài chính' ? <Table heads={view.quarters.slice(-10)} rows={view.metrics.map(([n, u, v]): Metric => [n, u, v.slice(-10)])} /> : tab !== 'Thông tin tài chính' ? statement() : (
-        <>
-          <Valuation ticker={ticker} equity={view.metrics.find(m => m[0] === 'Vốn chủ sở hữu')?.[2].at(-1) ?? null} />
-          <div className="flex flex-col gap-3 xl:flex-row-reverse">
-          <div className="w-full shrink-0 space-y-3 xl:w-80">
-            {CHARTS.map(([title, bars, line]) => (
-              <figure key={title} className="rounded-lg border border-[#33374a] p-2">
-                <figcaption className="text-sm font-bold">{title}</figcaption>
-                <ResponsiveContainer width="100%" height={220}>
-                  <ComposedChart data={view.chart}>
-                    <CartesianGrid strokeOpacity={0.15} />
-                    <XAxis dataKey="q" fontSize={10} />
-                    <YAxis fontSize={10} />
-                    {line && <YAxis yAxisId="pct" orientation="right" fontSize={10} />}
-                    <Tooltip formatter={v => fmt(Number(v))} contentStyle={{ color: '#0f172a' }} />
-                    <Legend />
-                    {bars.map((k, i) => <Bar key={k} dataKey={k} fill={i ? '#34d399' : '#3b82f6'} />)}
-                    {line && <Line yAxisId="pct" dataKey={line} stroke="#facc15" />}
-                  </ComposedChart>
-                </ResponsiveContainer>
-              </figure>
-            ))}
-          </div>
-          <div className="min-w-0 flex-1"><Table heads={view.quarters.slice(-4)} rows={view.metrics.map(([n, u, v]): Metric => [n, u, v.slice(-4)])} /></div>
-          </div>
-        </>
+        <Overview ticker={ticker} data={data as Data} />
       )}
       </div>
       </div>

@@ -18,11 +18,11 @@ async function getJson(url: string) {
 const SOURCES: [string, () => Promise<Series>][] = [
   ['VNDirect', async () => {
     const now = Math.floor(Date.now() / 1000);
-    const j = await getJson(`https://dchart-api.vndirect.com.vn/dchart/history?symbol=VNINDEX&resolution=D&from=${now - 200 * DAY}&to=${now}`);
+    const j = await getJson(`https://dchart-api.vndirect.com.vn/dchart/history?symbol=VNINDEX&resolution=D&from=${now - 400 * DAY}&to=${now}`);
     return toSeries(j.t, j.c);
   }],
   ['Yahoo', async () => {
-    const j = await getJson('https://query1.finance.yahoo.com/v8/finance/chart/%5EVNINDEX.VN?interval=1d&range=6mo');
+    const j = await getJson('https://query1.finance.yahoo.com/v8/finance/chart/%5EVNINDEX.VN?interval=1d&range=2y');
     const r = j.chart?.result?.[0];
     return toSeries(r?.timestamp, r?.indicators?.quote?.[0]?.close);
   }],

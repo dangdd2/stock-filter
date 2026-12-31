@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { FileText } from 'lucide-react';
 import { toEvent, type RawNews } from '@/lib/companyEvents';
+import { dividendTotals, type ChartEvent } from '@/lib/chartEvents';
 import { records, useSource } from './FundamentalExtras';
 
 type Obj = Record<string, unknown>;
@@ -78,13 +79,12 @@ export function Leaders({ ticker }: { ticker: string }) {
   );
 }
 
-type Mark = { kind: string; date: string; title: string; detail: string };
 const dmy = (d: string) => d.slice(0, 10).split('-').reverse().join('-');
 
 function useMarks(ticker: string) {
-  const [state, set] = useState<{ ticker: string; items: Mark[] }>({ ticker: '', items: [] });
+  const [state, set] = useState<{ ticker: string; items: ChartEvent[] }>({ ticker: '', items: [] });
   useEffect(() => {
-    fetch(`/api/chart-events/${ticker}`).then(r => r.json()).then(d => set({ ticker, items: d.items ?? [] })).catch(() => set({ ticker, items: [] }));
+    fetch(`/api/chart-events/${ticker}`).then(r => r.json()).then(d => set({ ticker, items: Array.isArray(d) ? d : [] })).catch(() => set({ ticker, items: [] }));
   }, [ticker]);
   return state.ticker === ticker ? state.items : null;
 }
@@ -116,14 +116,7 @@ export function Events({ ticker }: { ticker: string }) {
   const items = group === SUBTABS[1]
     ? corporate.map(m => ({ date: m.date, text: m.detail || m.title }))
     : records(data).filter(r => re.test(String(r.newsTitle))).map(r => ({ date: String(r.newsDate), text: String(r.newsTitle) }));
-  const cash = new Map<string, number>(), stock = new Map<string, number>();
-  for (const m of corporate) {
-    const text = `${m.title} ${m.detail}`, year = m.date.slice(0, 4);
-    const money = /([\d.]+)\s*(?:đ|đồng)(?!\p{L})/u.exec(m.detail)?.[1];
-    const ratio = /cổ tức.*cổ phiếu/i.test(text) ? /(\d+)\s*:\s*([\d.,]+)/.exec(text) : null;
-    if (money) cash.set(year, (cash.get(year) ?? 0) + Number(money.replaceAll('.', '')));
-    if (ratio) stock.set(year, (Number(ratio[2].replace(',', '.')) / Number(ratio[1])) * 100);
-  }
+  const { cash, stock } = dividendTotals(marks);
   return (
     <div className="flex flex-col gap-4 xl:flex-row">
       <div className="min-w-0 flex-1 border border-[#33374a]">

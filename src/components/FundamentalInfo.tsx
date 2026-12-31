@@ -1,17 +1,18 @@
 'use client';
 import type { StockChartData } from '@/lib/stockApi';
+import { dayOf, type Series } from '@/lib/rrg';
+import { useJson } from '@/components/dashboard/useJson';
 import { records, useSource } from './FundamentalExtras';
 
 type Obj = Record<string, unknown>;
 // Giả định CAPM: lãi suất phi rủi ro và phần bù rủi ro thị trường (%/năm)
 const RISK_FREE = 4, PREMIUM = 12.3;
 const fmt = (v: number | null, d = 0) => (v == null || !Number.isFinite(v) ? null : v.toLocaleString('en-US', { maximumFractionDigits: d }));
-const dayKey = (seconds: number) => Math.floor((seconds + 25200) / 86400);
 
 /** Beta và độ lệch chuẩn lợi suất ngày trong khoảng 1 năm so với VN-Index. */
-function risk(bars: StockChartData[], index?: { t?: number[]; c?: number[] }) {
-  const market = new Map((index?.t ?? []).map((t, i) => [dayKey(t), index!.c![i]]));
-  const own = bars.slice(-253).map(b => ({ c: b.close, m: market.get(dayKey(b.time > 1e12 ? b.time / 1000 : b.time)) }));
+function risk(bars: StockChartData[], index?: Series) {
+  const market = new Map((index ?? []).map(p => [p.day, p.close]));
+  const own = bars.slice(-253).map(b => ({ c: b.close, m: market.get(dayOf(b.time > 1e12 ? b.time / 1000 : b.time)) }));
   const pairs = own.slice(1).flatMap((p, i) => (p.m && own[i].m ? [[p.c / own[i].c - 1, p.m / own[i].m! - 1]] : []));
   if (pairs.length < 60) return { beta: null, vol: null };
   const mean = (k: 0 | 1) => pairs.reduce((s, p) => s + p[k], 0) / pairs.length;
@@ -22,11 +23,11 @@ function risk(bars: StockChartData[], index?: { t?: number[]; c?: number[] }) {
   return { beta: varM ? cov / varM : null, vol: Math.sqrt(varS / (pairs.length - 1)) * 100 };
 }
 
-export default function Info({ ticker, bars, eps, equity }: { ticker: string; bars: StockChartData[]; eps: number | null; equity: number | null }) {
+export default function Info({ ticker, bars, eps, profit, equity }: { ticker: string; bars: StockChartData[]; eps: number | null; profit: number | null; equity: number | null }) {
   const profile = useSource(ticker, 'profile').data as Obj | undefined;
   const company = records(useSource(ticker, 'company').data)[0];
   const stats = records(useSource(ticker, 'valuation').data);
-  const index = useSource(ticker, 'market').data as { t?: number[]; c?: number[] } | undefined;
+  const index = useJson<{ series?: Series }>('/api/index-history').data?.series;
   const order = (r: Obj) => Number(r.year ?? r.yearReport) * 10 + Number(r.quarter ?? r.lengthReport);
   const latest = [...stats].sort((a, b) => order(a) - order(b)).at(-1);
 
@@ -65,7 +66,7 @@ export default function Info({ ticker, bars, eps, equity }: { ticker: string; ba
     ['Cấp ngành ICB', level ? String(level) : null],
     ['Số lượng cổ phiếu', fmt(shares)],
     ['FreeFloat', unit(fmt(float != null && float <= 1 ? float * 100 : float, 2), '%')],
-    ['EPS điều chỉnh', fmt(eps)],
+    ['EPS điều chỉnh', fmt(eps ?? (profit != null && shares ? (profit * 1e9) / shares : null))],
     ['BVPS điều chỉnh', fmt(number('bvps') ?? (equity != null && shares ? (equity * 1e9) / shares : null))],
     ['Beta', fmt(beta, 2)],
     ['Mức độ biến động', unit(fmt(vol, 2), '%')],

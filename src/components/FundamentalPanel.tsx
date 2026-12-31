@@ -24,7 +24,8 @@ function analyse({ balance, income, cash }: Data) {
   const q = income.rows;
   const revenue = series(income, WANTED.revenue, q), profit = series(income, WANTED.profit, q);
   const gross = series(income, [/^lợi nhuận gộp|^lãi gộp/], q);
-  const eps = series(income, WANTED.eps, q, 1);
+  // nguồn ghi 0 khi không công bố EPS (thường gặp ở ngân hàng)
+  const eps = series(income, WANTED.eps, q, 1).map(v => v || null);
   const assets = series(balance, [/^tổng (cộng )?tài sản/], q);
   const debt = series(balance, [/^nợ phải trả/], q);
   const equity = series(balance, [/^vốn chủ sở hữu/], q);
@@ -56,7 +57,7 @@ function analyse({ balance, income, cash }: Data) {
     q: label(r), 'Doanh thu': revenue[i], LNST: profit[i], 'Tổng tài sản': assets[i], 'Nợ phải trả': debt[i],
     'Dòng tiền KD': ocf[i], 'Biên ròng %': div(profit[i], revenue[i]),
   })).slice(-8);
-  return { metrics, chart, quarters: q.map(label) };
+  return { metrics, chart, quarters: q.map(label), profitTtm: profitTtm.at(-1) ?? null };
 }
 
 /** Gộp quý thành năm (chỉ năm đủ 4 quý). Số dư lấy quý cuối, tiền đầu kỳ lấy quý 1, còn lại cộng dồn. */
@@ -193,7 +194,7 @@ export default function FundamentalPanel({ initialTicker = 'BSR' }: { initialTic
         {view && <span className="ml-auto pr-3 font-bold text-[#3fbf6f]">BCTC Mới - {view.quarters.at(-1)?.replace('/', ' ')} ✓</span>}
       </div>
       <div className="flex flex-col gap-4 lg:flex-row">
-      {top === 'Thông tin chung' && <Side ticker={ticker} bars={bars} eps={view?.metrics.find(m => m[0] === 'EPS 4 quý')?.[2].at(-1) ?? null} equity={view?.metrics.find(m => m[0] === 'Vốn chủ sở hữu')?.[2].at(-1) ?? null} />}
+      {top === 'Thông tin chung' && <Side ticker={ticker} bars={bars} eps={view?.metrics.find(m => m[0] === 'EPS 4 quý')?.[2].at(-1) ?? null} profit={view?.profitTtm ?? null} equity={view?.metrics.find(m => m[0] === 'Vốn chủ sở hữu')?.[2].at(-1) ?? null} />}
       <div className="min-w-0 flex-1 space-y-2">
       <div className="flex flex-wrap gap-px">{MENU[top].map(t => <button key={t} onClick={() => setSub(t)} className={`bg-[#262a3b] px-5 py-2 text-sm font-bold ${sub === t ? 'text-[#a935ff]' : ''}`}>{t}</button>)}</div>
       {tab === 'Nước ngoài' || tab === 'Tự doanh' ? <Trading key={`${ticker}${tab}`} ticker={ticker} tab={tab === 'Nước ngoài' ? 'foreign' : 'prop'} bars={bars} /> : tab === 'Sự kiện' ? <Events ticker={ticker} /> : tab === 'Cổ đông' ? <Holders ticker={ticker} /> : tab === 'Thông tin giao dịch' ? <Insiders ticker={ticker} /> : tab === 'BCTC gốc' ? <Documents ticker={ticker} /> : tab === 'Hồ sơ' ? <div className="flex flex-col gap-4 xl:flex-row"><div className="min-w-0 flex-1"><Profile ticker={ticker} /></div><Leaders ticker={ticker} /></div> : tab === 'So sánh' ? (

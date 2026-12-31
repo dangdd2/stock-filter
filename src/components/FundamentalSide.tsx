@@ -25,7 +25,7 @@ export function useBars(ticker: string) {
 }
 const msOf = (b: StockChartData) => (b.time > 1e12 ? b.time : b.time * 1000);
 
-export function Side({ ticker, bars, eps, equity }: { ticker: string; bars: StockChartData[]; eps: number | null; equity: number | null }) {
+export function Side({ ticker, bars, eps, profit, equity }: { ticker: string; bars: StockChartData[]; eps: number | null; profit: number | null; equity: number | null }) {
   const box = useRef<HTMLDivElement>(null);
   const [range, setRange] = useState<keyof typeof RANGES>('1m');
   const p = useSource(ticker, 'profile').data as Obj | undefined;
@@ -74,7 +74,7 @@ export function Side({ ticker, bars, eps, equity }: { ticker: string; bars: Stoc
       </div>
       <div ref={box} className="h-72" />
       <div className="flex justify-between">{(Object.keys(RANGES) as (keyof typeof RANGES)[]).map(r => <button key={r} onClick={() => setRange(r)} className={`rounded px-4 py-1.5 text-sm font-bold ${r === range ? 'bg-[#a935ff]' : ''}`}>{r}</button>)}</div>
-      <Info ticker={ticker} bars={bars} eps={eps} equity={equity} />
+      <Info ticker={ticker} bars={bars} eps={eps} profit={profit} equity={equity} />
     </aside>
   );
 }

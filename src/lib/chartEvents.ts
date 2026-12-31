@@ -94,3 +94,18 @@ export function visibleEvents(list: ChartEvent[], off: MarkKind[], all: boolean)
   }
   return [...on.filter(e => MARKS[e.kind].top), ...quarters.values(), ...corporate(on.filter(e => e.kind === 'dividend' || e.kind === 'extra'))];
 }
+
+/** Cổ tức theo năm công bố: tiền (đồng/CP) và cổ phiếu (%). Các công bố lặp lại của một đợt chỉ tính một lần. */
+export function dividendTotals(list: ChartEvent[]) {
+  const cash = new Map<string, number>(), stock = new Map<string, number>();
+  const num = (s: string) => Number(s.replace(',', '.'));
+  for (const e of visibleEvents(list, [], false)) {
+    if (e.kind !== 'dividend') continue;
+    const year = e.date.slice(0, 4);
+    const money = /([\d.]+) đồng\/CP/.exec(e.detail)?.[1];
+    const rate = /tỷ lệ (\d+(?:[.,]\d+)?)(?::(\d+(?:[.,]\d+)?)|%)/.exec(e.detail);
+    if (money) cash.set(year, (cash.get(year) ?? 0) + Number(money.replaceAll('.', '')));
+    if (rate) stock.set(year, (stock.get(year) ?? 0) + (rate[2] ? (num(rate[2]) / num(rate[1])) * 100 : num(rate[1])));
+  }
+  return { cash, stock };
+}

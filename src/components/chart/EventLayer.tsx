@@ -66,6 +66,16 @@ export default function EventLayer({ api, events, links, ticker }: { ticker: str
     return () => cancelAnimationFrame(frame);
   }, [api, events]);
 
+  // bấm ra ngoài hoặc Esc thì đóng
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent) => { if (!(e.target as Element).closest('[data-event]')) setOpen(''); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(''); };
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', esc); };
+  }, [open]);
+
   const active = marks.find(m => m.key === open);
   const width = api.current?.chart.timeScale().width() ?? 0;
 
@@ -76,14 +86,14 @@ export default function EventLayer({ api, events, links, ticker }: { ticker: str
     <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden">
       {marks.map(m => (
         <button key={m.key} aria-label={`${m.events.length} sự kiện ngày ${vnDate(m.events[0].date)}`}
-          onMouseEnter={() => setOpen(m.key)} onFocus={() => setOpen(m.key)} onClick={() => setOpen(m.key)}
+          data-event aria-expanded={open === m.key} onClick={() => setOpen(o => (o === m.key ? '' : m.key))}
           className="pointer-events-auto absolute grid place-content-center rounded-full border border-white/30 text-[10px] font-bold text-white"
           style={{ left: m.x - SIZE / 2, top: m.y - SIZE / 2, width: SIZE, height: SIZE, background: m.color }}>
           {m.letter}
         </button>
       ))}
       {active && (
-        <div onMouseLeave={() => setOpen('')}
+        <div data-event
           className="pointer-events-auto absolute max-h-64 w-72 overflow-y-auto rounded-lg border border-slate-600 bg-slate-800 p-3 text-xs shadow-2xl"
           style={{
             left: active.x + 310 > width ? Math.max(4, active.x - 298) : active.x + SIZE / 2,

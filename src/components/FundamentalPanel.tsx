@@ -151,8 +151,8 @@ const CHARTS: [string, string[], string?][] = [
   ['Dòng tiền kinh doanh (tỷ)', ['Dòng tiền KD']],
 ];
 
-export default function FundamentalPanel() {
-  const [ticker, setTicker] = useState('BSR');
+export default function FundamentalPanel({ initialTicker = 'BSR' }: { initialTicker?: string }) {
+  const [ticker, setTicker] = useState(initialTicker);
   const [peers, setPeers] = useState('PLX, OIL, GAS, PVS');
   const [top, setTop] = useState<keyof typeof MENU>('Thông tin chung');
   const [sub, setSub] = useState('Thông tin tài chính');

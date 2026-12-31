@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { Bell, Info, NotebookPen, Sparkles, Star } from 'lucide-react';
+import { Bell, ChartColumn, Info, NotebookPen, Pencil, Sparkles, Star } from 'lucide-react';
 import { useAiAnalysis } from '@/hooks/useAiAnalysis';
 import VolumeByPrice from '@/components/chart/VolumeByPrice';
 import WatchlistTab from '@/components/chart/WatchlistTab';
@@ -87,9 +87,9 @@ function SupplyDemand({ ticks }: { ticks: Tick[] }) {
   );
 }
 
-interface Props { symbol: string; data: StockIndicatorResult[]; wl: UseWatchlistsReturn; onOpen: (t: string) => void; onInfo: (v: { symbol: string; name: string; board: string }) => void }
+interface Props { symbol: string; data: StockIndicatorResult[]; wl: UseWatchlistsReturn; onOpen: (t: string) => void; onInfo: (v: { symbol: string; name: string; board: string }) => void; onFundamental: (t: string) => void }
 
-export default function SidePanel({ symbol, data, wl, onOpen, onInfo }: Props) {
+export default function SidePanel({ symbol, data, wl, onOpen, onInfo, onFundamental }: Props) {
   const ai = useAiAnalysis();
   const [rail, setRail] = useState<(typeof RAIL)[number][0]>('Thông tin');
   const [tab, setTab] = useState<(typeof TABS)[number]>('Thông tin');
@@ -135,7 +135,11 @@ export default function SidePanel({ symbol, data, wl, onOpen, onInfo }: Props) {
         {rail !== 'Watchlist' && <div className="flex justify-between gap-2">
           <div className="min-w-0">
             <p className="truncate text-lg font-bold">{q?.name || symbol}</p>
-            <p className="font-bold text-violet-400">{board ? `${board}: ` : ''}{symbol}</p>
+            <div className="flex items-center gap-3 font-bold text-violet-400">
+              <span>{board ? `${board}: ` : ''}{symbol}</span>
+              <button onClick={() => setRail('Ghi chú')} title={`Ghi chú ${symbol}`} aria-label={`Ghi chú ${symbol}`} className="text-slate-400 hover:text-violet-400"><Pencil size={17} /></button>
+              <button onClick={() => onFundamental(symbol)} title={`Phân tích cơ bản ${symbol}`} aria-label={`Phân tích cơ bản ${symbol}`} className="text-slate-400 hover:text-violet-400"><ChartColumn size={18} /></button>
+            </div>
           </div>
           <p className="shrink-0 text-right text-lg font-bold tabular-nums" style={{ color: tone(pct) }}>{px(price)}<span className="block text-xs">{diff > 0 ? '+' : ''}{num(price >= 1000 ? diff / 1000 : diff)} ({num(pct)}%)</span></p>
         </div>}

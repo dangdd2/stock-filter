@@ -60,7 +60,7 @@ const item = (on = false) => `flex w-full items-center gap-2 whitespace-nowrap r
 const pop = 'absolute z-30 max-h-72 min-w-44 overflow-y-auto rounded-lg border border-slate-700 bg-slate-800 p-1 shadow-xl';
 const Sep = () => <span className="mx-0.5 h-5 w-px bg-slate-700" />;
 
-export default function ProChart({ data, wl, initialSymbol }: { data: StockIndicatorResult[]; wl: UseWatchlistsReturn; initialSymbol?: string }) {
+export default function ProChart({ data, wl, initialSymbol, onFundamental }: { data: StockIndicatorResult[]; wl: UseWatchlistsReturn; initialSymbol?: string; onFundamental: (t: string) => void }) {
   const [tabs, setTabs] = useState<string[]>(() => {
     const saved = load('prochart:tabs', [wl.activeWatchlist?.tickers[0] ?? 'VCB']);
     return initialSymbol && !saved.includes(initialSymbol) ? [...saved, initialSymbol] : saved;
@@ -235,6 +235,34 @@ export default function ProChart({ data, wl, initialSymbol }: { data: StockIndic
     api.current = { chart, main, list };
     return () => { api.current = null; chart.remove(); };
   }, [bars, symbol, frame, type, inds, grid, compare, log, percent, range, cfg, theme, volSymbol, volSrc]);
+
+  // Kéo nền lên/xuống: thư viện chỉ cho dời giá khi tắt tự co giãn, nên tắt ngay lúc nhấn chuột.
+  // Chỉ bấm hoặc kéo ngang thì bật lại, để giá vẫn tự co giãn như cũ. Nút "tự động" đưa về mặc định.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    let y = 0, moved = false, restore = false;
+    const move = (e: PointerEvent) => { if (Math.abs(e.clientY - y) > 8) moved = true; };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      if (restore && !moved) api.current?.chart.priceScale('right').applyOptions({ autoScale: true });
+    };
+    const down = (e: PointerEvent) => {
+      const a = api.current, r = el.getBoundingClientRect();
+      // chỉ khung giá, không tính thang giá bên phải và các khung chỉ báo bên dưới
+      if (!a || e.button !== 0 || e.clientX - r.left > a.chart.timeScale().width() || e.clientY - r.top > a.chart.panes()[0].getHeight()) return;
+      const scale = a.chart.priceScale('right');
+      y = e.clientY; moved = false; restore = scale.options().autoScale;
+      scale.applyOptions({ autoScale: false });
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    };
+    el.addEventListener('pointerdown', down, true);
+    return () => { el.removeEventListener('pointerdown', down, true); up(); };
+  }, []);
 
   useEffect(() => {
     const tick = () => setNow(new Date().toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }));
@@ -490,7 +518,7 @@ export default function ProChart({ data, wl, initialSymbol }: { data: StockIndic
         </div>
 
         <div className="flex flex-wrap items-center gap-2 border-t-4 border-[var(--chart-line)] px-2 py-1.5 [&_button]:text-sm">
-          {RANGES.map(([label, n]) => <button key={label} onClick={() => { set({ frame: 'D' }); setRange(n); }} className={btn(frame === 'D' && range === n)}>{label}</button>)}
+          {RANGES.map(([label, n]) => <button key={label} onClick={() => { set({ frame: 'D' }); setRange(n); api.current?.chart.priceScale('right').applyOptions({ autoScale: true }); }} className={btn(frame === 'D' && range === n)}>{label}</button>)}
           <span className="ml-auto text-xs tabular-nums text-slate-400">{now} (UTC+7)</span>
           <button onClick={() => { setPercent(v => !v); setLog(false); }} className={btn(percent || !!compare)}>%</button>
           <button onClick={() => { setLog(v => !v); setPercent(false); }} className={btn(log && !compare)}>log</button>
@@ -507,7 +535,7 @@ export default function ProChart({ data, wl, initialSymbol }: { data: StockIndic
       {picking && <IndicatorDialog active={inds} onClose={() => setPicking(false)} onClear={() => set({ inds: [] })}
         onToggle={id => set({ inds: inds.includes(id) ? inds.filter(x => x !== id) : [...inds, id] })} />}
 
-      <SidePanel symbol={symbol} data={data} wl={wl} onOpen={swap} onInfo={setCorp} />
+      <SidePanel symbol={symbol} data={data} wl={wl} onOpen={swap} onInfo={setCorp} onFundamental={onFundamental} />
     </div>
   );
 }

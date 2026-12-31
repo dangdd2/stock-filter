@@ -7,7 +7,7 @@ import type { IndConfig, LineConfig } from './IndicatorLegend';
 import { linesOf, type Smooth } from './compute';
 
 const VOLUME = [{ name: 'Nến tăng', color: '#089981' }, { name: 'Nến giảm', color: '#f23645' }];
-const PERIODS = [['', 'Giây', 59], ['', 'Phút', 59], ['', 'Giờ', 24], ['D', 'Ngày', 366], ['W', 'Tuần', 52], ['M', 'Tháng', 12]] as const;
+const PERIODS = [['s', 'Giây', 59], ['m', 'Phút', 59], ['h', 'Giờ', 24], ['D', 'Ngày', 366], ['W', 'Tuần', 52], ['M', 'Tháng', 12]] as const;
 const box = 'rounded border border-slate-600 bg-slate-900 px-2 py-1 disabled:opacity-40';
 const STYLES = ['Liền', 'Chấm', 'Gạch'];
 const field = 'w-32 rounded border border-slate-600 bg-slate-900 px-2 py-1';
@@ -72,18 +72,21 @@ export default function IndicatorSettings({ id, config, onChange, onClose }: Pro
               const setMin = (n: number) => onChange({ ...config, minPeriod: { ...config.minPeriod, [k]: Math.min(n, max) } });
               const setMax = (n: number) => onChange({ ...config, maxPeriod: { ...config.maxPeriod, [k]: Math.max(n, min) } });
               return (
-                <div key={label} className="flex items-center gap-2 py-2">
-                  <label className="flex w-20 items-center gap-2"><input type="checkbox" disabled={!k} checked={!!k && !config.noFrames?.includes(k)} onChange={e => onChange({ ...config, noFrames: e.target.checked ? config.noFrames?.filter(x => x !== k) : [...(config.noFrames ?? []), k] })} />{label}</label>
-                  <input type="number" aria-label={`${label} từ`} disabled={!k} min={1} max={max} value={min} onChange={e => setMin(Math.max(1, Number(e.target.value) || 1))} className={`${box} w-16`} />
-                  <div className="flex min-w-0 flex-1 flex-col">
-                    <input type="range" aria-label={`${label} nhỏ nhất`} disabled={!k} min={1} max={top} value={min} onChange={e => setMin(Number(e.target.value))} className="h-3 accent-[#2962ff] disabled:opacity-40" />
-                    <input type="range" aria-label={`${label} lớn nhất`} disabled={!k} min={1} max={top} value={max} onChange={e => setMax(Number(e.target.value))} className="h-3 accent-[#2962ff] disabled:opacity-40" />
+                <div key={k} className="flex items-center gap-3 py-2">
+                  <label className="flex w-20 shrink-0 items-center gap-2"><input type="checkbox" checked={!config.noFrames?.includes(k)} onChange={e => onChange({ ...config, noFrames: e.target.checked ? config.noFrames?.filter(x => x !== k) : [...(config.noFrames ?? []), k] })} className="h-5 w-5 accent-[#4a5af7]" />{label}</label>
+                  <input type="number" aria-label={`${label} từ`} min={1} max={max} value={min} onChange={e => setMin(Math.max(1, Number(e.target.value) || 1))} className={`${box} w-20`} />
+                  <div className="relative h-4 min-w-0 flex-1">
+                    <div className="absolute inset-x-2 top-1/2 h-2 -translate-y-1/2 rounded bg-slate-700">
+                      <div className="absolute inset-y-0 bg-[#4a5af7]" style={{ left: `${(min - 1) / (top - 1) * 100}%`, right: `${(top - max) / (top - 1) * 100}%` }} />
+                    </div>
+                    {/* hai thanh chồng lên nhau, chỉ núm nhận chuột; núm dưới nổi lên khi ở nửa phải để không bị kẹt */}
+                    <input type="range" aria-label={`${label} nhỏ nhất`} min={1} max={top} value={min} onChange={e => setMin(Number(e.target.value))} className={`dual-range ${min > top / 2 ? 'z-10' : ''}`} />
+                    <input type="range" aria-label={`${label} lớn nhất`} min={1} max={top} value={max} onChange={e => setMax(Number(e.target.value))} className="dual-range" />
                   </div>
-                  <input type="number" aria-label={`${label} đến`} disabled={!k} min={min} max={top} value={max} onChange={e => setMax(Math.min(top, Number(e.target.value) || top))} className={`${box} w-16`} />
+                  <input type="number" aria-label={`${label} đến`} min={min} max={top} value={max} onChange={e => setMax(Math.min(top, Number(e.target.value) || top))} className={`${box} w-20`} />
                 </div>
               );
             })}
-            <p className="text-xs text-slate-400">Giây, phút, giờ bị khoá vì biểu đồ chỉ có dữ liệu ngày, tuần, tháng.</p>
           </> : tab === 'inputs' ? <>
             {id === 'vol' && <>
               <label className="flex items-center gap-2 py-2"><input type="radio" name="vol-src" checked={!other} onChange={() => { setOther(false); onChange({ ...config, symbol: undefined }); }} />Mã giao dịch biểu đồ chính</label>
@@ -167,8 +170,8 @@ export default function IndicatorSettings({ id, config, onChange, onClose }: Pro
             <option value="save">Lưu làm mặc định của tôi</option>
             <option value="mine">Áp dụng mặc định của tôi</option>
           </select>
-          <button onClick={() => { onChange(before); onClose(); }} className="ml-auto rounded border border-slate-600 px-4 py-1.5">Huỷ</button>
-          <button onClick={onClose} className="rounded bg-[#2962ff] px-5 py-1.5 font-bold text-white">OK</button>
+          <button onClick={() => { onChange(before); onClose(); }} className="ml-auto rounded-md border border-[#4a5af7] px-4 py-1.5 text-[#6d7bff]">Hủy bỏ</button>
+          <button onClick={onClose} className="rounded-md bg-[#4a5af7] px-5 py-1.5 font-bold text-white">Ok</button>
         </div>
       </div>
     </div>

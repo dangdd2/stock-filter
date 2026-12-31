@@ -144,6 +144,8 @@ export default function Home() {
     clear: () => { clearAlerts(); sd.setSmartAlerts([]); },
   };
   const [chartTicker, setChartTicker] = useState<string | null>(null); // pop-up biểu đồ từ ô tìm kiếm
+  const [fundTicker, setFundTicker] = useState<string>(); // mã mở sang từ chi tiết cổ phiếu
+  const openFundamental = (t: string) => { setFundTicker(t); setChartTicker(null); changeTab('fundamental'); window.scrollTo(0, 0); };
   const needsMaster = MASTER_TABS.includes(activeTab);
   // Giờ 'Cập nhật' phải là của dữ liệu đang hiển thị (cả rổ hay watchlist), không phải của lần tải khác
   const viewUpdated = needsMaster && sd.masterData.length > 0 ? (sd.masterUpdated ?? sd.lastUpdated) : sd.lastUpdated;
@@ -164,8 +166,8 @@ export default function Home() {
 
         {activeTab === 'ranking' && <RankingBoard data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} lastUpdated={viewUpdated} focus={rankFocus} />}
         {activeTab === 'macro' && <MacroBoard />}
-        {activeTab === 'fundamental' && <FundamentalPanel />}
-        {activeTab === 'chart' && !chartTicker && <ProChart data={allData} wl={wl} />}
+        {activeTab === 'fundamental' && <FundamentalPanel key={fundTicker} initialTicker={fundTicker} />}
+        {activeTab === 'chart' && !chartTicker && <ProChart data={allData} wl={wl} onFundamental={openFundamental} />}
         {activeTab === 'gold' && <GoldBoard />}
         {activeTab === 'events' && <CompanyEventsPanel />}
         {activeTab === 'opportunity' && <OpportunityPanel key={oppFocus?.nonce ?? 0} initialQuery={oppFocus?.ticker} data={allData} onTickerClick={onWatchlistTickerClick} />}
@@ -212,7 +214,7 @@ export default function Home() {
             <button onClick={() => setChartTicker(null)} aria-label="Đóng" className="rounded-lg p-1 text-slate-400 hover:bg-slate-700"><X size={18} /></button>
           </div>
           <div className="min-h-0 flex-1 overflow-auto rounded-b-xl bg-[var(--chart-page)] p-1">
-            <ProChart key={chartTicker} data={allData} wl={wl} initialSymbol={chartTicker} />
+            <ProChart key={chartTicker} data={allData} wl={wl} initialSymbol={chartTicker} onFundamental={openFundamental} />
           </div>
         </div>
       )}

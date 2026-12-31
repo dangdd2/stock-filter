@@ -242,8 +242,14 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
     const el = box.current;
     if (!el) return;
     let y = 0, moved = false, restore = false;
-    const move = (e: PointerEvent) => { if (Math.abs(e.clientY - y) > 8) moved = true; };
+    let x = 0;
+    const move = (e: PointerEvent) => {
+      if (Math.abs(e.clientY - y) > 8) moved = true;
+      // chỉ đổi thành bàn tay khi thật sự đang kéo
+      if (Math.hypot(e.clientX - x, e.clientY - y) > 3) el.classList.add('panning');
+    };
     const up = () => {
+      el.classList.remove('panning');
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
@@ -254,7 +260,7 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
       // chỉ khung giá, không tính thang giá bên phải và các khung chỉ báo bên dưới
       if (!a || e.button !== 0 || e.clientX - r.left > a.chart.timeScale().width() || e.clientY - r.top > a.chart.panes()[0].getHeight()) return;
       const scale = a.chart.priceScale('right');
-      y = e.clientY; moved = false; restore = scale.options().autoScale;
+      x = e.clientX; y = e.clientY; moved = false; restore = scale.options().autoScale;
       scale.applyOptions({ autoScale: false });
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);

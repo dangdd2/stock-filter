@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from 'react';
-import { X } from 'lucide-react';
+import { Spline, X } from 'lucide-react';
+import ColorPicker from './ColorPicker';
 import { SOURCES, STUDIES, TUNES, type Source } from './indicators';
 import type { IndConfig, LineConfig } from './IndicatorLegend';
 import { linesOf, type Smooth } from './compute';
@@ -9,7 +10,8 @@ import { linesOf, type Smooth } from './compute';
 const VOLUME = [{ name: 'Nến tăng', color: '#089981' }, { name: 'Nến giảm', color: '#f23645' }];
 const PERIODS = [['s', 'Giây', 59], ['m', 'Phút', 59], ['h', 'Giờ', 24], ['D', 'Ngày', 366], ['W', 'Tuần', 52], ['M', 'Tháng', 12]] as const;
 const box = 'rounded border border-slate-600 bg-slate-900 px-2 py-1 disabled:opacity-40';
-const STYLES = ['Liền', 'Chấm', 'Gạch'];
+const check = 'flex items-center gap-2 py-2';
+const tick = 'h-5 w-5 accent-[#4a5af7]';
 const field = 'w-32 rounded border border-slate-600 bg-slate-900 px-2 py-1';
 
 interface Props { id: string; config: IndConfig; onChange: (c: IndConfig) => void; onClose: () => void }
@@ -128,29 +130,25 @@ export default function IndicatorSettings({ id, config, onChange, onClose }: Pro
           </> : <>{id === 'vol' ? <VolumeStyle config={config} onChange={onChange} setLine={setLine} /> : shown.map(line => {
             const i = line.i;
             const c = config.lines?.[i] ?? {};
-            const bar = !!line.bar, dots = !!line.dots, volume = id === 'vol' && i < 2;
+            const bar = !!line.bar, dots = !!line.dots;
             return (
               <div key={line.name} className="flex items-center gap-2 py-2">
                 <label className="flex min-w-0 flex-1 items-center gap-2">
-                  {!volume && <input type="checkbox" checked={!c.off} onChange={e => setLine(i, { off: !e.target.checked })} />}
-                  <span className="truncate">{line.name}</span>
+                  <input type="checkbox" checked={!c.off} onChange={e => setLine(i, { off: !e.target.checked })} className="h-5 w-5 accent-[#4a5af7]" />
+                  <span className="truncate">{lines.length - (config.smoothed ? 1 : 0) === 1 && i === 0 ? 'Biểu đồ' : line.name}</span>
                 </label>
-                {!bar && <input type="color" aria-label={`Màu ${line.name}`} value={c.color ?? line.color ?? '#38bdf8'} onChange={e => setLine(i, { color: e.target.value })} className="h-7 w-10 bg-transparent" />}
-                {!volume && !bar && !dots && <>
-                  <select aria-label={`Kiểu vẽ ${line.name}`} value={c.plot ?? 'line'} onChange={e => setLine(i, { plot: e.target.value as 'line' })} className="rounded border border-slate-600 bg-slate-900 px-1 py-1">
+                {!bar && <ColorPicker label={line.name} color={c.color ?? line.color ?? '#38bdf8'} onColor={color => setLine(i, { color })}
+                  {...(!dots && { width: c.width ?? 1, onWidth: w => setLine(i, { width: w }), style: c.style ?? 0, onStyle: v => setLine(i, { style: v }) })} />}
+                {!bar && !dots && <span title="Kiểu vẽ" className="relative grid h-[38px] w-[38px] place-items-center rounded-md border border-slate-600 focus-within:border-[#4a5af7]">
+                  <Spline size={18} />
+                  <select aria-label={`Kiểu vẽ ${line.name}`} value={c.plot ?? 'line'} onChange={e => setLine(i, { plot: e.target.value as 'line' })} className="absolute inset-0 cursor-pointer opacity-0">
                     <option value="line">Đường</option><option value="step">Bậc thang</option><option value="dots">Chấm tròn</option>
                   </select>
-                  <select aria-label={`Độ dày ${line.name}`} value={c.width ?? 1} onChange={e => setLine(i, { width: Number(e.target.value) as 1 })} className="rounded border border-slate-600 bg-slate-900 px-1 py-1">
-                    {[1, 2, 3, 4].map(w => <option key={w} value={w}>{w}px</option>)}
-                  </select>
-                  <select aria-label={`Nét ${line.name}`} value={c.style ?? 0} onChange={e => setLine(i, { style: Number(e.target.value) })} className="rounded border border-slate-600 bg-slate-900 px-1 py-1">
-                    {STYLES.map((s, k) => <option key={s} value={k}>{s}</option>)}
-                  </select>
-                </>}
+                </span>}
               </div>
             );
           })}
-            {id !== 'vol' && smoothable && <label className={row}>Smoothed MA<input type="checkbox" checked={!!config.smoothed} onChange={e => onChange({ ...config, smoothed: e.target.checked })} /></label>}
+            {id !== 'vol' && smoothable && <label className={check}><input type="checkbox" checked={!!config.smoothed} onChange={e => onChange({ ...config, smoothed: e.target.checked })} className={tick} />Smoothed MA</label>}
             <p className="mt-2 border-t border-slate-700 pt-3 text-xs text-slate-400">Đầu ra</p>
             <label className={row}>Độ chính xác
               <select value={config.precision ?? ''} onChange={e => onChange({ ...config, precision: e.target.value === '' ? undefined : Number(e.target.value) })} className={field}>
@@ -158,7 +156,7 @@ export default function IndicatorSettings({ id, config, onChange, onClose }: Pro
               </select>
             </label>
             {([['axisLabel', 'Nhãn trên thang giá'], ['statusValues', 'Giá trị trong dòng trạng thái']] as const).map(([k, l]) => (
-              <label key={k} className={row}>{l}<input type="checkbox" checked={config[k] !== false} onChange={e => onChange({ ...config, [k]: e.target.checked })} /></label>
+              <label key={k} className={check}><input type="checkbox" checked={config[k] !== false} onChange={e => onChange({ ...config, [k]: e.target.checked })} className={tick} />{l}</label>
             ))}
           </>}
         </div>
@@ -180,22 +178,18 @@ export default function IndicatorSettings({ id, config, onChange, onClose }: Pro
 
 function VolumeStyle({ config, onChange, setLine }: { config: IndConfig; onChange: (c: IndConfig) => void; setLine: (i: number, l: LineConfig) => void }) {
   const row = 'flex items-center gap-2 py-2';
-  const color = (i: number, name: string, def: string, off = false) => (
-    <input type="color" aria-label={`Màu ${name}`} disabled={off} value={config.lines?.[i]?.color ?? def} onChange={e => setLine(i, { color: e.target.value })} className="h-7 w-10 bg-transparent disabled:opacity-40" />
+  // màu cột không có độ mờ riêng vì đã có "Độ đậm"
+  const color = (i: number, name: string, def: string) => (
+    <ColorPicker label={name} opacity={false} color={config.lines?.[i]?.color ?? def} onColor={c => setLine(i, { color: c })} />
   );
   const ma = (i: number, name: string, def: string, on: boolean, toggle: (v: boolean) => void) => {
     const c = config.lines?.[i] ?? {};
     return (
       <div className={row}>
         <label className="flex flex-1 items-center gap-2"><input type="checkbox" checked={on} onChange={e => toggle(e.target.checked)} />{name}</label>
-        {color(i, name, def, !on)}
-        <select aria-label={`Độ dày ${name}`} disabled={!on} value={c.width ?? 1} onChange={e => setLine(i, { width: Number(e.target.value) as 1 })} className={box}>
-          {[1, 2, 3, 4].map(w => <option key={w} value={w}>{w}px</option>)}
-        </select>
-        <select aria-label={`Nét ${name}`} disabled={!on} value={c.style ?? 0} onChange={e => setLine(i, { style: Number(e.target.value) })} className={box}>
-          {STYLES.map((s, k) => <option key={s} value={k}>{s}</option>)}
-        </select>
-        <select aria-label={`Kiểu vẽ ${name}`} disabled={!on} value={c.plot ?? 'line'} onChange={e => setLine(i, { plot: e.target.value as 'line' })} className={box}>
+        <ColorPicker label={name} disabled={!on} color={c.color ?? def} onColor={color => setLine(i, { color })}
+          width={c.width ?? 1} onWidth={w => setLine(i, { width: w })} style={c.style ?? 0} onStyle={v => setLine(i, { style: v })} />
+        <select aria-label={`Kiểu vẽ ${name}`} disabled={!on} value={c.plot ?? 'line'} onChange={e => setLine(i, { plot: e.target.value as 'line' })} className={`${box} py-2`}>
           <option value="line">Đường</option><option value="step">Bậc thang</option><option value="dots">Chấm tròn</option>
         </select>
       </div>

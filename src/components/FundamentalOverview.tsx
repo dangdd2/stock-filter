@@ -4,6 +4,7 @@ import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, T
 import { records, useSource } from './FundamentalExtras';
 import { series, type Data } from '@/lib/fundamental';
 import { WANTED } from '@/lib/vietcapFigures';
+import ChartTip from './ChartTip';
 
 type N = number | null;
 type Obj = Record<string, unknown>;
@@ -20,7 +21,7 @@ function build({ balance, income }: Data, stats: Obj[], shares: N) {
   const equity = bs(/^vốn chủ sở hữu/);
   const assets = bs(/^tổng (cộng )?tài sản/);
   const revenue = is(...WANTED.revenue);
-  const profit = is(/^lợi nhuận sau thuế thu nhập doanh nghiệp/, /^(lãi\/\(lỗ\) thuần|lợi nhuận( thuần)?) sau thuế/, ...WANTED.profit);
+  const profit = is(...WANTED.profit, /sau thuế thu nhập doanh nghiệp/);
   // nguồn ghi 0 khi không công bố EPS
   const eps = series(income, WANTED.eps, q, 1).map(v => v || null);
   const loans = [bs(/^vay.*ngắn hạn/), bs(/^vay.*dài hạn/)];
@@ -45,7 +46,7 @@ function build({ balance, income }: Data, stats: Obj[], shares: N) {
       ['Doanh thu hoạt động tài chính (Q)', 'tỷ VNĐ', is(/^doanh thu (từ )?hoạt động tài chính/)],
       ['Lợi nhuận khác (Q)', 'tỷ VNĐ', is(/^(lợi nhuận|lãi(\/\(?lỗ\)?)?)( thuần)? khác/, /^(thu nhập|kết quả) khác/)],
       ['Tổng lợi nhuận kế toán trước thuế (Q)', 'tỷ VNĐ', is(/^tổng (lợi nhuận|lãi).*trước thuế/, /(lợi nhuận|lãi).*trước thuế/)],
-      ['Lợi nhuận sau thuế thu nhập doanh nghiệp (Q)', 'tỷ VNĐ', profit],
+      ['Lợi nhuận sau thuế của công ty mẹ (Q)', 'tỷ VNĐ', profit],
     ]],
     ['Chỉ số tài chính', [
       ['EPS (Q)', 'VNĐ', eps],
@@ -116,7 +117,7 @@ export default function Overview({ ticker, data }: { ticker: string; data: Data 
                 <XAxis dataKey="q" fontSize={11} angle={-40} textAnchor="end" height={48} padding={{ left: 12, right: 12 }} />
                 <YAxis yAxisId="l" fontSize={11} width={56} tickFormatter={v => show(v)} />
                 {c.right && <YAxis yAxisId="r" orientation="right" fontSize={11} width={36} />}
-                <Tooltip formatter={v => show(v)} contentStyle={{ color: '#0f172a' }} />
+                <Tooltip content={<ChartTip />} wrapperStyle={{ zIndex: 20 }} />
                 <Legend itemSorter={null} verticalAlign="top" wrapperStyle={{ fontSize: 11 }} />
                 {c.bars.map(([k, color]) => <Bar key={k} yAxisId="l" dataKey={k} fill={color} maxBarSize={22} />)}
                 {c.lines.map(([k, color]) => <Line key={k} yAxisId={c.right ? 'r' : 'l'} dataKey={k} stroke={color} strokeWidth={2} dot={{ r: 3, fill: color }} />)}

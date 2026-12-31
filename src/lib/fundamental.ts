@@ -14,3 +14,21 @@ export function series(s: Statement, patterns: RegExp[], quarters: Row[], scale 
   });
 }
 
+
+/** Gộp quý thành năm (chỉ năm đủ 4 quý). Số dư lấy quý cuối, tiền đầu kỳ lấy quý 1, còn lại cộng dồn. */
+export function annual(s: Statement, snapshot: boolean): Statement {
+  const years = Map.groupBy(s.rows, r => Number(r.yearReport));
+  const rows = [...years].filter(([, q]) => q.length === 4).map(([year, q]) => {
+    const row: Row = { yearReport: year, lengthReport: 5 };
+    for (const f of s.fields) {
+      const values = q.map(r => r[f.field]);
+      if (!values.every(v => typeof v === 'number')) continue;
+      const name = clean(f.titleVi);
+      row[f.field] = /đầu (kỳ|năm)/.test(name) ? values[0]
+        : snapshot || /cuối (kỳ|năm)/.test(name) ? values[3]
+        : (values as number[]).reduce((a, b) => a + b, 0);
+    }
+    return row;
+  });
+  return { fields: s.fields, rows };
+}

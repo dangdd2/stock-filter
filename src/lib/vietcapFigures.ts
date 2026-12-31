@@ -7,7 +7,7 @@ const HEADERS = {
   Referer: 'https://trading.vietcap.com.vn/',
 };
 
-export type Field = { field: string; titleVi?: string; fullTitleVi?: string };
+export type Field = { field: string; titleVi?: string; fullTitleVi?: string; level?: number };
 export type Row = Record<string, unknown> & { yearReport?: number; lengthReport?: number };
 
 // Xếp theo ưu tiên: doanh nghiệp thường, ngân hàng, chứng khoán, bảo hiểm
@@ -17,7 +17,7 @@ export const WANTED = {
   eps: [/lãi cơ bản trên cổ phiếu|\beps\b/],
 };
 
-export const clean = (s?: string) => (s ?? '').normalize('NFC').toLowerCase().replace(/^[\s\d.ivx\-–]+(?=\p{L})(?<=[.\-–\s])/u, '').trim();
+export const clean = (s?: string) => (s ?? '').normalize('NFC').toLowerCase().replace(/^\s*[a-e]\.\s*/, '').replace(/^[\s\d.ivx\-–]+(?=\p{L})(?<=[.\-–\s])/u, '').trim();
 const vi = (n: number, d = 0) => n.toLocaleString('vi-VN', { maximumFractionDigits: d });
 
 /** "2/2026" → "BCTC Q2/2026: DT: … tỷ, LNST: … tỷ (±% cùng kỳ), EPS: … đ". */

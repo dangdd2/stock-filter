@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ChartColumn, ChartLine, FileText, Layers, RotateCw } from 'lucide-react';
 import { label, series, type Data } from '@/lib/fundamental';
+import ChartTip from './ChartTip';
 
 type N = number | null;
 type S = { name: string; values: N[]; type?: 'line'; right?: boolean; stack?: string };
@@ -86,7 +87,7 @@ function Card({ title, list, quarters }: { title: string; list: S[]; quarters: s
             <XAxis dataKey="q" fontSize={10} angle={-60} textAnchor="end" height={48} />
             <YAxis yAxisId="l" fontSize={10} />
             {list.some(s => s.right) && <YAxis yAxisId="r" orientation="right" fontSize={10} />}
-            <Tooltip formatter={show} contentStyle={{ color: '#0f172a' }} />
+            <Tooltip content={<ChartTip />} wrapperStyle={{ zIndex: 20 }} />
             <Legend verticalAlign="top" wrapperStyle={{ fontSize: 10 }} />
             {list.map((s, i) => {
               const axis = s.right ? 'r' : 'l', color = COLORS[i % COLORS.length];

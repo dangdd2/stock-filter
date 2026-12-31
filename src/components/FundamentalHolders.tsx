@@ -1,6 +1,7 @@
 'use client';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { records, useSource } from './FundamentalExtras';
+import ChartTip from './ChartTip';
 
 const COLORS = ['#4a93ff', '#7dffb0', '#ffdd60', '#ff6b7a', '#5ad8ff', '#0fbf8c', '#ff8c42'];
 const th = 'sticky top-0 border border-[#33374a] bg-[#262a3b] p-2 text-left';
@@ -27,7 +28,7 @@ function Donut({ title, slices }: { title: string; slices: Slice[] }) {
             <Pie data={slices} dataKey="value" innerRadius={48} outerRadius={80} startAngle={90} endAngle={-270} stroke="none">
               {slices.map(s => <Cell key={s.name} fill={s.color} />)}
             </Pie>
-            <Tooltip formatter={v => show(Number(v))} contentStyle={{ color: '#0f172a' }} />
+            <Tooltip content={<ChartTip unit="%" />} wrapperStyle={{ zIndex: 20 }} />
           </PieChart>
         </ResponsiveContainer>
         <ul className="mx-auto mt-2 w-fit space-y-1.5 text-xs">

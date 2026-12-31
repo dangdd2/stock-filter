@@ -1,12 +1,14 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { clean, WANTED, type Row } from '@/lib/vietcapFigures';
+import { WANTED } from '@/lib/vietcapFigures';
 
 import { Profile } from './FundamentalExtras';
-import { label, series, type Data, type Statement } from '@/lib/fundamental';
+import { label, series, type Data } from '@/lib/fundamental';
 import Charts from './FundamentalCharts';
 import Overview from './FundamentalOverview';
 import Holders from './FundamentalHolders';
+import Statement, { type Kind } from './FundamentalStatement';
+import Ratios from './FundamentalRatios';
 import { Documents, Events, Insiders, Leaders } from './FundamentalTabs';
 import { Side, Trading, useBars } from './FundamentalSide';
 
@@ -18,6 +20,7 @@ const MENU = {
   'Tài chính doanh nghiệp': ['Bảng cân đối kế toán', 'Kết quả kinh doanh', 'Lưu chuyển tiền tệ', 'Chỉ tiêu tài chính'],
   '4M & CANSLIM': [], 'Biểu đồ': [], 'So sánh': [], 'BCTC gốc': [],
 };
+const KINDS: Record<string, Kind> = { 'Bảng cân đối kế toán': 'balance', 'Kết quả kinh doanh': 'income', 'Lưu chuyển tiền tệ': 'cash' };
 const fmt = (v: number | null, d = 1) => (v == null ? '—' : v.toLocaleString('vi-VN', { maximumFractionDigits: d }));
 const div = (a: number | null, b: number | null, k = 100) => (a == null || !b ? null : (a / b) * k);
 
@@ -55,24 +58,6 @@ function analyse({ balance, income, cash }: Data) {
     ['Dòng tiền kinh doanh', 'tỷ', ocf],
   ];
   return { metrics, quarters: q.map(label), profitTtm: profitTtm.at(-1) ?? null };
-}
-
-/** Gộp quý thành năm (chỉ năm đủ 4 quý). Số dư lấy quý cuối, tiền đầu kỳ lấy quý 1, còn lại cộng dồn. */
-function annual(s: Statement, snapshot: boolean): Statement {
-  const years = Map.groupBy(s.rows, r => Number(r.yearReport));
-  const rows = [...years].filter(([, q]) => q.length === 4).map(([year, q]) => {
-    const row: Row = { yearReport: year, lengthReport: 5 };
-    for (const f of s.fields) {
-      const values = q.map(r => r[f.field]);
-      if (!values.every(v => typeof v === 'number')) continue;
-      const name = clean(f.titleVi);
-      row[f.field] = /đầu (kỳ|năm)/.test(name) ? values[0]
-        : snapshot || /cuối (kỳ|năm)/.test(name) ? values[3]
-        : (values as number[]).reduce((a, b) => a + b, 0);
-    }
-    return row;
-  });
-  return { fields: s.fields, rows };
 }
 
 /** Chấm các tiêu chí tính được từ BCTC; phần cần đánh giá định tính không chấm. */
@@ -139,30 +124,12 @@ export default function FundamentalPanel({ initialTicker = 'BSR' }: { initialTic
   const [sub, setSub] = useState('Thông tin tài chính');
   const tab: string = MENU[top].length ? sub : top;
   const bars = useBars(ticker);
-  const [yearly, setYearly] = useState(false);
   const compare = tab === 'So sánh'
     ? [...new Set([ticker, ...peers.toUpperCase().split(/[\s,]+/).filter(t => /^[A-Z0-9]{3,10}$/.test(t))])].slice(0, 6)
     : [ticker];
   const all = useFundamentals(compare);
   const data = all[ticker];
   const view = typeof data === 'object' ? analyse(data) : null;
-
-  const statement = () => {
-    const d = data as Data;
-    const s = tab === 'Bảng cân đối kế toán' ? d.balance : tab === 'Kết quả kinh doanh' ? d.income : d.cash;
-    const shown = (yearly ? annual(s, tab === 'Bảng cân đối kế toán') : s).rows.slice(-8);
-    const head = (r: Row) => (yearly ? String(r.yearReport) : label(r));
-    const rows = s.fields.map((f): Metric => {
-      const perShare = /cổ phiếu.*\(|\beps\b|lãi (cơ bản|suy giảm)/.test(clean(f.titleVi));
-      return [f.titleVi ?? f.field, perShare ? 'đ' : 'tỷ', shown.map(r => (typeof r[f.field] === 'number' ? (r[f.field] as number) / (perShare ? 1 : 1e9) : null))];
-    }).filter(([, , v]) => v.some(Boolean));
-    return (
-      <>
-        <select value={yearly ? 'y' : 'q'} onChange={e => setYearly(e.target.value === 'y')} aria-label="Kỳ báo cáo" className="rounded border border-[#33374a] bg-[#262a3b] px-2 py-1"><option value="q">Quý</option><option value="y">Năm</option></select>
-        <Table heads={shown.map(head)} rows={rows} />
-      </>
-    );
-  };
 
   return (
     <section className="space-y-2 bg-[#1a1b29] p-2 text-slate-100">
@@ -190,7 +157,7 @@ export default function FundamentalPanel({ initialTicker = 'BSR' }: { initialTic
         </>
       ) : !view ? (
         <p>{typeof data === 'string' ? data : 'Đang tải báo cáo tài chính…'}</p>
-      ) : tab === 'Biểu đồ' ? <Charts data={data as Data} /> : tab === '4M & CANSLIM' ? <Scorecard metrics={view.metrics} /> : tab === 'Chỉ tiêu tài chính' ? <Table heads={view.quarters.slice(-10)} rows={view.metrics.map(([n, u, v]): Metric => [n, u, v.slice(-10)])} /> : tab !== 'Thông tin tài chính' ? statement() : (
+      ) : tab === 'Biểu đồ' ? <Charts data={data as Data} /> : tab === '4M & CANSLIM' ? <Scorecard metrics={view.metrics} /> : tab === 'Chỉ tiêu tài chính' ? <Ratios ticker={ticker} data={data as Data} bars={bars} /> : tab !== 'Thông tin tài chính' ? <Statement key={ticker} statement={(data as Data)[KINDS[tab]]} kind={KINDS[tab]} /> : (
         <Overview ticker={ticker} data={data as Data} />
       )}
       </div>

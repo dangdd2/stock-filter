@@ -266,8 +266,29 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
       window.addEventListener('pointerup', up);
       window.addEventListener('pointercancel', up);
     };
+    // lăn chuột trên thang giá: lăn xuống thu nhỏ, lăn lên phóng to theo chiều dọc
+    const wheel = (e: WheelEvent) => {
+      const a = api.current, r = el.getBoundingClientRect();
+      if (!a || !e.deltaY || e.clientX - r.left <= a.chart.timeScale().width()) return;
+      // tìm khung (giá hoặc chỉ báo) đang nằm dưới con trỏ
+      const pane = a.chart.panes().findIndex(p => {
+        const box = p.getHTMLElement()?.getBoundingClientRect();
+        return box && e.clientY >= box.top && e.clientY <= box.bottom;
+      });
+      if (pane < 0) return;
+      const scale = a.chart.priceScale('right', pane), range = scale.getVisibleRange();
+      if (!range) return;
+      e.preventDefault(); e.stopPropagation(); // không cuộn trang, không thu phóng trục thời gian
+      // thang log: đọc ra giá nhưng ghi vào phải đổi sang đơn vị log của thư viện (log10 + 4)
+      const log = scale.options().mode === PriceScaleMode.Logarithmic;
+      const from = log ? Math.log10(range.from + 1e-4) + 4 : range.from, to = log ? Math.log10(range.to + 1e-4) + 4 : range.to;
+      const step = Math.max(-200, Math.min(200, e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY));
+      const mid = (from + to) / 2, half = (to - from) / 2 * Math.exp(step * 0.0012);
+      scale.setVisibleRange({ from: mid - half, to: mid + half });
+    };
     el.addEventListener('pointerdown', down, true);
-    return () => { el.removeEventListener('pointerdown', down, true); up(); };
+    el.addEventListener('wheel', wheel, { capture: true, passive: false });
+    return () => { el.removeEventListener('pointerdown', down, true); el.removeEventListener('wheel', wheel, true); up(); };
   }, []);
 
   useEffect(() => {

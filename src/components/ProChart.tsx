@@ -188,7 +188,10 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
       }
     }
     let pane = 1;
-    for (const id of inds) {
+    // Đường vẽ sau nằm trên. MA/EMA (nhất là đường đã đổi định dạng) vẽ sau cùng để không bị đường
+    // trùng giá trị che mất, ví dụ MA 20 với đường giữa Bollinger. Chỉ báo có khung riêng giữ nguyên thứ tự.
+    const rank = (id: string) => (STUDIES[id]?.pane ? 0 : cfg[id]?.lines ? 2 : /^(ma|ema)\d+$/.test(id) ? 1 : 0);
+    for (const id of [...inds].sort((a, b) => rank(a) - rank(b))) {
       const study = STUDIES[id];
       const tune = TUNES[id], c = cfg[id];
       if (id === 'vol' || c?.hidden || !shownIn(c, frame)) continue;

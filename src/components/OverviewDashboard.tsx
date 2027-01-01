@@ -80,7 +80,7 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
         ) : (
           // key: đổi tab thì cuộn lại từ đầu
           <div key={area} className="thin-scroll min-h-0 flex-1 space-y-3 overflow-y-auto pr-1.5">
-            {area === 'world' ? <WorldPanel /> : <MacroBoard compact />}
+            {area === 'world' ? <WorldPanel /> : area === 'events' ? <EventsTab /> : <MacroBoard compact />}
           </div>
         )}
       </div>

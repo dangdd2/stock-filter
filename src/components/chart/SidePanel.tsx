@@ -5,6 +5,7 @@ import { Bell, ChartColumn, Info, NotebookPen, Pencil, Sparkles, Star } from 'lu
 import { useAiAnalysis } from '@/hooks/useAiAnalysis';
 import VolumeByPrice from '@/components/chart/VolumeByPrice';
 import WatchlistTab from '@/components/chart/WatchlistTab';
+import InvestorFlows from '@/components/chart/InvestorFlows';
 import { tone } from '@/lib/treemap';
 import type { UseWatchlistsReturn } from '@/hooks/useWatchlists';
 import type { StockIndicatorResult } from '@/types';
@@ -167,13 +168,10 @@ export default function SidePanel({ symbol, data, wl, onOpen, onInfo, onFundamen
               <p className="flex justify-between text-[11px] text-slate-500"><span>{clock(bars[0].t).slice(0, 5)}</span><span>{clock(bars[bars.length - 1].t).slice(0, 5)}</span></p>
             </> : <Empty text={wait} />}
             <div className="my-2 grid grid-cols-2 gap-1">
-              {([['all', 'Tổng quan'], ['foreign', 'Nước ngoài']] as const).map(([id, l]) => <button key={id} onClick={() => setSub(id)} className={`rounded py-1.5 text-xs font-bold ${sub === id ? 'bg-slate-700 text-violet-300' : 'bg-slate-900/50'}`}>{l}</button>)}
+              {([['all', 'Tổng quan'], ['foreign', 'NN & TD']] as const).map(([id, l]) => <button key={id} onClick={() => setSub(id)} className={`rounded py-1.5 text-xs font-bold ${sub === id ? 'bg-slate-700 text-violet-300' : 'bg-slate-900/50'}`}>{l}</button>)}
             </div>
-            {!q ? <Empty text={wait} /> : sub === 'foreign' ? <>
-              <Row k="NN mua">{num(q.foreignBuy, 0)} CP</Row>
-              <Row k="NN bán">{num(q.foreignSell, 0)} CP</Row>
-              <Row k="Mua ròng"><span style={{ color: tone(q.foreignBuy - q.foreignSell) }}>{num(q.foreignBuy - q.foreignSell, 0)} CP</span></Row>
-            </> : <>
+            {sub === 'foreign' ? <InvestorFlows key={symbol} symbol={symbol} live={q ? { buy: q.foreignBuy, sell: q.foreignSell } : null} />
+              : !q ? <Empty text={wait} /> : <>
               <h3 className="mt-1 font-bold">Giao dịch</h3>
               <Row k="Trần - Sàn - TC"><span className="text-fuchsia-400">{px(q.ceiling)}</span> - <span className="text-cyan-400">{px(q.floor)}</span> - <span className="text-amber-400">{px(q.ref)}</span></Row>
               <Row k="Mở - Cao - Thấp">{[q.open, q.high, q.low].map((v, i) => <span key={i} style={{ color: color(v) }}>{i ? ' - ' : ''}{px(v)}</span>)}</Row>

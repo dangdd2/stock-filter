@@ -56,9 +56,10 @@ export default function WatchlistView({
           </div>
         </div>
         {wl.activeWatchlist && (wl.activeWatchlistId === MASTER_ID ? (
+          <><button onClick={wl.openManageModal} className="flex items-center gap-1 px-2.5 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-md text-xs transition-colors"><Settings2 size={12}/> Manage</button>
           <button onClick={wl.syncMasterWatchlist} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 border border-emerald-500/20 rounded-md text-xs transition-colors">
             <RefreshCcw size={12}/> Sync
-          </button>
+          </button></>
         ) : (
           <div className="flex items-center gap-2">
             <button onClick={wl.openManageModal} className="flex items-center gap-1 px-2.5 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-md text-xs transition-colors"><Settings2 size={12}/> Manage</button>

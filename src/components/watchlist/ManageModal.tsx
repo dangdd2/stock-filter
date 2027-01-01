@@ -25,25 +25,24 @@ export default function ManageModal({ show, manageWatchlists, setManageWatchlist
           <button onClick={saveManageModal} className="text-slate-400 hover:text-slate-200 transition-colors"><X size={18}/></button>
         </div>
         <div className="px-5 py-3 overflow-y-auto flex-1">
-          <p className="text-xs text-slate-500 mb-3">Drag to reorder · Double-click name to rename · ★ always pinned at top</p>
+          <p className="text-xs text-slate-500 mb-3">Drag to reorder · Double-click name to rename · ★ All Tickers cũng kéo được</p>
           <ul className="space-y-1">
             {manageWatchlists.map((w, idx) => {
               const isMaster = w.id === MASTER_ID;
               const isRenaming = renamingId === w.id;
               const nonMasterCount = manageWatchlists.filter(x => x.id !== MASTER_ID).length;
               return (
-                <li key={w.id} draggable={!isMaster}
-                  onDragStart={() => !isMaster && handleModalDragStart(idx)}
-                  onDragOver={e => !isMaster && handleModalDragOver(e, idx)}
-                  onDrop={() => !isMaster && handleModalDrop(idx)}
+                <li key={w.id} draggable
+                  onDragStart={() => handleModalDragStart(idx)}
+                  onDragOver={e => handleModalDragOver(e, idx)}
+                  onDrop={() => handleModalDrop(idx)}
                   onDragEnd={handleModalDragEnd}
                   className={`flex items-center gap-3 px-3 py-2 rounded-lg border transition-colors select-none ${
-                    isMaster ? 'border-slate-700/30 bg-slate-900/20 opacity-60 cursor-default'
-                    : dragOverIndex===idx&&dragIndex!==idx ? 'border-blue-500 bg-blue-500/10 cursor-grab'
+                    dragOverIndex===idx&&dragIndex!==idx ? 'border-blue-500 bg-blue-500/10 cursor-grab'
                     : dragIndex===idx ? 'border-slate-600 bg-slate-700/40 opacity-50 cursor-grabbing'
                     : 'border-slate-700/50 bg-slate-900/40 hover:bg-slate-700/30 cursor-grab'
                   }`}>
-                  <GripVertical size={14} className={`shrink-0 ${isMaster?'text-slate-700':'text-slate-500'}`}/>
+                  <GripVertical size={14} className="shrink-0 text-slate-500"/>
                   {isRenaming ? (
                     <input autoFocus type="text" value={renamingValue} onChange={e=>setRenamingValue(e.target.value)}
                       onBlur={commitRename} onKeyDown={e=>{if(e.key==='Enter')commitRename();if(e.key==='Escape')setRenamingId(null);}}

@@ -9,7 +9,7 @@ import { BrushIcon, ClosedLockIcon, CrossIcon, DrawLockIcon, EyeIcon, EyeOffIcon
 import SidePanel from '@/components/chart/SidePanel';
 import { LINE_TOOLS, MEASURE_TOOLS, SHAPE_TOOLS, TEXT_TOOLS } from '@/components/chart/moreShapes';
 import DrawingLayer, { type Api, type Drawing, type Tool } from '@/components/chart/DrawingLayer';
-import { STUDIES, TUNES, group, heikin, type Bar, type Frame } from '@/components/chart/indicators';
+import { STUDIES, TUNES, group, heikin, isHourly, type Bar, type Frame } from '@/components/chart/indicators';
 import { useFeed } from '@/lib/feed';
 import { align, linesOf, shownIn } from '@/components/chart/compute';
 import EventLayer from '@/components/chart/EventLayer';
@@ -44,6 +44,10 @@ const CANVAS = {
 };
 const DEFAULTS = { frame: 'D' as Frame, type: 'candle' as keyof typeof TYPES, inds: TEMPLATES[0][1], grid: true, watermark: false };
 
+const FRAMES: [string, [Frame, string][]][] = [
+  ['GIỜ', [['1H', '1 giờ'], ['2H', '2 giờ'], ['3H', '3 giờ']]],
+  ['NGÀY', [['D', '1 ngày'], ['W', '1 tuần'], ['M', '1 tháng']]],
+];
 const price = (v: number) => (Math.abs(v) >= 1000 ? v / 1000 : v).toFixed(2);
 const short = (v: number, d?: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(d ?? 3)} M` : v >= 1e3 ? `${(v / 1e3).toFixed(d ?? 1)} K` : v.toFixed(d ?? 0));
 const load = <T,>(key: string, def: T): T => {
@@ -70,7 +74,7 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
   const [layout, setLayout] = useState(() => ({ ...DEFAULTS, ...load<Partial<typeof DEFAULTS>>('prochart:layout', {}) }));
   const [mine, setMine] = useState<Ind[] | null>(() => load('prochart:template', null));
   const [saved, setSaved] = useState(false);
-  const [bars, setBars] = useState<{ symbol: string; list: Bar[]; error?: boolean; source?: string }>({ symbol: '', list: [] });
+  const [bars, setBars] = useState<{ symbol: string; list: Bar[]; hourly?: boolean; error?: boolean; source?: string }>({ symbol: '', list: [] });
   const [compare, setCompare] = useState<{ symbol: string; list: Bar[] } | null>(null);
   const [percent, setPercent] = useState(false);
   const [log, setLog] = useState(false);
@@ -99,6 +103,9 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
   const area = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   const { frame, type, inds, grid, watermark } = layout;
+  const hourly = isHourly(frame);
+  const span = hourly ? '1h' : '5y';
+  const ready = bars.symbol === symbol && !!bars.hourly === hourly;
   const theme = useSyncExternalStore(subscribeTheme, getTheme, getServerTheme);
   // ẩn/hiện, tham số và màu của từng chỉ báo
   const [cfg, setCfg] = useState<Record<string, IndConfig>>(() => load('prochart:ind-config', {}));
@@ -112,26 +119,26 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
   useEffect(() => {
     if (!volSymbol) return;
     let alive = true;
-    fetch(`/api/chart/${volSymbol}?range=5y&source=${feed}`).then(r => (r.ok ? r.json() : Promise.reject()))
+    fetch(`/api/chart/${volSymbol}?range=${span}&source=${feed}`).then(r => (r.ok ? r.json() : Promise.reject()))
       .then((list: Bar[]) => { if (alive) setVolSrc({ symbol: volSymbol, list }); })
       .catch(() => { if (alive) setVolSrc({ symbol: volSymbol, list: [] }); });
     return () => { alive = false; };
-  }, [volSymbol, feed]);
+  }, [volSymbol, feed, span]);
   const set = (p: Partial<typeof DEFAULTS>) => { setLayout(l => ({ ...l, ...p })); setSaved(false); };
 
   useEffect(() => { save('prochart:tabs', tabs); }, [tabs]);
   useEffect(() => { save('prochart:draw', drawings); }, [drawings]);
   useEffect(() => {
     let alive = true;
-    fetch(`/api/chart/${symbol}?range=5y&source=${feed}`)
+    fetch(`/api/chart/${symbol}?range=${span}&source=${feed}`)
       .then(async r => {
         if (!r.ok) throw r.status;
         const list: Bar[] = await r.json();
-        if (alive) setBars({ symbol, list, source: r.headers.get('X-Source') ?? '' });
+        if (alive) setBars({ symbol, list, hourly, source: r.headers.get('X-Source') ?? '' });
       })
-      .catch(() => { if (alive) setBars({ symbol, list: [], error: true }); });
+      .catch(() => { if (alive) setBars({ symbol, list: [], hourly, error: true }); });
     return () => { alive = false; };
-  }, [symbol, feed]);
+  }, [symbol, feed, span, hourly]);
 
   useEffect(() => { save('prochart:events-off', off); }, [off]);
   useEffect(() => {
@@ -145,7 +152,7 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
   const marked = useMemo(() => (events.symbol === symbol ? visibleEvents(events.list, off, allNews) : []), [events, symbol, off, allNews]);
 
   useEffect(() => {
-    if (!box.current || bars.symbol !== symbol || !bars.list.length) return;
+    if (!box.current || !ready || !bars.list.length) return;
     const raw = group(bars.list, frame);
     const list = type === 'heikin' ? heikin(raw) : raw;
     const paint = CANVAS[theme], lines = grid ? paint.grid : 'transparent';
@@ -154,7 +161,7 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
       layout: { background: { color: paint.background }, textColor: paint.text, fontSize: 13 },
       grid: { vertLines: { color: lines }, horzLines: { color: lines } },
       rightPriceScale: { borderColor: paint.border, mode: percent || compare ? PriceScaleMode.Percentage : log ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal },
-      timeScale: { borderColor: paint.border },
+      timeScale: { borderColor: paint.border, timeVisible: hourly },
     });
     const at = (b: Bar) => b.time as UTCTimestamp;
     const up = '#089981', downColor = '#f23645';
@@ -238,11 +245,12 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
     // thang % chỉ áp cho khung giá, các khung chỉ báo giữ giá trị gốc
     for (let i = 1; i < pane; i++) chart.priceScale('right', i).applyOptions({ mode: PriceScaleMode.Normal });
     if (range && frame === 'D') chart.timeScale().setVisibleLogicalRange({ from: list.length - range, to: list.length + 3 });
+    else if (hourly) chart.timeScale().setVisibleLogicalRange({ from: list.length - 150, to: list.length + 3 });
     else chart.timeScale().fitContent();
     chart.subscribeCrosshairMove(p => setHover(raw.find(b => b.time === p.time) ?? null));
     api.current = { chart, main, list };
     return () => { api.current = null; chart.remove(); };
-  }, [bars, symbol, frame, type, inds, grid, compare, log, percent, range, cfg, theme, volSymbol, volSrc]);
+  }, [bars, symbol, frame, type, inds, grid, compare, log, percent, range, cfg, theme, volSymbol, volSrc, ready, hourly]);
 
   // Kéo nền lên/xuống: thư viện chỉ cho dời giá khi tắt tự co giãn, nên tắt ngay lúc nhấn chuột.
   // Chỉ bấm hoặc kéo ngang thì bật lại, để giá vẫn tự co giãn như cũ. Nút "tự động" đưa về mặc định.
@@ -343,7 +351,7 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
   };
   const addCompare = (t: string) => {
     setMenu('');
-    fetch(`/api/chart/${t}?range=5y&source=${feed}`).then(r => (r.ok ? r.json() : Promise.reject()))
+    fetch(`/api/chart/${t}?range=${span}&source=${feed}`).then(r => (r.ok ? r.json() : Promise.reject()))
       .then((list: Bar[]) => setCompare({ symbol: t, list }))
       .catch(() => setCompare(null));
   };
@@ -351,13 +359,13 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
   useEffect(() => {
     if (!compared) return;
     let alive = true;
-    fetch(`/api/chart/${compared}?range=5y&source=${feed}`).then(r => (r.ok ? r.json() : Promise.reject()))
+    fetch(`/api/chart/${compared}?range=${span}&source=${feed}`).then(r => (r.ok ? r.json() : Promise.reject()))
       .then((list: Bar[]) => { if (alive) setCompare({ symbol: compared, list }); })
       .catch(() => {});
     return () => { alive = false; };
     // chỉ chạy khi đổi nguồn; lúc thêm mã so sánh đã tải ở addCompare
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [feed]);
+  }, [feed, span]);
   /** Ảnh chụp gồm cả lớp hình vẽ. */
   const screenshot = () => {
     const chart = api.current?.chart, svg = area.current?.querySelector<SVGSVGElement>('svg.drawing-layer');
@@ -379,20 +387,20 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(copy.outerHTML)}`;
   };
 
-  const own = bars.symbol === symbol ? bars.list : [];
+  const own = ready ? bars.list : [];
   const all = group(own, frame);
   const shown = hover ?? all.at(-1);
   const before = shown && all[all.findIndex(b => b.time === shown.time) - 1];
   const change = shown && before ? shown.close - before.close : 0;
   const at = shown ? all.findIndex(b => b.time === shown.time) : -1;
   const volBars = useMemo(() => {
-    const raw = group(bars.symbol === symbol ? bars.list : [], frame);
+    const raw = group(ready ? bars.list : [], frame);
     return volSymbol ? align(raw, volSrc.symbol === volSymbol ? volSrc.list : []) : raw;
-  }, [bars, symbol, frame, volSymbol, volSrc]);
+  }, [bars, ready, frame, volSymbol, volSrc]);
   const computed = useMemo(() => {
-    const raw = group(bars.symbol === symbol ? bars.list : [], frame);
+    const raw = group(ready ? bars.list : [], frame);
     return Object.fromEntries(inds.filter(k => STUDIES[k]).map(k => [k, linesOf(k, k === 'vol' ? volBars : raw, cfg[k])]));
-  }, [bars, symbol, frame, inds, cfg, volBars]);
+  }, [bars, ready, frame, inds, cfg, volBars]);
   const company = corp.symbol === symbol ? corp : null;
   const toggle = (id: string) => setMenu(m => (m === id ? '' : id));
   const symbolForm = (submit: (t: string) => void, label: string) => (
@@ -440,7 +448,10 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
             : symbolForm(addCompare, 'So sánh với'), !!compare)}
           <Sep />
           {drop('frame', <b>{frame}</b>, 'Khung thời gian', <div className={`${pop} left-0 top-full mt-1`}>
-            {([['D', 'Ngày'], ['W', 'Tuần'], ['M', 'Tháng']] as const).map(([v, l]) => <button key={v} className={item(frame === v)} onClick={() => { set({ frame: v }); setMenu(''); }}>{l}</button>)}
+            {FRAMES.map(([title, list]) => <Fragment key={title}>
+              <p className="px-2 py-1 text-xs text-slate-400">{title}</p>
+              {list.map(([v, l]) => <button key={v} className={item(frame === v)} onClick={() => { set({ frame: v }); setMenu(''); }}>{l}</button>)}
+            </Fragment>)}
           </div>)}
           {drop('type', <><Spline size={15} />{TYPES[type]}</>, 'Kiểu biểu đồ', <div className={`${pop} left-0 top-full mt-1`}>
             {(Object.keys(TYPES) as (keyof typeof TYPES)[]).map(k => <button key={k} className={item(type === k)} onClick={() => { set({ type: k }); setMenu(''); }}>{TYPES[k]}</button>)}
@@ -530,7 +541,7 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
           <div ref={area} className="relative min-w-0 flex-1">
             <div className="pointer-events-none absolute left-3 top-2 z-10 space-y-0.5 text-sm text-slate-200">
               <p className="flex flex-wrap items-center gap-x-2 text-base">
-                <span>{company?.name || symbol}{company?.board && ` - ${company.board}`} · 1{frame}</span>
+                <span>{company?.name || symbol}{company?.board && ` - ${company.board}`} · {hourly ? frame : `1${frame}`}</span>
                 {shown && <span className="text-sm tabular-nums" style={{ color: change >= 0 ? '#089981' : '#f23645' }}>
                   O{price(shown.open)} H{price(shown.high)} L{price(shown.low)} C{price(shown.close)} {change >= 0 ? '+' : ''}{(change / (shown.close >= 1000 ? 1000 : 1)).toFixed(2)} ({before ? (change / before.close * 100).toFixed(2) : '0.00'}%)
                 </span>}
@@ -562,7 +573,7 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
               {compare && <p className="text-xs text-slate-300">so với {compare.symbol}</p>}
             </div>
             {watermark && <p className="pointer-events-none absolute inset-0 z-[1] grid place-content-center text-7xl font-black text-slate-100/5">{symbol}</p>}
-            {!own.length && <p className="absolute inset-0 grid place-content-center text-sm text-slate-400">{bars.symbol === symbol && bars.error ? `Không tải được biểu đồ ${symbol}.` : 'Đang tải biểu đồ...'}</p>}
+            {!own.length && <p className="absolute inset-0 grid place-content-center text-sm text-slate-400">{ready && bars.error ? `Không tải được biểu đồ ${symbol}.` : 'Đang tải biểu đồ...'}</p>}
             <div ref={box} className="pan-chart absolute inset-0" />
             {!!own.length && <DrawingLayer key={symbol} api={api} tool={tool} drawings={lines} emoji={emoji} magnet={magnet} locked={locked} hidden={hidden}
               onAdd={d => { write([...lines, d]); setRedo([]); }} onRemove={remove} onWrite={write} onDone={() => { if (!keep) setTool('cursor'); }} />}
@@ -572,7 +583,7 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
 
         <div className="flex flex-wrap items-center gap-2 border-t-4 border-[var(--chart-line)] px-2 py-1.5 [&_button]:text-sm">
           {RANGES.map(([label, n]) => <button key={label} onClick={() => { set({ frame: 'D' }); setRange(n); api.current?.chart.priceScale('right').applyOptions({ autoScale: true }); }} className={btn(frame === 'D' && range === n)}>{label}</button>)}
-          {bars.symbol === symbol && bars.source && bars.source !== feed && <span role="status" className="ml-auto text-xs text-amber-400">{feed === 'vietcap' ? 'Vietcap' : 'Yahoo'} không tải được, đang dùng {bars.source === 'vietcap' ? 'Vietcap' : 'Yahoo'}</span>}
+          {ready && !hourly && bars.source && bars.source !== feed && <span role="status" className="ml-auto text-xs text-amber-400">{feed === 'vietcap' ? 'Vietcap' : 'Yahoo'} không tải được, đang dùng {bars.source === 'vietcap' ? 'Vietcap' : 'Yahoo'}</span>}
           <span className="ml-auto text-xs tabular-nums text-slate-400">{now} (UTC+7)</span>
           <button onClick={() => { setPercent(v => !v); setLog(false); }} className={btn(percent || !!compare)}>%</button>
           <button onClick={() => { setLog(v => !v); setPercent(false); }} className={btn(log && !compare)}>log</button>

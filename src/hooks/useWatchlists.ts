@@ -17,6 +17,9 @@ export function addHnxToHose(lists: Watchlist[]): Watchlist[] {
   return [...next, { id: HNX_TO_HOSE_WATCHLIST_ID, name: HNX_TO_HOSE_WATCHLIST_NAME, tickers: [...HNX_TO_HOSE_TICKERS] }];
 }
 
+// Đã đưa All Tickers xuống cuối (chỉ một lần, sau đó giữ thứ tự người dùng kéo)
+const MASTER_LAST_KEY = 'vn_stock_master_last_v1';
+
 export function useWatchlists() {
   const [watchlists,        setWatchlists]        = useState<Watchlist[]>([]);
   const [activeWatchlistId, setActiveWatchlistId] = useState<string>('');
@@ -40,6 +43,10 @@ export function useWatchlists() {
     if (!localStorage.getItem(HNX_MIGRATED_KEY)) {
       lists = addHnxToHose(lists);
       localStorage.setItem(HNX_MIGRATED_KEY, '1');
+    }
+    if (!localStorage.getItem(MASTER_LAST_KEY)) {
+      lists = [...lists.filter(w => w.id !== MASTER_ID), ...lists.filter(w => w.id === MASTER_ID)];
+      localStorage.setItem(MASTER_LAST_KEY, '1');
     }
     setWatchlists(lists);
     setActiveWatchlistId(lists[0].id);
@@ -89,7 +96,9 @@ export function useWatchlists() {
 
   const syncMasterWatchlist = useCallback(() => {
     const all = Array.from(new Set(watchlists.filter(w => w.id !== MASTER_ID).flatMap(w => w.tickers)));
-    setWatchlists(prev => prev.map(w => w.id === MASTER_ID ? { ...w, tickers: all } : w));
+    // giữ thứ tự đã kéo thả, mã mới nối vào cuối
+    setWatchlists(prev => prev.map(w => w.id === MASTER_ID
+      ? { ...w, tickers: [...w.tickers.filter(t => all.includes(t)), ...all.filter(t => !w.tickers.includes(t))] } : w));
   }, [watchlists]);
 
   const openManageModal = useCallback(() => { setManageWatchlists([...watchlists]); setRenamingId(null); setShowManageModal(true); }, [watchlists]);

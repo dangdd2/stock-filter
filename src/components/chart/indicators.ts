@@ -1,14 +1,19 @@
 export type Bar = { time: number; open: number; high: number; low: number; close: number; volume: number };
-export type Frame = 'D' | 'W' | 'M';
+export type Frame = '1H' | '2H' | '3H' | 'D' | 'W' | 'M';
+export const isHourly = (f: Frame) => f.endsWith('H');
 export type Values = (number | null)[];
 
-/** Gộp nến ngày thành nến tuần (bắt đầu thứ Hai) hoặc tháng. */
+/** Gộp nến ngày thành nến tuần (bắt đầu thứ Hai) hoặc tháng; nến 1 giờ thành 2, 3 giờ (không vắt qua ngày). */
 export function group(bars: Bar[], frame: Frame) {
-  if (frame === 'D') return bars;
+  if (frame === 'D' || frame === '1H') return bars;
   const out = new Map<string, Bar>();
+  let day = 0, n = 0;
   for (const b of bars) {
     const d = new Date(b.time * 1000);
-    const key = frame === 'M' ? `${d.getUTCFullYear()}-${d.getUTCMonth()}` : String(Math.floor((b.time / 86400 + 3) / 7));
+    const today = Math.floor(b.time / 86400);
+    n = today === day ? n + 1 : 0;
+    day = today;
+    const key = isHourly(frame) ? `${today}-${Math.floor(n / parseInt(frame))}` : frame === 'M' ? `${d.getUTCFullYear()}-${d.getUTCMonth()}` : String(Math.floor((b.time / 86400 + 3) / 7));
     const g = out.get(key);
     if (!g) out.set(key, { ...b });
     else Object.assign(g, { high: Math.max(g.high, b.high), low: Math.min(g.low, b.low), close: b.close, volume: g.volume + b.volume });

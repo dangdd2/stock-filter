@@ -140,11 +140,11 @@ export default function WatchlistTab({ wl, data, symbol, onOpen }: Props) {
                 onDragOver={e => { if (drag !== null) { e.preventDefault(); setOver(i); } }}
                 onDrop={e => { e.preventDefault(); drop(i); }} onDragEnd={endDrag}
                 className={`flex cursor-grab items-center rounded-lg border ${drag === i ? 'opacity-40 ' : ''}${over === i && drag !== null && drag !== i ? (drag < i ? 'border-b-2 !border-b-violet-400 ' : 'border-t-2 !border-t-violet-400 ') : ''}${t === symbol ? 'border-violet-500 bg-violet-500/15' : 'border-transparent bg-slate-900/40 hover:bg-slate-700/60'}`}>
-                <button onClick={() => onOpen(t)} className="flex min-w-0 flex-1 items-center justify-between gap-2 px-2 py-1.5 text-left">
-                  <span className="min-w-0"><b className="text-violet-300">{t}</b><span title={names[t]} className="line-clamp-2 text-xs text-slate-400">{names[t] || getSector(t)}</span></span>
+                <button onClick={() => onOpen(t)} className="flex min-w-0 flex-1 items-center justify-between gap-2 px-2 py-1 text-left">
+                  <span className="min-w-0"><b className="text-xs text-violet-300">{t}</b><span title={names[t]} className="line-clamp-1 text-[10px] text-slate-400">{names[t] || getSector(t)}</span></span>
                   <span className="shrink-0 text-right tabular-nums" style={{ color: tone(d?.changePct ?? 0) }}>
-                    <b>{d?.price ? px(d.price) : '—'}</b>
-                    <span className="block text-xs">{d?.price && d.changePct != null ? `${d.price && d.change != null ? (d.price >= 1000 ? d.change / 1000 : d.change).toFixed(2) : ''} (${d.changePct.toFixed(2)}%)` : ''}</span>
+                    <b className="text-xs">{d?.price ? px(d.price) : '—'}</b>
+                    <span className="block text-[10px]">{d?.price && d.changePct != null ? `${d.price && d.change != null ? (d.price >= 1000 ? d.change / 1000 : d.change).toFixed(2) : ''} (${d.changePct.toFixed(2)}%)` : ''}</span>
                   </span>
                 </button>
                 {editable && (menu === t

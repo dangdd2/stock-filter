@@ -1,5 +1,6 @@
 "use client";
 
+import { useFeed } from '@/lib/feed';
 import { useEffect, useState } from 'react';
 import { format } from 'date-fns';
 import { RefreshCw, BarChart2 } from 'lucide-react';
@@ -115,10 +116,11 @@ export default function ChartView({ ticker }: { ticker: string }) {
   useEffect(() => { localStorage.setItem('chart_showMacdOverlay', String(showMacdOverlay)); }, [showMacdOverlay]);
 
   // ─── Fetch — now uses /api/chart/[ticker] (correct route, not news) ───────
+  const feed = useFeed();
   useEffect(() => {
     setLoading(true);
     setError(null);
-    fetch(`/api/chart/${ticker}`)
+    fetch(`/api/chart/${ticker}?source=${feed}`)
       .then(r => { if (!r.ok) throw new Error('Failed to fetch chart data'); return r.json(); })
       .then((json: (ChartDataPoint & { time: number; open: number; high: number; low: number; close: number })[]) => {
         setChartData(json.map((d, i, arr) => {
@@ -141,7 +143,7 @@ export default function ChartView({ ticker }: { ticker: string }) {
       })
       .catch(e => setError(e instanceof Error ? e.message : 'Unknown error'))
       .finally(() => setLoading(false));
-  }, [ticker]);
+  }, [ticker, feed]);
 
   // ─── Early returns ────────────────────────────────────────────────────────
   if (loading) return (

@@ -1,5 +1,6 @@
 "use client";
 
+import { useFeed } from '@/lib/feed';
 import { useEffect, useState } from 'react';
 import { findPivots } from '@/lib/patternRecognition';
 import { BADGE, SETUPS, STATUSES, hitRate, isPocketPivot, pocketVolume, type Opportunity } from '@/lib/opportunities';
@@ -137,14 +138,15 @@ function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<type
 
 export default function SetupDetail({ o }: { o: Opportunity }) {
   const [res, setRes] = useState<{ ticker: string; bars?: Bar[] }>();
+  const feed = useFeed();
   useEffect(() => {
     let live = true;
-    fetch(`/api/chart/${o.ticker}?range=2y`)
+    fetch(`/api/chart/${o.ticker}?range=2y&source=${feed}`)
       .then(r => r.ok ? r.json() : Promise.reject())
       .then((bars: Bar[]) => { if (live) setRes({ ticker: o.ticker, bars }); })
       .catch(() => { if (live) setRes({ ticker: o.ticker }); });
     return () => { live = false; };
-  }, [o.ticker]);
+  }, [o.ticker, feed]);
 
   const current = res?.ticker === o.ticker ? res : undefined;
   const bars = current?.bars;

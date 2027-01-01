@@ -1,4 +1,5 @@
 'use client';
+import { useFeed } from '@/lib/feed';
 import { useEffect, useRef, useState } from 'react';
 import { CandlestickSeries, createChart, HistogramSeries, LineSeries, type UTCTimestamp } from 'lightweight-charts';
 import { Bar, BarChart, Cell, ResponsiveContainer, XAxis, YAxis } from 'recharts';
@@ -14,13 +15,14 @@ const tone = (v: number) => (v < 0 ? 'text-[#f0245a]' : 'text-[#22c55e]');
 
 export function useBars(ticker: string) {
   const [state, set] = useState<{ ticker: string; bars: StockChartData[] }>({ ticker: '', bars: [] });
+  const feed = useFeed();
   useEffect(() => {
     let live = true;
-    fetch(`/api/chart/${ticker}?range=5y`).then(r => r.json())
+    fetch(`/api/chart/${ticker}?range=5y&source=${feed}`).then(r => r.json())
       .then(d => { if (live) set({ ticker, bars: Array.isArray(d) ? d : [] }); })
       .catch(() => { if (live) set({ ticker, bars: [] }); });
     return () => { live = false; };
-  }, [ticker]);
+  }, [ticker, feed]);
   return state.ticker === ticker ? state.bars : [];
 }
 const msOf = (b: StockChartData) => (b.time > 1e12 ? b.time : b.time * 1000);

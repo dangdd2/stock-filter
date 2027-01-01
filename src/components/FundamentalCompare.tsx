@@ -1,4 +1,5 @@
 'use client';
+import { useFeed } from '@/lib/feed';
 import { Fragment, useEffect, useState } from 'react';
 import { series, label, type Data } from '@/lib/fundamental';
 import { WANTED } from '@/lib/vietcapFigures';
@@ -111,14 +112,15 @@ const SECTIONS: [string, Line[]][] = [
 function useMarket(tickers: string[]) {
   const [state, setState] = useState<Record<string, Market>>({});
   const key = tickers.join();
+  const feed = useFeed();
   useEffect(() => {
     key.split(',').forEach(async t => {
       const json = (url: string) => fetch(url).then(r => r.json()).catch(() => null);
-      const [bars, profile] = await Promise.all([json(`/api/chart/${t}`), json(`/api/fundamental/${t}/profile`)]);
+      const [bars, profile] = await Promise.all([json(`/api/chart/${t}?source=${feed}`), json(`/api/fundamental/${t}/profile`)]);
       const shares = profile?.data?.numberOfSharesMktCap;
       setState(s => ({ ...s, [t]: { price: Array.isArray(bars) ? bars.at(-1)?.close ?? null : null, shares: typeof shares === 'number' ? shares : null } }));
     });
-  }, [key]);
+  }, [key, feed]);
   return state;
 }
 

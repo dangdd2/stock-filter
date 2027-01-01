@@ -1,5 +1,6 @@
 "use client";
 
+import { useFeed } from '@/lib/feed';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import MarketBar from '@/components/MarketBar';
 import SetupChart from '@/components/SetupChart';
@@ -41,14 +42,15 @@ function Chart({ p, bars }: { p: Position; bars: Bar[] }) {
 
 function Detail({ p }: { p: Position }) {
   const [res, setRes] = useState<{ ticker: string; bars?: Bar[] }>();
+  const feed = useFeed();
   useEffect(() => {
     let live = true;
-    fetch(`/api/chart/${p.ticker}?range=2y`)
+    fetch(`/api/chart/${p.ticker}?range=2y&source=${feed}`)
       .then(r => r.ok ? r.json() : Promise.reject())
       .then((bars: Bar[]) => { if (live) setRes({ ticker: p.ticker, bars }); })
       .catch(() => { if (live) setRes({ ticker: p.ticker }); });
     return () => { live = false; };
-  }, [p.ticker]);
+  }, [p.ticker, feed]);
   const current = res?.ticker === p.ticker ? res : undefined;
   const sessions = (p.exit?.i ?? p.item.closes6m!.length - 1) - p.buys[0].i;
 

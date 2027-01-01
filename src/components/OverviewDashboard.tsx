@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import ExpandButton from '@/components/dashboard/ExpandButton';
 import { tone } from '@/lib/treemap';
-import Heatmap from '@/components/dashboard/Heatmap';
+import HeatmapView from '@/components/dashboard/HeatmapView';
 import LiveMarket from '@/components/dashboard/LiveMarket';
 import IndexPanel from '@/components/dashboard/IndexPanel';
 import WorldPanel from '@/components/dashboard/WorldPanel';
@@ -11,9 +11,9 @@ import MacroBoard from '@/components/MacroBoard';
 import OpportunityCard from '@/components/dashboard/OpportunityCard';
 import MarketPulse from '@/components/MarketPulse';
 import { getSector } from '@/lib/sectors';
-import type { StockIndicatorResult } from '@/types';
+import type { StockIndicatorResult, Watchlist } from '@/types';
 
-interface Props { data: StockIndicatorResult[]; onTickerClick: (t: string) => void; onOpenOpportunity: () => void; myTickers: string[] }
+interface Props { data: StockIndicatorResult[]; onTickerClick: (t: string) => void; onOpenOpportunity: () => void; myTickers: string[]; watchlists: Watchlist[] }
 
 const AREAS = [['vn', 'Chỉ số Việt Nam'], ['world', 'Quốc tế'], ['macro', 'Vĩ mô']] as const;
 
@@ -26,7 +26,7 @@ const pct = (n: number) => `${n > 0 ? '+' : ''}${num(n, 2)}%`;
 const signalOf = (d: StockIndicatorResult) =>
   d.macdBullishCross ? 'MACD cắt lên' : d.rsiBullishCross30 ? 'RSI vượt lại 30' : d.bbLowerReentry ? 'Trở lại trong dải BB' : null;
 
-export default function OverviewDashboard({ data, onTickerClick, onOpenOpportunity, myTickers }: Props) {
+export default function OverviewDashboard({ data, onTickerClick, onOpenOpportunity, myTickers, watchlists }: Props) {
   // khối đang phóng to: chiếm chỗ hai cột đầu, cột tổng quan bên phải giữ nguyên
   const [focus, setFocus] = useState<'index' | 'opp' | 'heat' | null>(null);
   const toggle = (id: 'index' | 'opp' | 'heat') => { setFocus(f => (f === id ? null : id)); window.scrollTo(0, 0); };
@@ -96,7 +96,7 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
             ))}
             <ExpandButton full={focus === 'heat'} onClick={() => toggle('heat')} className="ml-auto" />
           </div>
-          {tab === 'heatmap' && <Heatmap sectors={sectors} full={focus === 'heat'} onPick={onTickerClick} />}
+          {tab === 'heatmap' && <HeatmapView data={data} watchlists={watchlists} full={focus === 'heat'} onPick={onTickerClick} />}
           {tab === 'news' && <AiNewsPanel tickers={rows.map(r => r.symbol)} mine={myTickers} onTickerClick={onTickerClick} />}
           {tab === 'top' && (
             <div className="grid gap-4 sm:grid-cols-3">

@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { Area, Bar as Column, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { tone } from '@/lib/treemap';
+import { useJson } from '@/components/dashboard/useJson';
+import type { Breadth } from '@/app/api/index-breadth/route';
 import ForeignPanel, { TICKS, x } from '@/components/dashboard/ForeignPanel';
 import ImpactChart from '@/components/dashboard/ImpactChart';
 import type { StockIndicatorResult } from '@/types';
@@ -39,7 +41,7 @@ function cumulative(today: Bar[], prev: Bar[]) {
   return times.map(t => ({ t, today: t <= last ? upTo(today, t) : null, prev: upTo(prev, t) }));
 }
 
-export default function IndexPanel({ data, onTickerClick, full, children }: { data: StockIndicatorResult[]; onTickerClick: (t: string) => void; full?: boolean; children?: React.ReactNode }) {
+export default function IndexPanel({ data, onTickerClick, children }: { data: StockIndicatorResult[]; onTickerClick: (t: string) => void; children?: React.ReactNode }) {
   const [indices, setIndices] = useState<IndexIntraday[]>([]);
   const [failed, setFailed] = useState(false);
   const [active, setActive] = useState('VNINDEX');
@@ -55,15 +57,18 @@ export default function IndexPanel({ data, onTickerClick, full, children }: { da
     return () => { alive = false; clearInterval(id); };
   }, []);
 
+  const boards = useJson<Record<string, Breadth>>('/api/index-breadth').data;
   const vn = indices.find(i => i.name === 'VNINDEX');
-  const cur = indices.find(i => i.name === active) ?? indices[0];
+  // HNX đã chuyển sang HOSE nên header chỉ còn 3 chỉ số
+  const shown = indices.filter(i => i.name !== 'HNXINDEX');
+  const cur = shown.find(i => i.name === active) ?? shown[0];
   if (!cur) return (
-    <>
+    <div className="thin-scroll min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
     <section className="bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm text-slate-400" role="status">
       {failed ? 'Không lấy được chỉ số. Hệ thống sẽ thử lại sau 1 phút.' : 'Đang tải chỉ số...'}
     </section>
     {children}
-    </>
+    </div>
   );
   const closes = cur.today.map(b => b.c);
   const high = Math.max(...closes), low = Math.min(...closes);
@@ -81,50 +86,61 @@ export default function IndexPanel({ data, onTickerClick, full, children }: { da
   const totals = cumulative(cur.today, cur.prev).map(r => ({ ...r, x: x(r.t) }));
   const volume = cur.today.reduce((sum, b) => sum + b.v, 0);
   const maxVolume = Math.max(1, ...cur.today.map(b => b.v));
-  // độ rộng chỉ tính được trên các mã app đang theo dõi, và chỉ ghép với VN-Index
+  // không lấy được bảng giá thì VN-Index tạm tính trên các mã app đang theo dõi
   const moves = data.filter(d => !d.error && d.price > 0 && d.volume > 0 && d.changePct != null);
-  const breadth = [
-    [moves.filter(d => d.changePct! > 0).length, GREEN, '↑'],
-    [moves.filter(d => d.changePct === 0).length, ORANGE, '■'],
-    [moves.filter(d => d.changePct! < 0).length, RED, '↓'],
-  ] as const;
+  const breadthOf = (name: string) => {
+    const b = boards?.[name];
+    if (b) return [b.up, b.flat, b.down];
+    if (name !== 'VNINDEX' || !moves.length) return null;
+    return [moves.filter(d => d.changePct! > 0).length, moves.filter(d => d.changePct === 0).length, moves.filter(d => d.changePct! < 0).length];
+  };
+  const breadth = breadthOf(cur.name);
+  const board = boards?.[cur.name];
   const day = new Date(cur.date * 1000).toLocaleDateString('vi-VN', { timeZone: 'UTC' });
   const box = 'rounded-lg bg-[#130c2e] py-1';
 
   return (
-    <div className={full ? 'grid items-start gap-3 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]' : 'space-y-3'}>
-    <section className="bg-slate-800 border border-slate-700 rounded-xl p-3 space-y-2">
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        {indices.map(i => {
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+    <header className="shrink-0 space-y-2">
+      <div className="grid grid-cols-3 gap-2">
+        {shown.map(i => {
           const close = i.today[i.today.length - 1].c, diff = close - i.ref;
           const [mark, markColor] = BADGE[i.name] ?? [i.name.slice(0, 2), '#475569'];
+          const parts = breadthOf(i.name);
           return (
             <button key={i.name} aria-pressed={i.name === cur.name} onClick={() => setActive(i.name)}
-              className={`overflow-hidden rounded-lg border text-center transition-colors ${i.name === cur.name ? 'border-violet-500 bg-violet-500/20' : 'border-transparent bg-slate-700/50 hover:bg-slate-700'}`}>
+              className={`overflow-hidden rounded-md border text-center transition-colors ${i.name === cur.name ? 'border-violet-600 bg-violet-600/25' : 'border-transparent bg-slate-700/50 hover:bg-slate-700'}`}>
               <span className="block px-1 py-2">
-                <span className="flex items-center justify-center gap-1 text-xs font-bold">
+                <span className="flex items-center justify-center gap-1.5 text-sm font-bold">
                   <span aria-hidden className="flex h-4 w-4 items-center justify-center rounded-full text-[8px] text-white" style={{ background: markColor }}>{mark}</span>{i.name}
                 </span>
-                <span className="block text-lg font-bold tabular-nums" style={{ color: tone(diff) }}>{num(close)}</span>
-                <span className="block text-xs tabular-nums" style={{ color: tone(diff) }}>{diff > 0 ? '+' : ''}{num(diff)} ({num(diff / i.ref * 100)}%)</span>
+                <span className="mt-0.5 block text-xl font-bold tabular-nums" style={{ color: tone(diff) }}>{num(close)}</span>
+                <span className="block text-xs tabular-nums" style={{ color: tone(diff) }}>{diff > 0 ? '+' : ''}{num(diff)} ({diff > 0 ? '+' : ''}{num(diff / i.ref * 100)}%)</span>
               </span>
-              <span className="flex h-1">
-                {i.name === 'VNINDEX' && moves.length
-                  ? breadth.map(([n, color]) => <span key={color} style={{ flexGrow: n, background: color }} />)
+              {/* thanh tăng / đứng / giảm, các đoạn cắt chéo */}
+              <span className="flex h-1.5 gap-0.5">
+                {parts
+                  ? parts.map((n, j) => <span key={j} className="-skew-x-[30deg]" style={{ flexGrow: n, background: [GREEN, ORANGE, RED][j] }} />)
                   : <span className="flex-1" style={{ background: tone(diff) }} />}
               </span>
             </button>
           );
         })}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm tabular-nums">
-        {cur.name === 'VNINDEX' && moves.length > 0
-          ? <span className="flex gap-2 font-bold" title={`Tính trên ${moves.length} mã đang theo dõi`}>{breadth.map(([n, color, icon]) => <span key={icon} style={{ color }}>{icon} {n}</span>)}</span>
-          : <span />}
-        <span className="text-xs text-slate-400">KL <b className="text-sm text-slate-100">{num(volume, 0)}</b> CP</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 px-1 pb-2 tabular-nums">
+        <span className="flex gap-3 font-bold" title={board ? 'Toàn rổ chỉ số' : breadth ? `Tính trên ${moves.length} mã đang theo dõi` : undefined}>
+          {breadth?.map((n, j) => <span key={j} style={{ color: [GREEN, ORANGE, RED][j] }}>{['↑', '■', '↓'][j]} {n}</span>)}
+        </span>
+        <span className="flex gap-3 text-xs text-slate-400">
+          <span>KL <b className="text-base text-slate-100">{num(board?.volume ?? volume, 0)}</b> CP</span>
+          {board && <span>GT <b className="text-base text-slate-100">{num(board.value)}</b> Tỷ</span>}
+        </span>
       </div>
+    </header>
+    <div key={cur.name} className="thin-scroll min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+    <section className="bg-slate-800 border border-slate-700 rounded-xl p-3 space-y-2">
       <p className="text-xs text-slate-400">Phiên {day}, tham chiếu {num(cur.ref)}{failed && '. Chưa cập nhật được, đang hiện số cũ.'}</p>
-      <div className={`${box} ${full ? 'h-[45dvh] min-h-64' : 'h-56'}`}>
+      <div className={`${box} h-64`}>
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={rows} margin={{ top: 8, right: 0, bottom: 0, left: 6 }}>
             <defs>
@@ -155,7 +171,7 @@ export default function IndexPanel({ data, onTickerClick, full, children }: { da
         </ResponsiveContainer>
       </div>
       <p className="text-xs text-slate-400">Khối lượng luỹ kế: <span className="text-emerald-400">hôm nay</span> và <span className="text-amber-400">phiên trước</span></p>
-      <div className={`${box} ${full ? 'h-[28dvh] min-h-44' : 'h-40'}`}>
+      <div className={`${box} h-44`}>
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={totals} margin={{ top: 8, right: 0, bottom: 0, left: 6 }}>
             <CartesianGrid stroke="#ffffff14" strokeDasharray="4 4" vertical={false} />
@@ -177,7 +193,6 @@ export default function IndexPanel({ data, onTickerClick, full, children }: { da
         </ResponsiveContainer>
       </div>
     </section>
-    <div className="min-w-0 space-y-3">
     {children}
     <section className="bg-slate-800 border border-slate-700 rounded-xl p-3 space-y-2">
       {vn && <ImpactChart data={data} ref_={vn.ref} />}

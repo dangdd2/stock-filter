@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Maximize, Minimize } from 'lucide-react';
 import { tone } from '@/lib/treemap';
 import Expandable from '@/components/dashboard/Expandable';
 import Heatmap from '@/components/dashboard/Heatmap';
@@ -26,6 +27,7 @@ const signalOf = (d: StockIndicatorResult) =>
   d.macdBullishCross ? 'MACD cắt lên' : d.rsiBullishCross30 ? 'RSI vượt lại 30' : d.bbLowerReentry ? 'Trở lại trong dải BB' : null;
 
 export default function OverviewDashboard({ data, onTickerClick, onOpenOpportunity, myTickers }: Props) {
+  const [wide, setWide] = useState(false); // phóng to cột chỉ số: chiếm chỗ cột giữa, giữ cột tổng quan
   const [area, setArea] = useState<(typeof AREAS)[number][0]>('vn');
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('heatmap');
   const rows = data.filter(d => !d.error && d.price > 0 && d.volume > 0).map(d => ({
@@ -49,33 +51,34 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
   ];
 
   return (
-    <div className="grid gap-3 items-start xl:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_360px]">
-      <Expandable className="min-w-0 xl:sticky xl:top-20 xl:row-span-2 2xl:row-span-1">{(full, expandButton) => (
-      <div className={`flex min-w-0 flex-col gap-3 ${full ? 'h-full' : 'max-h-[calc(100dvh-6rem)]'}`}>
-        <div role="tablist" className="flex gap-1 rounded-xl border border-slate-700 bg-slate-800 p-1">
+    <div className={`grid gap-3 items-start ${wide ? 'xl:grid-cols-[minmax(0,1fr)_360px]' : 'xl:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_360px]'}`}>
+      <div className={`flex min-w-0 flex-col gap-2 h-[calc(100dvh-6rem)] xl:sticky xl:top-20 ${wide ? '' : 'xl:row-span-2 2xl:row-span-1'}`}>
+        <div role="tablist" className="flex shrink-0 items-center gap-1 border-b border-slate-700 pb-2">
           {AREAS.map(([id, label]) => (
             <button key={id} role="tab" aria-selected={area === id} onClick={() => setArea(id)}
-              className={`flex-1 rounded-lg py-1.5 text-sm font-semibold ${area === id ? 'bg-slate-700' : 'text-slate-400'}`}>{label}</button>
+              className={`rounded-md px-3 py-1.5 text-sm font-semibold ${area === id ? 'bg-slate-700' : 'text-slate-400 hover:text-slate-200'}`}>{label}</button>
           ))}
-          {expandButton}
+          <button onClick={() => setWide(w => !w)} title={wide ? 'Thu nhỏ' : 'Phóng to'} aria-label={wide ? 'Thu nhỏ' : 'Phóng to'} aria-pressed={wide}
+            className="ml-auto hidden rounded-md p-1.5 text-slate-400 hover:bg-slate-700 xl:block">
+            {wide ? <Minimize size={16} /> : <Maximize size={16} />}
+          </button>
         </div>
-        {/* key: đổi tab thì cuộn lại từ đầu */}
-        <div key={area} className="thin-scroll min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
-        {area === 'world' && <WorldPanel />}
-        {area === 'macro' && <MacroBoard compact />}
-        {area === 'vn' && <>
-        <IndexPanel data={data} onTickerClick={onTickerClick} full={full}>
-        <section className={card}>
-          <h2 className="font-bold mb-2">Thị trường live <span className="text-xs font-normal text-slate-400">Top 50 thanh khoản</span></h2>
-          <LiveMarket data={data} onTickerClick={onTickerClick} />
-        </section>
-        </IndexPanel>
-        </>}
-        </div>
+        {area === 'vn' ? (
+          <IndexPanel data={data} onTickerClick={onTickerClick}>
+            <section className={card}>
+              <h2 className="font-bold mb-2">Thị trường live <span className="text-xs font-normal text-slate-400">Top 50 thanh khoản</span></h2>
+              <LiveMarket data={data} onTickerClick={onTickerClick} />
+            </section>
+          </IndexPanel>
+        ) : (
+          // key: đổi tab thì cuộn lại từ đầu
+          <div key={area} className="thin-scroll min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+            {area === 'world' ? <WorldPanel /> : <MacroBoard compact />}
+          </div>
+        )}
       </div>
-      )}</Expandable>
 
-      <div className="space-y-3 min-w-0">
+      <div className={`space-y-3 min-w-0 ${wide ? 'xl:hidden' : ''}`}>
         <OpportunityCard data={data} onPick={onTickerClick} onOpenAll={() => onOpenOpportunity()} />
         <Expandable>{(full, expandButton) => (
         <section className={card}>
@@ -121,7 +124,7 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
         )}</Expandable>
       </div>
 
-      <aside className="space-y-3 min-w-0 xl:col-start-2 2xl:col-start-auto">
+      <aside className={`space-y-3 min-w-0 xl:col-start-2 ${wide ? 'thin-scroll xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto' : '2xl:col-start-auto'}`}>
         <MarketPulse data={data} sectors={sectors} onTickerClick={onTickerClick} />
         <section className={card}>
           <h2 className="font-bold mb-2">Mã có tín hiệu kỹ thuật</h2>

@@ -6,6 +6,7 @@ import { useAiAnalysis } from '@/hooks/useAiAnalysis';
 import VolumeByPrice from '@/components/chart/VolumeByPrice';
 import WatchlistTab from '@/components/chart/WatchlistTab';
 import InvestorFlows from '@/components/chart/InvestorFlows';
+import StockOverview from '@/components/chart/StockOverview';
 import { tone } from '@/lib/treemap';
 import type { UseWatchlistsReturn } from '@/hooks/useWatchlists';
 import type { StockIndicatorResult } from '@/types';
@@ -24,8 +25,8 @@ const px = (v: number) => (v ? (v >= 1000 ? v / 1000 : v).toFixed(2) : '—');
 const clock = (t: number) => new Date(t * 1000).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 const TABS = ['Thông tin', 'Sổ lệnh', 'Cung cầu', 'Bài viết'] as const;
 const RAIL = [['AI Chart', Sparkles], ['Thông tin', Info], ['Watchlist', Star], ['Ghi chú', NotebookPen]] as const;
-// lệnh lớn: từ 30.000 cổ phiếu hoặc từ 1 tỷ đồng
-const isBig = (t: Tick) => t.vol >= 30_000 || t.price * t.vol >= 1e9;
+// lệnh lớn: khối lượng gấp nhiều lần mức trung bình một lệnh trong phiên của chính mã đó
+const BIG_TIMES = 5;
 const GREEN = '#10b981', RED = '#f43f5e';
 
 const Row = ({ k, children }: { k: string; children: React.ReactNode }) => (
@@ -125,6 +126,8 @@ export default function SidePanel({ symbol, data, wl, onOpen, onInfo, onFundamen
   const diff = q?.price && q.ref ? q.price - q.ref : info?.change ?? 0;
   const pct = q?.price && q.ref ? diff / q.ref * 100 : info?.changePct ?? 0;
   const color = (v: number) => (!q?.ref || !v ? undefined : v >= q.ceiling ? '#d946ef' : v <= q.floor ? '#22d3ee' : v > q.ref ? GREEN : v < q.ref ? RED : '#f59e0b');
+  const average = ticks?.length ? ticks.reduce((s, t) => s + t.vol, 0) / ticks.length : 0;
+  const isBig = (t: Tick) => t.vol >= average * BIG_TIMES;
   const maxBook = Math.max(1, ...[...(q?.bids ?? []), ...(q?.asks ?? [])].map(l => l.volume));
   const sum = (side: string) => (ticks ?? []).filter(t => t.side === side).reduce((s, t) => s + t.vol, 0);
   const wait = cur.board ? 'Không lấy được dữ liệu từ nguồn.' : 'Đang tải...';
@@ -178,12 +181,7 @@ export default function SidePanel({ symbol, data, wl, onOpen, onInfo, onFundamen
               <Row k="Giá trung bình">{px(q.avg)}</Row>
               <Row k="Khối lượng">{num(q.volume, 0)} CP</Row>
               <Row k="Tổng GTGD (ước tính)">{num(q.volume * (q.avg || q.price) / 1e9)} tỷ</Row>
-              <h3 className="mt-3 font-bold">Hồ sơ và chỉ số</h3>
-              <Row k="Số lượng cổ phiếu">{q.shares ? num(q.shares, 0) : '—'}</Row>
-              <Row k="Vốn hóa">{q.shares && price ? `${num(q.shares * price / 1e9, 0)} tỷ` : '—'}</Row>
-              <Row k="EPS">{info?.eps != null ? num(info.eps, 0) : '—'}</Row>
-              <Row k="P/E">{info?.pe != null ? num(info.pe) : '—'}</Row>
-              <Row k="RSI (14)">{info?.rsi != null ? num(info.rsi) : '—'}</Row>
+              <StockOverview key={symbol} symbol={symbol} price={price >= 1000 ? price : price * 1000} listed={q.shares} onFundamental={onFundamental} />
             </>}
           </>}
 
@@ -226,10 +224,10 @@ export default function SidePanel({ symbol, data, wl, onOpen, onInfo, onFundamen
           )) : <Empty text={cur.news === undefined ? 'Đang tải...' : cur.news ? 'Chưa có bài viết.' : 'Không lấy được bài viết.'} />)}
         </div>
         {rail === 'Thông tin' && tab === 'Sổ lệnh' && !!ticks?.length && <div className="border-t border-slate-700 pr-14">
-              <Row k="Lệnh lớn (≥ 30.000 CP hoặc ≥ 1 tỷ)">{ticks.filter(isBig).length} lệnh</Row>
+              <Row k={`Lệnh lớn (≥ ${num(average * BIG_TIMES, 0)} CP, gấp ${BIG_TIMES} lần TB)`}>{ticks.filter(isBig).length} lệnh</Row>
           <Row k="Tổng KL khớp">{num(ticks.reduce((s, t) => s + t.vol, 0), 0)}</Row>
-          <Row k="KL mua chủ động"><span style={{ color: GREEN }}>{num(sum('M'), 0)}</span></Row>
-          <Row k="KL bán chủ động"><span style={{ color: RED }}>{num(sum('B'), 0)}</span></Row>
+          <Row k="KL mua chủ động (M)"><span style={{ color: GREEN }}>{num(sum('M'), 0)}</span></Row>
+          <Row k="KL bán chủ động (B)"><span style={{ color: RED }}>{num(sum('B'), 0)}</span></Row>
         </div>}
       </div>
       <nav aria-label="Chuyển bảng" className="flex w-10 shrink-0 flex-col bg-[var(--chart-page)] pl-0.5">

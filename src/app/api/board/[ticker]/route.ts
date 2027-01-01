@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { fillSides } from '@/lib/ticks';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -34,7 +35,7 @@ async function ticks(symbol: string) {
   const rows: Raw[] = await call(`${VCI}/api/market-watch/LEData/getAll`, { symbol, limit: 30000, truncTime: null });
   return rows.map(r => {
     const side = String(r.matchType ?? '').toLowerCase()[0];
-    return { t: n(r.truncTime), price: n(r.matchPrice), vol: n(r.matchVol), side: side === 'b' ? 'M' : side === 's' ? 'B' : '' };
+    return { t: n(r.truncTime), price: n(r.matchPrice), vol: n(r.matchVol), side: (side === 'b' ? 'M' : side === 's' ? 'B' : '') as 'M' | 'B' | '' };
   }).sort((a, b) => a.t - b.t);
 }
 
@@ -56,7 +57,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tic
   const [q, t, i] = await Promise.allSettled([quote(symbol), ticks(symbol), intraday(symbol)]);
   const value = {
     quote: q.status === 'fulfilled' ? q.value : null,
-    ticks: t.status === 'fulfilled' ? t.value : null,
+    ticks: t.status === 'fulfilled' ? fillSides(t.value, q.status === 'fulfilled' ? q.value.ref : 0) : null,
     intraday: i.status === 'fulfilled' ? i.value : null,
   };
   cache.set(symbol, { at: Date.now(), value });

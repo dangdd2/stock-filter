@@ -189,6 +189,7 @@ body {
 
 /* Khung giá biểu đồ kỹ thuật: mặc định là mũi tên, chỉ thành bàn tay khi đang kéo */
 .pan-chart table tr td:nth-child(2), .pan-chart table tr td:nth-child(2) * { cursor: default !important; }
+.pan-chart.dot-cursor table tr td:nth-child(2), .pan-chart.dot-cursor table tr td:nth-child(2) * { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='4' fill='%23808a9d' stroke='white'/%3E%3C/svg%3E") 6 6, default !important; }
 .pan-chart.panning table tr td:nth-child(2), .pan-chart.panning table tr td:nth-child(2) * { cursor: grabbing !important; }
 
 /* Hình vẽ trên biểu đồ: màu, độ dày, kiểu nét người dùng chọn đè lên kiểu gốc của từng công cụ */

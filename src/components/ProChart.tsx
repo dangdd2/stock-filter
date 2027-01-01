@@ -1,14 +1,14 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { AreaSeries, BarSeries, BaselineSeries, CandlestickSeries, HistogramSeries, LineSeries, PriceScaleMode, createChart, type UTCTimestamp } from 'lightweight-charts';
+import { AreaSeries, BarSeries, BaselineSeries, CandlestickSeries, HistogramSeries, LineSeries, CrosshairMode, PriceScaleMode, createChart, type UTCTimestamp } from 'lightweight-charts';
 import {
-  ArrowUpRight, Brush, Camera, Crosshair, Eraser, GitCommitVertical, LayoutTemplate, Maximize, Minus, MoveDiagonal, Plus, PlusCircle, Redo2, Save, Search, Settings, Square, TrendingDown, TrendingUp, Type, Undo2, Waypoints, X, Spline, Rows3, type LucideProps,
+  ArrowUpRight, Brush, Camera, Crosshair, Dot, Eraser, MousePointer2, GitCommitVertical, LayoutTemplate, Maximize, Minus, MoveDiagonal, Plus, PlusCircle, Redo2, Save, Search, Settings, Square, TrendingDown, TrendingUp, Type, Undo2, Waypoints, X, Spline, Rows3, type LucideProps,
 } from 'lucide-react';
 import { BrushIcon, ClosedLockIcon, CrossIcon, DrawLockIcon, EyeIcon, EyeOffIcon, FibIcon, LayersIcon, MagnetIcon, OpenLockIcon, PatternIcon, PositionIcon, RulerIcon, SmileIcon, TextIcon, TrashIcon, TrendIcon, ZoomIcon } from '@/components/chart/toolbarIcons';
 import SidePanel from '@/components/chart/SidePanel';
 import { LINE_TOOLS, MEASURE_TOOLS, SHAPE_TOOLS, TEXT_TOOLS } from '@/components/chart/moreShapes';
-import DrawingLayer, { type Api, type Drawing, type Tool } from '@/components/chart/DrawingLayer';
+import DrawingLayer, { isCursor, type Api, type Drawing, type Tool } from '@/components/chart/DrawingLayer';
 import { STUDIES, TUNES, group, heikin, isHourly, type Bar, type Frame } from '@/components/chart/indicators';
 import { useFeed } from '@/lib/feed';
 import { align, linesOf, shownIn } from '@/components/chart/compute';
@@ -28,7 +28,7 @@ const TYPES = { candle: 'Nến', hollow: 'Nến rỗng', heikin: 'Heikin Ashi', 
 type Ind = string;
 const TEMPLATES: [string, Ind[]][] = [['Mặc định', ['vol', 'ma20', 'ma50']], ['Xu hướng dài', ['vol', 'ma50', 'ma200']], ['Động lượng', ['vol', 'ema9', 'ema21', 'rsi', 'macd']], ['Dao động', ['bb', 'stoch', 'vol']], ['Chỉ nến', []]];
 const GROUPS: { title: string; icon: React.ComponentType<LucideProps>; items: (readonly [Tool, string, React.ComponentType<LucideProps>])[] }[] = [
-  { title: 'Con trỏ', icon: CrossIcon, items: [['cursor', 'Chữ thập', Crosshair], ['eraser', 'Tẩy (bấm vào hình)', Eraser]] },
+  { title: 'Con trỏ', icon: CrossIcon, items: [['cursor', 'Đường chéo', Crosshair], ['dot', 'Dấu chấm', Dot], ['pointer', 'Mũi tên', MousePointer2], ['eraser', 'Tẩy (bấm vào hình)', Eraser]] },
   { title: 'Đường', icon: TrendIcon, items: [['trend', 'Đường xu hướng', TrendingUp], ['ray', 'Tia', ArrowUpRight], ['extended', 'Đường kéo dài', MoveDiagonal], ['hline', 'Đường ngang', Minus], ['vline', 'Đường dọc', GitCommitVertical], ['channel', 'Kênh song song (3 điểm)', Rows3], ...LINE_TOOLS] },
   { title: 'Fibonacci', icon: FibIcon, items: [...FIB_TOOLS] },
   { title: 'Mô hình', icon: PatternIcon, items: [['xabcd', 'XABCD (5 điểm)', Waypoints]] },
@@ -60,6 +60,8 @@ const loadDrawings = (): Record<string, Drawing[]> => load('prochart:draw', Obje
   Object.entries(load<Record<string, Drawing['pts'][]>>('prochart:lines', {}))
     .map(([k, lines]) => [k, lines.map((pts, i): Drawing => ({ id: i + 1, kind: pts.length === 1 ? 'hline' : 'trend', pts }))])));
 
+// đường gióng chỉ hiện với con trỏ đường chéo
+const crosshair = (lines: boolean) => ({ mode: CrosshairMode.Normal, vertLine: { visible: lines, labelVisible: lines }, horzLine: { visible: lines, labelVisible: lines } });
 const btn = (on = false) => `flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold ${on ? 'bg-violet-600 text-white' : 'text-slate-300 hover:bg-slate-700'}`;
 const item = (on = false) => `flex w-full items-center gap-2 whitespace-nowrap rounded px-2 py-1.5 text-left text-sm ${on ? 'bg-violet-600 text-white' : 'hover:bg-slate-700'}`;
 const pop = 'absolute z-30 max-h-72 min-w-44 overflow-y-auto rounded-lg border border-slate-700 bg-slate-800 p-1 shadow-xl';
@@ -81,6 +83,14 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
   const [range, setRange] = useState(130);
   const [tool, setTool] = useState<Tool>('cursor');
   const [picked, setPicked] = useState<Record<string, Tool>>({});
+  // kiểu con trỏ đã chọn, giữ nguyên sau khi vẽ xong hoặc bấm Esc
+  const [look, setLook] = useState<'cursor' | 'dot' | 'pointer'>(() => load('prochart:cursor', 'cursor'));
+  const lookRef = useRef(look);
+  useEffect(() => {
+    lookRef.current = look;
+    save('prochart:cursor', look);
+    api.current?.chart.applyOptions({ crosshair: crosshair(look === 'cursor') });
+  }, [look]);
   const [emoji, setEmoji] = useState(EMOJIS[0]);
   const [magnet, setMagnet] = useState(false);
   const [keep, setKeep] = useState(false);
@@ -158,6 +168,7 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
     const paint = CANVAS[theme], lines = grid ? paint.grid : 'transparent';
     const chart = createChart(box.current, {
       autoSize: true,
+      crosshair: crosshair(lookRef.current === 'cursor'),
       layout: { background: { color: paint.background }, textColor: paint.text, fontSize: 13 },
       grid: { vertLines: { color: lines }, horzLines: { color: lines } },
       rightPriceScale: { borderColor: paint.border, mode: percent || compare ? PriceScaleMode.Percentage : log ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal },
@@ -489,11 +500,11 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
         <div className="flex min-h-0 flex-1">
           <div className="flex w-14 shrink-0 flex-col items-center border-r-4 border-[var(--chart-line)] py-1 text-[var(--chart-fg)]">
             {GROUPS.map(g => {
-              const current = g.items.find(i => i[0] === picked[g.title]) ?? g.items[0];
+              const current = g.items.find(i => i[0] === (g.title === 'Con trỏ' && tool !== 'eraser' ? look : picked[g.title])) ?? g.items[0];
               const [id, name, ItemIcon] = current, on = g.items.some(i => i[0] === tool);
               // công cụ mặc định của nhóm dùng icon theo mẫu
               const Icon = current === g.items[0] ? g.icon : ItemIcon;
-              const choose = (t: Tool) => { setTool(t); setPicked(p => ({ ...p, [g.title]: t })); setHidden(false); setMenu(''); };
+              const choose = (t: Tool) => { if (isCursor(t)) setLook(t); setTool(t); setPicked(p => ({ ...p, [g.title]: t })); setHidden(false); setMenu(''); };
               return (
                 <div key={g.title} className={`group relative ${slot}`}>
                   <button onClick={() => choose(id)} title={name} aria-label={name} aria-pressed={on} className={railBtn(on)}><Icon size={28} className={glyph} /></button>
@@ -574,8 +585,8 @@ export default function ProChart({ data, wl, initialSymbol, onFundamental }: { d
             </div>
             {watermark && <p className="pointer-events-none absolute inset-0 z-[1] grid place-content-center text-7xl font-black text-slate-100/5">{symbol}</p>}
             {!own.length && <p className="absolute inset-0 grid place-content-center text-sm text-slate-400">{ready && bars.error ? `Không tải được biểu đồ ${symbol}.` : 'Đang tải biểu đồ...'}</p>}
-            <div ref={box} className="pan-chart absolute inset-0" />
-            {!!own.length && <DrawingLayer key={symbol} api={api} tool={tool} drawings={lines} emoji={emoji} magnet={magnet} locked={locked} hidden={hidden}
+            <div ref={box} className={`pan-chart absolute inset-0 ${look === 'dot' ? 'dot-cursor' : ''}`} />
+            {!!own.length && <DrawingLayer key={symbol} api={api} tool={tool === 'cursor' ? look : tool} drawings={lines} emoji={emoji} magnet={magnet} locked={locked} hidden={hidden}
               onAdd={d => { write([...lines, d]); setRedo([]); }} onRemove={remove} onWrite={write} onDone={() => { if (!keep) setTool('cursor'); }} />}
             {!!own.length && <EventLayer ticker={symbol} links={links} key={`${symbol}-events`} api={api} events={marked} />}
           </div>

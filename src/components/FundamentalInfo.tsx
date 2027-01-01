@@ -6,11 +6,11 @@ import { records, useSource } from './FundamentalExtras';
 
 type Obj = Record<string, unknown>;
 // Giả định CAPM: lãi suất phi rủi ro và phần bù rủi ro thị trường (%/năm)
-const RISK_FREE = 4, PREMIUM = 12.3;
+export const RISK_FREE = 4, PREMIUM = 12.3;
 const fmt = (v: number | null, d = 0) => (v == null || !Number.isFinite(v) ? null : v.toLocaleString('en-US', { maximumFractionDigits: d }));
 
 /** Beta và độ lệch chuẩn lợi suất ngày trong khoảng 1 năm so với VN-Index. */
-function risk(bars: StockChartData[], index?: Series) {
+export function risk(bars: StockChartData[], index?: Series) {
   const market = new Map((index ?? []).map(p => [p.day, p.close]));
   const own = bars.slice(-253).map(b => ({ c: b.close, m: market.get(dayOf(b.time > 1e12 ? b.time / 1000 : b.time)) }));
   const pairs = own.slice(1).flatMap((p, i) => (p.m && own[i].m ? [[p.c / own[i].c - 1, p.m / own[i].m! - 1]] : []));

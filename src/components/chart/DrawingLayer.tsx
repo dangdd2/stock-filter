@@ -10,7 +10,9 @@ import DrawingToolbar from './DrawingToolbar';
 
 export type Point = { time: number; price: number };
 export type Kind = 'trend' | 'ray' | 'extended' | 'hline' | 'vline' | 'channel' | 'rect' | FibKind | 'xabcd' | 'long' | 'short' | 'brush' | 'text' | 'emoji' | 'measure' | 'zoom' | MoreKind;
-export type Tool = Kind | 'cursor' | 'eraser';
+export type Tool = Kind | 'cursor' | 'dot' | 'pointer' | 'eraser';
+/** Ba kiểu con trỏ (đường chéo, dấu chấm, mũi tên): không vẽ, chỉ chọn và kéo hình. */
+export const isCursor = (t: Tool): t is 'cursor' | 'dot' | 'pointer' => t === 'cursor' || t === 'dot' || t === 'pointer';
 export type Drawing = { id: number; kind: Kind; pts: Point[]; text?: string; color?: string; width?: 1 | 2 | 3 | 4; dash?: number; locked?: boolean };
 export type Api = { chart: IChartApi; main: ISeriesApi<'Candlestick'> | ISeriesApi<'Bar'> | ISeriesApi<'Line'> | ISeriesApi<'Area'> | ISeriesApi<'Baseline'>; list: Bar[] };
 
@@ -56,7 +58,7 @@ export default function DrawingLayer({ api, tool, drawings, emoji, magnet, locke
   const pts = draft.tool === tool ? draft.pts : [];
   const [sel, setSel] = useState(0); // id hình đang chọn
   const drag = useRef<{ id: number; point: number | null; start: Point; pts: Point[] } | null>(null);
-  const selected = tool === 'cursor' && !hidden ? drawings.find(d => d.id === sel) : undefined;
+  const selected = isCursor(tool) && !hidden ? drawings.find(d => d.id === sel) : undefined;
   const newId = () => drawings.reduce((m, d) => Math.max(m, d.id), 0) + 1;
   const change = (next: Drawing) => onWrite(drawings.map(d => (d.id === next.id ? next : d)));
   const remove = (d: Drawing) => { if (!locked && !d.locked) { onRemove(d.id); setSel(0); } };
@@ -77,7 +79,7 @@ export default function DrawingLayer({ api, tool, drawings, emoji, magnet, locke
 
   /** Bắt đầu kéo cả hình (point = null) hoặc một điểm của hình. */
   const grab = (e: React.PointerEvent, d: Drawing, point: number | null) => {
-    if (tool !== 'cursor' || e.button !== 0) return;
+    if (!isCursor(tool) || e.button !== 0) return;
     setSel(d.id);
     const start = fromEvent(e);
     if (!start || locked || d.locked) return;
@@ -145,7 +147,7 @@ export default function DrawingLayer({ api, tool, drawings, emoji, magnet, locke
 
   const down = (e: React.PointerEvent) => {
     const p = fromEvent(e);
-    if (!p || tool === 'cursor' || tool === 'eraser') return;
+    if (!p || isCursor(tool) || tool === 'eraser') return;
     if (TYPED.includes(tool)) { e.preventDefault(); setTyping(p); return; } // chặn để ô nhập không mất focus ngay
     if (free) { brushing.current = true; e.currentTarget.setPointerCapture(e.pointerId); setDraft({ tool, pts: [p] }); return; }
     // thước đo: bấm lần thứ ba để xoá và đo lại
@@ -215,7 +217,7 @@ export default function DrawingLayer({ api, tool, drawings, emoji, magnet, locke
     }
   };
 
-  const active = tool !== 'cursor' && tool !== 'eraser';
+  const active = !isCursor(tool) && tool !== 'eraser';
   const preview = active && pts.length && mouse && !free && !(tool === 'measure' && pts.length === 2) ? [...pts, mouse] : pts;
   const ready = view.key !== '';
 
@@ -230,7 +232,7 @@ export default function DrawingLayer({ api, tool, drawings, emoji, magnet, locke
             <g data-kind={d.kind} data-color={d.color ? '' : undefined} data-width={d.width ? '' : undefined} data-dash={d.dash != null ? '' : undefined}
               style={{ '--dc': d.color, '--dw': `${(d.width ?? 2) * (d.kind === 'highlight' ? 8 : d.kind === 'arrowmark' ? 3.5 : 1)}px`, '--dd': [undefined, '2 4', '8 5'][d.dash ?? 0] ?? 'none' } as React.CSSProperties}>{shape(d)}</g>
             {/* bản trong suốt, nét to để dễ bấm trúng */}
-            {(tool === 'cursor' || tool === 'eraser') && <g data-ui className={tool === 'eraser' ? 'draw-hit draw-erase' : 'draw-hit'} onPointerDown={e => grab(e, d, null)}>{shape(d)}</g>}
+            {(isCursor(tool) || tool === 'eraser') && <g data-ui className={tool === 'eraser' ? 'draw-hit draw-erase' : 'draw-hit'} onPointerDown={e => grab(e, d, null)}>{shape(d)}</g>}
           </g>
         ))}
         {ready && selected && selected.pts.map((p, i) => {

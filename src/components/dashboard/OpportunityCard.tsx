@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import Expandable from '@/components/dashboard/Expandable';
+import ExpandButton from '@/components/dashboard/ExpandButton';
 import SetupDetail from '@/components/SetupDetail';
 import { findOpportunities, SETUPS, type Opportunity, type Status } from '@/lib/opportunities';
 import SetupIcon from '@/components/SetupIcon';
@@ -12,10 +12,10 @@ const ORDER: Status[] = ['fired', 'near', 'retest'];
 const k = (v: number) => (v / 1000).toFixed(2);
 const gain = (v: number) => `+${v.toFixed(1)}%`;
 
-interface Props { data: StockIndicatorResult[]; onPick: (ticker: string) => void; onOpenAll: () => void }
+interface Props { data: StockIndicatorResult[]; onPick: (ticker: string) => void; onOpenAll: () => void; full: boolean; onToggle: () => void }
 const POP_W = 360;
 
-export default function OpportunityCard({ data, onPick, onOpenAll }: Props) {
+export default function OpportunityCard({ data, onPick, onOpenAll, full, onToggle }: Props) {
   // khung xem nhanh khi rê chuột: trễ một chút để lướt qua không bật, và đủ thời gian đưa chuột vào khung
   const [peek, setPeek] = useState<{ o: Opportunity; left: number; top: number } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -52,18 +52,17 @@ export default function OpportunityCard({ data, onPick, onOpenAll }: Props) {
   const top = list[0];
 
   return (
-    <Expandable>{(full, expandButton) => (
-    <section className="bg-slate-800 border border-slate-700 rounded-xl p-3">
+    <section className={`bg-slate-800 border border-slate-700 rounded-xl p-3 ${full ? 'flex min-h-[calc(100dvh-6rem)] flex-col' : ''}`}>
       <div className="flex items-center justify-between gap-2 mb-2">
         <h2 className="font-bold">Cơ hội tiềm năng <span className="text-emerald-400">{list.length} đang mở</span></h2>
         <div className="flex items-center gap-2">
           <button onClick={onOpenAll} className="rounded-lg border border-violet-500 px-3 py-1 text-xs font-semibold text-violet-300">Xem tất cả</button>
-          {expandButton}
+          <ExpandButton full={full} onClick={onToggle} />
         </div>
       </div>
       {!top ? <p className="text-sm text-slate-400">Chưa có mã nào ở gần điểm mua.</p> : (
-        <div className="grid gap-3 md:grid-cols-[190px_1fr]">
-          <button onClick={() => pick(top.ticker)} onPointerEnter={enter(top)} onPointerLeave={leave} className="rounded-lg bg-violet-500/10 p-3 text-left">
+        <div className={`grid gap-3 md:grid-cols-[190px_1fr] ${full ? 'flex-1 xl:grid-cols-[260px_1fr]' : ''}`}>
+          <button onClick={() => pick(top.ticker)} onPointerEnter={enter(top)} onPointerLeave={leave} className="flex flex-col items-stretch justify-start rounded-lg bg-violet-500/10 p-3 text-left">
             <span className={`text-xs font-semibold ${STAGE[top.status]![1]}`}>{STAGE[top.status]![0]}</span>
             <b className="block text-2xl text-violet-300">{top.ticker}</b>
             <span className="flex items-center gap-1.5 text-xs"><SetupIcon type={top.type} />{SETUPS[top.type]}</span>
@@ -75,7 +74,7 @@ export default function OpportunityCard({ data, onPick, onOpenAll }: Props) {
               ))}
             </span>
           </button>
-          <div className="overflow-x-auto">
+          <div className="self-start overflow-x-auto">
             <table className="w-full text-sm whitespace-nowrap">
               <thead className="text-xs text-slate-400"><tr>{['Mã', 'Giai đoạn', 'Chiến lược', 'Lãi còn lại'].map(t => <th key={t} className="px-2 py-1 text-left font-medium">{t}</th>)}</tr></thead>
               <tbody>
@@ -104,6 +103,5 @@ export default function OpportunityCard({ data, onPick, onOpenAll }: Props) {
         </div>
       )}
     </section>
-    )}</Expandable>
   );
 }

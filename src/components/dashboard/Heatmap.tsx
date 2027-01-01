@@ -24,7 +24,7 @@ export default function Heatmap({ sectors, full, onPick }: { sectors: HeatSector
 
   return (
     <div className="overflow-x-auto" onMouseLeave={() => setHover(null)}>
-      <div className={`relative min-w-[480px] ${full ? 'h-[calc(100dvh-8rem)] min-h-[480px]' : 'h-[620px]'}`}>
+      <div className={`relative min-w-[480px] ${full ? 'h-[calc(100dvh-11rem)] min-h-[480px]' : 'h-[620px]'}`}>
         {layout(sectors, { x: 0, y: 0, w: 100, h: 100 }).map(({ s, ...area }) => (
           <div key={s.name} className="absolute flex flex-col overflow-hidden border-2 border-slate-800"
             style={{ left: `${area.x}%`, top: `${area.y}%`, width: `${area.w}%`, height: `${area.h}%` }}>

@@ -63,7 +63,7 @@ export default function IndexPanel({ data, onTickerClick, children }: { data: St
   const shown = indices.filter(i => i.name !== 'HNXINDEX');
   const cur = shown.find(i => i.name === active) ?? shown[0];
   if (!cur) return (
-    <div className="thin-scroll min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+    <div className="thin-scroll min-h-0 flex-1 space-y-3 overflow-y-auto pr-1.5">
     <section className="bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm text-slate-400" role="status">
       {failed ? 'Không lấy được chỉ số. Hệ thống sẽ thử lại sau 1 phút.' : 'Đang tải chỉ số...'}
     </section>

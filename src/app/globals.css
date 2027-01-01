@@ -203,3 +203,12 @@ body {
 .draw-hit * { pointer-events: visiblePainted; cursor: move; stroke: transparent !important; stroke-width: 12px !important; fill: transparent !important; }
 .draw-hit [fill='none'] { fill: none !important; }
 .draw-erase * { cursor: pointer; }
+
+/* Thanh cuộn mảnh, mờ (Dashboard). Chrome/Safari dùng ::-webkit-scrollbar; Firefox dùng thuộc tính chuẩn. */
+.thin-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
+.thin-scroll::-webkit-scrollbar-track { background: transparent; }
+.thin-scroll::-webkit-scrollbar-thumb { background: rgb(148 163 184 / 0.2); border-radius: 9999px; }
+.thin-scroll:hover::-webkit-scrollbar-thumb { background: rgb(148 163 184 / 0.4); }
+@supports not selector(::-webkit-scrollbar) {
+  .thin-scroll { scrollbar-width: thin; scrollbar-color: rgb(148 163 184 / 0.25) transparent; }
+}

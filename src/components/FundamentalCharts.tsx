@@ -9,7 +9,7 @@ import { RedLines, Valuation } from './FundamentalRisk';
 import ChartTip from './ChartTip';
 
 type N = number | null;
-type S = { name: string; values: N[]; type?: 'line'; right?: boolean; stack?: string; unit?: string };
+export type S = { name: string; values: N[]; type?: 'line'; right?: boolean; stack?: string; unit?: string };
 const COLORS = ['#5b8cff', '#7dffb0', '#ffe066', '#ff6b7a', '#66d9ff', '#19c28f', '#ff8c42', '#df73ff'];
 const op = (f: (...v: number[]) => number, ...a: N[][]): N[] => a[0].map((_, i) => {
   const v = a.map(x => x[i]);
@@ -69,7 +69,7 @@ function build({ balance, income, cash }: Data): [string, S[]][] {
 const unitOf = (s: S) => s.unit ?? (/^Số ngày/.test(s.name) ? 'ngày' : /^(Vòng quay|Thanh toán|Đòn bẩy)/.test(s.name) ? 'lần' : /^(Tăng trưởng|Biên|ROA|ROE|Tỷ suất|Gánh nặng)/.test(s.name) ? '%' : 'tỷ');
 const show = (v: unknown) => (typeof v === 'number' ? v.toLocaleString('en-US', { maximumFractionDigits: 1 }) : '—');
 
-function Card({ title, list, quarters }: { title: string; list: S[]; quarters: string[] }) {
+export function Card({ title, list, quarters }: { title: string; list: S[]; quarters: string[] }) {
   const [mode, setMode] = useState<'auto' | 'line' | 'bar'>('auto');
   const [stacked, setStacked] = useState(false);
   const [table, setTable] = useState(false);

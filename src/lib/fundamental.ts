@@ -1,7 +1,7 @@
 import { clean, type Field, type Row } from '@/lib/vietcapFigures';
 
 export type Statement = { fields: Field[]; rows: Row[] };
-export type Data = { balance: Statement; income: Statement; cash: Statement };
+export type Data = { balance: Statement; income: Statement; cash: Statement; notes?: Statement };
 export const label = (r: Row) => `Q${r.lengthReport}/${r.yearReport}`;
 
 /** Chuỗi giá trị của chỉ tiêu đầu tiên khớp tên, canh theo quý của KQKD. */

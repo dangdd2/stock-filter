@@ -178,9 +178,9 @@ export default function Home() {
         {activeTab === 'events' && <CompanyEventsPanel />}
         {activeTab === 'opportunity' && <OpportunityPanel key={oppFocus?.nonce ?? 0} initialQuery={oppFocus?.ticker} data={allData} onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'strength' && <MoneyStrength data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} />}
-        {activeTab === 'overview' && <OverviewDashboard data={allData} onTickerClick={onWatchlistTickerClick}
+        {activeTab === 'overview' && <OverviewDashboard data={allData} onTickerClick={setChartTicker}
           myTickers={wl.watchlists.filter(w => w.id !== MASTER_ID).flatMap(w => w.tickers)}
-          onOpenOpportunity={t => { setOppFocus(t ? { ticker: t, nonce: Date.now() } : null); changeTab('opportunity'); }} />}
+          onOpenOpportunity={() => { setOppFocus(null); changeTab('opportunity'); }} />}
         {activeTab === 'sentiment' && <MarketSentimentPanel data={allData} />}
         {activeTab === 'news' && <MarketNewsPanel />}
         {activeTab === 'sector' && <SectorAnalysis onTickerClick={onWatchlistTickerClick} />}

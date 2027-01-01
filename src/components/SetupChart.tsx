@@ -25,10 +25,12 @@ interface Props {
   /** Nến đầu tiên của khung "Mẫu hình". */
   from: number;
   levels: Level[];
+  /** Chiều cao khi không toàn màn hình. */
+  height?: number;
   children?: (geo: Geo) => ReactNode;
 }
 
-export default function SetupChart({ bars, from, levels, children }: Props) {
+export default function SetupChart({ bars, from, levels, height = 380, children }: Props) {
   const theme = useSyncExternalStore(subscribeTheme, getTheme, getServerTheme);
   const [hover, setHover] = useState<number | null>(null);
   const [geo, setGeo] = useState<(Geo & { key: string }) | null>(null);
@@ -120,7 +122,7 @@ export default function SetupChart({ bars, from, levels, children }: Props) {
         </button>
       </div>
 
-      <div onDoubleClick={() => fit.current()} className={`relative ${full ? 'min-h-0 flex-1' : 'h-[380px]'}`}>
+      <div onDoubleClick={() => fit.current()} className={`relative ${full ? 'min-h-0 flex-1' : ''}`} style={full ? undefined : { height }}>
         <div ref={box} className="absolute inset-0" />
         {geo && children && (
           <svg width={geo.width} height={geo.height} className="pointer-events-none absolute left-0 top-0 z-[3] overflow-hidden text-slate-400" fontSize="10">

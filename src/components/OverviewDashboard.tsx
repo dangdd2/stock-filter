@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { layout, tone } from '@/lib/treemap';
+import { tone } from '@/lib/treemap';
+import Expandable from '@/components/dashboard/Expandable';
+import Heatmap from '@/components/dashboard/Heatmap';
 import LiveMarket from '@/components/dashboard/LiveMarket';
 import IndexPanel from '@/components/dashboard/IndexPanel';
 import WorldPanel from '@/components/dashboard/WorldPanel';
@@ -11,7 +13,7 @@ import MarketPulse from '@/components/MarketPulse';
 import { getSector } from '@/lib/sectors';
 import type { StockIndicatorResult } from '@/types';
 
-interface Props { data: StockIndicatorResult[]; onTickerClick: (t: string) => void; onOpenOpportunity: (ticker?: string) => void; myTickers: string[] }
+interface Props { data: StockIndicatorResult[]; onTickerClick: (t: string) => void; onOpenOpportunity: () => void; myTickers: string[] }
 
 const AREAS = [['vn', 'Chỉ số Việt Nam'], ['world', 'Quốc tế'], ['macro', 'Vĩ mô']] as const;
 
@@ -71,38 +73,17 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
       </div>
 
       <div className="space-y-3 min-w-0">
-        <OpportunityCard data={data} onOpen={onOpenOpportunity} />
+        <OpportunityCard data={data} onPick={onTickerClick} onOpenAll={() => onOpenOpportunity()} />
+        <Expandable>{(full, expandButton) => (
         <section className={card}>
-          <div role="tablist" className="flex gap-1 mb-3">
+          <div role="tablist" className="flex flex-wrap gap-1 mb-3">
             {TABS.map(([id, label]) => (
               <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
                 className={`rounded-md px-3 py-1.5 text-sm font-semibold ${tab === id ? 'bg-slate-700' : 'text-slate-400'}`}>{label}</button>
             ))}
+            <span className="ml-auto">{expandButton}</span>
           </div>
-          {tab === 'heatmap' && (
-            <div className="overflow-x-auto">
-              <div className="relative h-[620px] min-w-[480px]">
-                {layout(sectors, { x: 0, y: 0, w: 100, h: 100 }).map(({ s, ...area }) => (
-                  <div key={s.name} className="absolute flex flex-col overflow-hidden border-2 border-slate-800"
-                    style={{ left: `${area.x}%`, top: `${area.y}%`, width: `${area.w}%`, height: `${area.h}%` }}>
-                    <p title={`${s.name} ${pct(s.pct)}`} className="truncate px-1 text-[11px] font-bold">{s.name}</p>
-                    <div className="relative flex-1">
-                      {layout(s.items, { x: 0, y: 0, w: 100, h: 100 }).map(({ s: r, ...box }) => {
-                        const share = box.w * box.h * area.w * area.h / 1e4; // % diện tích toàn bản đồ
-                        return (
-                          <button key={r.symbol} onClick={() => onTickerClick(r.symbol)} title={`${r.symbol} ${pct(r.pct)}`} aria-label={`${r.symbol} ${pct(r.pct)}`}
-                            className="absolute overflow-hidden border border-slate-900 text-white text-[10px] font-semibold leading-tight"
-                            style={{ left: `${box.x}%`, top: `${box.y}%`, width: `${box.w}%`, height: `${box.h}%`, background: tone(r.pct), textShadow: '0 1px 2px #000' }}>
-                            {share > 0.35 && r.symbol}{share > 0.8 && <><br />{pct(r.pct)}</>}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          {tab === 'heatmap' && <Heatmap sectors={sectors} full={full} onPick={onTickerClick} />}
           {tab === 'news' && <AiNewsPanel tickers={rows.map(r => r.symbol)} mine={myTickers} onTickerClick={onTickerClick} />}
           {tab === 'top' && (
             <div className="grid gap-4 sm:grid-cols-3">
@@ -134,6 +115,7 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
             </div>
           )}
         </section>
+        )}</Expandable>
       </div>
 
       <aside className="space-y-3 min-w-0 xl:col-start-2 2xl:col-start-auto">

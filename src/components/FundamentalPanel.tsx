@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { WANTED } from '@/lib/vietcapFigures';
+import { SECTOR_MAP } from '@/lib/sectors';
 
 import { Profile } from './FundamentalExtras';
 import { label, series, type Data } from '@/lib/fundamental';
@@ -80,7 +81,10 @@ function useFundamentals(tickers: string[]) {
 
 export default function FundamentalPanel({ initialTicker = 'BSR' }: { initialTicker?: string }) {
   const [ticker, setTicker] = useState(initialTicker);
-  const [peers, setPeers] = useState('PLX, OIL, GAS, PVS');
+  // mặc định so với 4 mã cùng ngành; lựa chọn của người dùng gắn theo mã đang xem
+  const [picked, setPicked] = useState<{ ticker: string; peers: string } | null>(null);
+  const peers = picked?.ticker === ticker ? picked.peers : Object.keys(SECTOR_MAP).filter(t => t !== ticker && SECTOR_MAP[t] === SECTOR_MAP[ticker]).slice(0, 4).join(', ');
+  const setPeers = (next: string) => setPicked({ ticker, peers: next });
   const [top, setTop] = useState<keyof typeof MENU>('Thông tin chung');
   const [sub, setSub] = useState('Thông tin tài chính');
   const tab: string = MENU[top].length ? sub : top;

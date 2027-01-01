@@ -2,6 +2,9 @@
 import { Fragment, useEffect, useState } from 'react';
 import { series, label, type Data } from '@/lib/fundamental';
 import { WANTED } from '@/lib/vietcapFigures';
+import { Plus } from 'lucide-react';
+import { SECTOR_MAP } from '@/lib/sectors';
+import ComparePicker from './ComparePicker';
 
 type N = number | null;
 type Raw = Record<string, N>;
@@ -119,7 +122,7 @@ function useMarket(tickers: string[]) {
   return state;
 }
 
-/** Cột nhỏ theo thứ tự mã; vạch ngang là số gộp nhóm, xanh = từ mức gộp trở lên. */
+/** Cột nhỏ theo thứ tự mã; vạch ngang là chỉ số ngành, xanh = từ mức ngành trở lên. */
 function Spark({ values, mark }: { values: N[]; mark: N }) {
   const known = [...values, mark, 0].filter((v): v is number => v != null);
   const max = Math.max(...known), min = Math.min(...known), y = (v: number) => 22 - ((v - min) / (max - min || 1)) * 20;
@@ -137,13 +140,16 @@ const STORE = 'fa-compare';
 
 export default function FundamentalCompare({ ticker, tickers, all, onPeers }: { ticker: string; tickers: string[]; all: Record<string, Data | string>; onPeers: (peers: string) => void }) {
   const market = useMarket(tickers);
+  const [picking, setPicking] = useState(false);
+  const industry = SECTOR_MAP[ticker];
+  const sameIndustry = !!industry && tickers.every(t => SECTOR_MAP[t] === industry);
   const [saved, setSaved] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(STORE) ?? '[]'); } catch { return []; } });
   const peers = tickers.filter(t => t !== ticker);
   const data = (t: string) => (typeof all[t] === 'object' ? (all[t] as Data) : null);
   const raws = tickers.map(t => { const d = data(t); return d && market[t] ? extract(d, market[t]) : null; });
-  // Gộp nhóm: cộng số gốc rồi mới chia; thiếu ở bất kỳ mã nào đã tải thì bỏ trống
+  // Chỉ số ngành: cộng số gốc rồi mới chia; thiếu ở bất kỳ mã nào đã tải thì bỏ trống
   const loaded = raws.filter((r): r is Raw => r != null);
-  const group: Raw | null = loaded.length > 1 ? Object.fromEntries(Object.keys(loaded[0]).map(k => [k, loaded.reduce<N>((s, r) => add(s, r[k]), 0)])) : null;
+  const group: Raw | null = sameIndustry && loaded.length > 1 ? Object.fromEntries(Object.keys(loaded[0]).map(k => [k, loaded.reduce<N>((s, r) => add(s, r[k]), 0)])) : null;
 
   const save = () => {
     const next = [...new Set([tickers.join(', '), ...saved])].slice(0, 10);
@@ -159,14 +165,13 @@ export default function FundamentalCompare({ ticker, tickers, all, onPeers }: { 
           {saved.map(s => <option key={s}>{s}</option>)}
         </select>
         <button onClick={save} className={button}>Lưu mẫu</button>
-        <form onSubmit={e => { e.preventDefault(); const form = e.currentTarget, t = String(new FormData(form).get('add')).trim().toUpperCase(); if (/^[A-Z0-9]{3,10}$/.test(t)) onPeers([...peers, t].join(', ')); form.reset(); }}>
-          <input name="add" disabled={tickers.length >= 6} placeholder={tickers.length >= 6 ? 'Tối đa 6 mã' : '+ Thêm mã, Enter'} aria-label="Thêm mã so sánh" className={`${button} w-40 bg-transparent uppercase`} />
-        </form>
+        <button onClick={() => setPicking(true)} className={`${button} flex items-center gap-1.5 bg-[#5b2a86]/30 font-bold`}><Plus size={14} />Thêm mã</button>
+        {picking && <ComparePicker ticker={ticker} peers={peers} onSave={list => onPeers(list.join(', '))} onClose={() => setPicking(false)} />}
       </div>
       <div className="max-h-[75vh] overflow-auto border border-[#33374a]">
         <table className="w-full tabular-nums">
           <thead className="sticky top-0 z-20 bg-[#262a3b]"><tr>
-            <th className="sticky left-0 bg-[#262a3b] p-2 text-left">Thông tin</th><th className="p-2 text-right">Đơn vị</th><th className="p-2 text-right">Biểu đồ</th><th className="p-2 text-right">Gộp nhóm</th>
+            <th className="sticky left-0 bg-[#262a3b] p-2 text-left">Thông tin</th><th className="p-2 text-right">Đơn vị</th><th className="p-2 text-right">Biểu đồ</th><th className="p-2 text-right">Chỉ số ngành</th>
             {tickers.map(t => <th key={t} className="p-2 text-right text-[#8b7cf6]">{t}{t !== ticker && <button onClick={() => onPeers(peers.filter(p => p !== t).join(', '))} aria-label={`Bỏ ${t}`} className="ml-1 text-slate-500">×</button>}</th>)}
           </tr></thead>
           <tbody>
@@ -194,7 +199,7 @@ export default function FundamentalCompare({ ticker, tickers, all, onPeers }: { 
           </tbody>
         </table>
       </div>
-      <p className="text-slate-500">Số TTM là tổng 4 quý liền nhau; số dư lấy cuối quý mới nhất. “Gộp nhóm” tính từ các mã đang so sánh, không phải chỉ số toàn ngành.</p>
+      <p className="text-slate-500">Số TTM là tổng 4 quý liền nhau; số dư lấy cuối quý mới nhất. {sameIndustry ? `“Chỉ số ngành” (${industry}) tính gộp từ ${tickers.length} mã đang so sánh, không phải toàn bộ ngành.` : industry ? 'Đang có mã khác ngành nên không tính chỉ số ngành.' : `${ticker} chưa được phân ngành: bấm “Thêm mã” để chọn mã so sánh.`}</p>
     </div>
   );
 }

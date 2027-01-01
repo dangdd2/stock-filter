@@ -6,7 +6,9 @@ export const label = (r: Row) => `Q${r.lengthReport}/${r.yearReport}`;
 
 /** Chuỗi giá trị của chỉ tiêu đầu tiên khớp tên, canh theo quý của KQKD. */
 export function series(s: Statement, patterns: RegExp[], quarters: Row[], scale = 1e9) {
-  const field = patterns.map(re => s.fields.find(f => re.test(clean(f.titleVi)) || re.test(clean(f.fullTitleVi)))).find(Boolean)?.field;
+  // Nguồn trả chung chỉ tiêu của nhiều mẫu BCTC (DN, ngân hàng…): ưu tiên dòng khớp tên CÓ số liệu
+  const matches = patterns.flatMap(re => s.fields.filter(f => re.test(clean(f.titleVi)) || re.test(clean(f.fullTitleVi))));
+  const field = (matches.find(f => s.rows.some(r => typeof r[f.field] === 'number' && r[f.field] !== 0)) ?? matches[0])?.field;
   const by = new Map(s.rows.map(r => [label(r), r]));
   return quarters.map(q => {
     const v = field ? by.get(label(q))?.[field] : null;

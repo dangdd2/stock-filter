@@ -3,10 +3,13 @@ import { useState } from 'react';
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ChartColumn, ChartLine, FileText, Layers, RotateCw } from 'lucide-react';
 import { label, series, type Data } from '@/lib/fundamental';
+import { WANTED } from '@/lib/vietcapFigures';
+import type { StockChartData } from '@/lib/stockApi';
+import { RedLines, Valuation } from './FundamentalRisk';
 import ChartTip from './ChartTip';
 
 type N = number | null;
-type S = { name: string; values: N[]; type?: 'line'; right?: boolean; stack?: string };
+type S = { name: string; values: N[]; type?: 'line'; right?: boolean; stack?: string; unit?: string };
 const COLORS = ['#5b8cff', '#7dffb0', '#ffe066', '#ff6b7a', '#66d9ff', '#19c28f', '#ff8c42', '#df73ff'];
 const op = (f: (...v: number[]) => number, ...a: N[][]): N[] => a[0].map((_, i) => {
   const v = a.map(x => x[i]);
@@ -17,7 +20,7 @@ const op = (f: (...v: number[]) => number, ...a: N[][]): N[] => a[0].map((_, i) 
 
 function build({ balance, income, cash }: Data): [string, S[]][] {
   const q = income.rows;
-  const is = (re: RegExp) => series(income, [re], q), bs = (re: RegExp) => series(balance, [re], q), cf = (re: RegExp) => series(cash, [re], q);
+  const is = (...re: RegExp[]) => series(income, re, q), bs = (re: RegExp) => series(balance, [re], q), cf = (re: RegExp) => series(cash, [re], q);
   const back = (a: N[]) => a.map((_, i) => {
     const j = q.findIndex(r => r.lengthReport === q[i].lengthReport && r.yearReport === Number(q[i].yearReport) - 1);
     return j < 0 ? null : a[j];
@@ -31,7 +34,7 @@ function build({ balance, income, cash }: Data): [string, S[]][] {
   const pct = (a: N[], b: N[]) => op((x, y) => (x / y) * 100, a, b);
   const ratio = (a: N[], b: N[]) => op((x, y) => x / y, a, b);
 
-  const rev = is(/^doanh thu thuần/), net = is(/(lợi nhuận|cổ đông)[^.]*công ty mẹ|sau thuế thu nhập doanh nghiệp/);
+  const rev = is(/^doanh thu thuần/), net = is(...WANTED.profit, /sau thuế thu nhập doanh nghiệp/);
   const gross = is(/^lợi nhuận gộp/), pre = is(/(lợi nhuận|lãi).*trước thuế/), interest = is(/lãi vay/), cogs = is(/^giá vốn/);
   const assets = bs(/^tổng (cộng )?tài sản/), equity = bs(/^vốn chủ sở hữu/);
   const ca = bs(/^(tài sản ngắn hạn|tài sản lưu động)/), cl = bs(/^nợ ngắn hạn/);
@@ -56,13 +59,14 @@ function build({ balance, income, cash }: Data): [string, S[]][] {
     ['Hiệu suất hoạt động - TTM', ['phải trả', 'phải thu', 'hàng tồn kho'].flatMap((n, i) => [line(`Vòng quay ${n}`, turns[i]), { name: `Số ngày ${i === 2 ? 'tồn kho' : n}`, values: days[i], right: true }])],
     ['Khả năng thanh toán - TTM', [{ name: 'Dòng tiền tự do', values: op((o, c) => o - Math.abs(c), cfoT, ttm(capex)) }, { name: 'OCF', values: cfoT }, line('Thanh toán hiện hành', ratio(ca, cl), true), line('Thanh toán nhanh', ratio(op((a, b) => a - b, ca, stockv), cl), true), { name: 'Nợ vay dài hạn', values: ltDebt }]],
     ['Lưu chuyển tiền quý', [...stack([['LCTT từ hoạt động kinh doanh', cfo], ['LCTT từ hoạt động đầu tư', cfi], ['LCTT từ hoạt động tài chính', cff]]), line('LCTT trong kỳ', op((a, b, c) => a + b + c, cfo, cfi, cff))]],
-    ['Phân rã ROA - TTM', [line('Vòng quay tài sản', pct(revT, avg(assets)), true), line('Tỷ suất lợi nhuận', pct(netT, revT), true), { name: 'ROA TTM', values: pct(netT, avg(assets)) }]],
-    ['Phân rã ROE - TTM', [{ name: 'ROE TTM', values: pct(netT, avg(equity)) }, line('Đòn bẩy tài chính', pct(avg(assets), avg(equity)), true), line('Vòng quay tài sản', pct(revT, avg(assets)), true), line('Biên EBIT', pct(ebitT, revT), true), line('Gánh nặng lãi suất', pct(preT, ebitT), true), line('Gánh nặng thuế', pct(netT, preT), true)]],
+    ['Phân rã ROA - TTM', [{ ...line('Vòng quay tài sản', pct(revT, avg(assets)), true), unit: '%' }, line('Tỷ suất lợi nhuận', pct(netT, revT), true), { name: 'ROA TTM', values: pct(netT, avg(assets)) }]],
+    ['Phân rã ROE - TTM', [{ name: 'ROE TTM', values: pct(netT, avg(equity)) }, { ...line('Đòn bẩy tài chính', pct(avg(assets), avg(equity)), true), unit: '%' }, { ...line('Vòng quay tài sản', pct(revT, avg(assets)), true), unit: '%' }, line('Biên EBIT', pct(ebitT, revT), true), line('Gánh nặng lãi suất', pct(preT, ebitT), true), line('Gánh nặng thuế', pct(netT, preT), true)]],
     ['Tài sản quý', [...stack([['Tiền và các khoản tương đương tiền', money], ['Đầu tư tài chính ngắn hạn', invest], ['Tổng hàng tồn kho', stockv], ['Tài sản ngắn hạn khác', other], ['Các khoản phải thu', recv], ['Tài sản cố định', fixed], ['Tài sản khác', rest(assets, [money, invest, stockv, other, recv, fixed])]]), yoyAssets]],
     ['Nguồn vốn quý', [...stack([['Vay và nợ thuê tài chính ngắn hạn', stDebt], ['Vay và nợ thuê tài chính dài hạn', ltDebt], ['Phải trả người bán', payable], ['Người mua trả tiền trước', advance], ['Nợ và vốn khác', rest(assets, [stDebt, ltDebt, payable, advance, capital, retained])], ['Lợi nhuận chưa phân phối', retained], ['Vốn góp', capital]]), yoyAssets]],
   ];
 }
 
+const unitOf = (s: S) => s.unit ?? (/^Số ngày/.test(s.name) ? 'ngày' : /^(Vòng quay|Thanh toán|Đòn bẩy)/.test(s.name) ? 'lần' : /^(Tăng trưởng|Biên|ROA|ROE|Tỷ suất|Gánh nặng)/.test(s.name) ? '%' : 'tỷ');
 const show = (v: unknown) => (typeof v === 'number' ? v.toLocaleString('en-US', { maximumFractionDigits: 1 }) : '—');
 
 function Card({ title, list, quarters }: { title: string; list: S[]; quarters: string[] }) {
@@ -75,7 +79,9 @@ function Card({ title, list, quarters }: { title: string; list: S[]; quarters: s
     <figure className="min-w-0 bg-[#140c2c] p-2">
       <div className="flex justify-end gap-2">{tools.map(([name, Icon, click]) => <button key={name} title={name} aria-label={name} onClick={click}><Icon size={14} /></button>)}</div>
       <figcaption className="text-center font-bold">{title}</figcaption>
-      {table ? (
+      {list.every(s => s.values.slice(-quarters.length).every(v => v == null)) ? (
+        <p className="grid h-72 place-content-center px-6 text-center text-sm text-slate-400">Báo cáo của mã này không có: {list.map(s => s.name).join(', ')}.</p>
+      ) : table ? (
         <div className="h-72 overflow-auto text-xs">
           <table className="w-full text-right"><thead><tr><th />{data.map(d => <th key={String(d.q)} className="p-1">{d.q}</th>)}</tr></thead>
             <tbody>{list.map(s => <tr key={s.name}><th className="text-left">{s.name}</th>{data.map(d => <td key={String(d.q)} className="p-1">{show(d[s.name])}</td>)}</tr>)}</tbody></table>
@@ -93,8 +99,8 @@ function Card({ title, list, quarters }: { title: string; list: S[]; quarters: s
               const axis = s.right ? 'r' : 'l', color = COLORS[i % COLORS.length];
               const asLine = mode === 'line' || (mode === 'auto' && s.type === 'line');
               return asLine
-                ? <Line key={s.name} yAxisId={axis} dataKey={s.name} stroke={color} dot={{ r: 2 }} />
-                : <Bar key={s.name} yAxisId={axis} dataKey={s.name} fill={color} stackId={stacked ? axis : s.stack} />;
+                ? <Line key={s.name} unit={unitOf(s)} yAxisId={axis} dataKey={s.name} stroke={color} dot={{ r: 2 }} />
+                : <Bar key={s.name} unit={unitOf(s)} yAxisId={axis} dataKey={s.name} fill={color} stackId={stacked ? axis : s.stack} />;
             })}
           </ComposedChart>
         </ResponsiveContainer>
@@ -103,7 +109,7 @@ function Card({ title, list, quarters }: { title: string; list: S[]; quarters: s
   );
 }
 
-export default function Charts({ data }: { data: Data }) {
+export default function Charts({ data, bars }: { data: Data; bars: StockChartData[] }) {
   const quarters = data.income.rows.slice(-11).map(r => label(r).replace('/20', '.'));
-  return <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{build(data).map(([title, list]) => <Card key={title} title={title} list={list} quarters={quarters} />)}</div>;
+  return <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{build(data).map(([title, list]) => <Card key={title} title={title} list={list} quarters={quarters} />)}<RedLines data={data} /><Valuation data={data} bars={bars} /></div>;
 }

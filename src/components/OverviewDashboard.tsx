@@ -8,6 +8,7 @@ import WorldPanel from '@/components/dashboard/WorldPanel';
 import FlowPanel from '@/components/dashboard/FlowPanel';
 import AiNewsPanel from '@/components/dashboard/AiNewsPanel';
 import MacroBoard from '@/components/MacroBoard';
+import EventsTab from '@/components/dashboard/EventsTab';
 import OpportunityCard from '@/components/dashboard/OpportunityCard';
 import MarketPulse from '@/components/MarketPulse';
 import { getSector } from '@/lib/sectors';
@@ -15,7 +16,7 @@ import type { StockIndicatorResult, Watchlist } from '@/types';
 
 interface Props { data: StockIndicatorResult[]; onTickerClick: (t: string) => void; onOpenOpportunity: () => void; myTickers: string[]; watchlists: Watchlist[] }
 
-const AREAS = [['vn', 'Chỉ số Việt Nam'], ['world', 'Quốc tế'], ['macro', 'Vĩ mô']] as const;
+const AREAS = [['vn', 'Chỉ số Việt Nam'], ['world', 'Quốc tế'], ['events', 'Sự kiện'], ['macro', 'Vĩ mô']] as const;
 
 const TABS = [['heatmap', 'Bản đồ nhiệt'], ['news', 'AI cập nhật'], ['top', 'Top cổ phiếu'], ['flow', 'Dòng tiền']] as const;
 

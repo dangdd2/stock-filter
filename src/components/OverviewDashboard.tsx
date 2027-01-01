@@ -1,5 +1,7 @@
-import { useState } from 'react';
-import { layout, tone } from '@/lib/treemap';
+import { useEffect, useState } from 'react';
+import ExpandButton from '@/components/dashboard/ExpandButton';
+import { tone } from '@/lib/treemap';
+import HeatmapView from '@/components/dashboard/HeatmapView';
 import LiveMarket from '@/components/dashboard/LiveMarket';
 import IndexPanel from '@/components/dashboard/IndexPanel';
 import WorldPanel from '@/components/dashboard/WorldPanel';
@@ -9,21 +11,32 @@ import MacroBoard from '@/components/MacroBoard';
 import OpportunityCard from '@/components/dashboard/OpportunityCard';
 import MarketPulse from '@/components/MarketPulse';
 import { getSector } from '@/lib/sectors';
-import type { StockIndicatorResult } from '@/types';
+import type { StockIndicatorResult, Watchlist } from '@/types';
 
-interface Props { data: StockIndicatorResult[]; onTickerClick: (t: string) => void; onOpenOpportunity: (ticker?: string) => void; myTickers: string[] }
+interface Props { data: StockIndicatorResult[]; onTickerClick: (t: string) => void; onOpenOpportunity: () => void; myTickers: string[]; watchlists: Watchlist[] }
 
 const AREAS = [['vn', 'Chỉ số Việt Nam'], ['world', 'Quốc tế'], ['macro', 'Vĩ mô']] as const;
 
 const TABS = [['heatmap', 'Bản đồ nhiệt'], ['news', 'AI cập nhật'], ['top', 'Top cổ phiếu'], ['flow', 'Dòng tiền']] as const;
 
+const frame = 'rounded-2xl border border-slate-700 bg-slate-900 p-2 shadow-xl';
 const card = 'bg-slate-800 border border-slate-700 rounded-xl p-3';
 const num = (n: number, d = 0) => n.toLocaleString('vi-VN', { maximumFractionDigits: d });
 const pct = (n: number) => `${n > 0 ? '+' : ''}${num(n, 2)}%`;
 const signalOf = (d: StockIndicatorResult) =>
   d.macdBullishCross ? 'MACD cắt lên' : d.rsiBullishCross30 ? 'RSI vượt lại 30' : d.bbLowerReentry ? 'Trở lại trong dải BB' : null;
 
-export default function OverviewDashboard({ data, onTickerClick, onOpenOpportunity, myTickers }: Props) {
+export default function OverviewDashboard({ data, onTickerClick, onOpenOpportunity, myTickers, watchlists }: Props) {
+  // khối đang phóng to: chiếm chỗ hai cột đầu, cột tổng quan bên phải giữ nguyên
+  const [focus, setFocus] = useState<'index' | 'opp' | 'heat' | null>(null);
+  const toggle = (id: 'index' | 'opp' | 'heat') => { setFocus(f => (f === id ? null : id)); window.scrollTo(0, 0); };
+  useEffect(() => {
+    if (!focus) return;
+    // đang mở pop-up (khung chatbot ẩn không tính) thì Esc không thu nhỏ
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('[role="dialog"]:not([hidden])')) setFocus(null); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [focus]);
   const [area, setArea] = useState<(typeof AREAS)[number][0]>('vn');
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('heatmap');
   const rows = data.filter(d => !d.error && d.price > 0 && d.volume > 0).map(d => ({
@@ -47,62 +60,43 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
   ];
 
   return (
-    <div className="grid gap-3 items-start xl:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_360px]">
-      <div className="flex min-w-0 flex-col gap-3 max-h-[calc(100dvh-6rem)] xl:sticky xl:top-20 xl:row-span-2 2xl:row-span-1">
-        <div role="tablist" className="flex gap-1 rounded-xl border border-slate-700 bg-slate-800 p-1">
+    <div className={`grid gap-3 items-start ${focus ? 'xl:grid-cols-[minmax(0,1fr)_360px]' : 'xl:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_360px]'}`}>
+      <div className={`${frame} flex min-w-0 flex-col gap-2 h-[calc(100dvh-6rem)] xl:sticky xl:top-20 ${focus === null ? 'xl:row-span-2 2xl:row-span-1' : focus === 'index' ? '' : 'hidden'}`}>
+        <div role="tablist" className="flex shrink-0 items-center gap-1 border-b border-slate-700 pb-2">
           {AREAS.map(([id, label]) => (
             <button key={id} role="tab" aria-selected={area === id} onClick={() => setArea(id)}
-              className={`flex-1 rounded-lg py-1.5 text-sm font-semibold ${area === id ? 'bg-slate-700' : 'text-slate-400'}`}>{label}</button>
+              className={`rounded-md px-3 py-1.5 text-sm font-semibold ${area === id ? 'bg-slate-700' : 'text-slate-400 hover:text-slate-200'}`}>{label}</button>
           ))}
+          <ExpandButton full={focus === 'index'} onClick={() => toggle('index')} className="ml-auto hidden xl:block" />
         </div>
-        {/* key: đổi tab thì cuộn lại từ đầu */}
-        <div key={area} className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
-        {area === 'world' && <WorldPanel />}
-        {area === 'macro' && <MacroBoard compact />}
-        {area === 'vn' && <>
-        <IndexPanel data={data} onTickerClick={onTickerClick}>
-        <section className={card}>
-          <h2 className="font-bold mb-2">Thị trường live <span className="text-xs font-normal text-slate-400">Top 50 thanh khoản</span></h2>
-          <LiveMarket data={data} onTickerClick={onTickerClick} />
-        </section>
-        </IndexPanel>
-        </>}
-        </div>
+        {area === 'vn' ? (
+          <IndexPanel data={data} onTickerClick={onTickerClick}>
+            <section className={card}>
+              <h2 className="font-bold mb-2">Thị trường live <span className="text-xs font-normal text-slate-400">Top 50 thanh khoản</span></h2>
+              <LiveMarket data={data} onTickerClick={onTickerClick} />
+            </section>
+          </IndexPanel>
+        ) : (
+          // key: đổi tab thì cuộn lại từ đầu
+          <div key={area} className="thin-scroll min-h-0 flex-1 space-y-3 overflow-y-auto pr-1.5">
+            {area === 'world' ? <WorldPanel /> : <MacroBoard compact />}
+          </div>
+        )}
       </div>
 
-      <div className="space-y-3 min-w-0">
-        <OpportunityCard data={data} onOpen={onOpenOpportunity} />
-        <section className={card}>
-          <div role="tablist" className="flex gap-1 mb-3">
+      <div className={`space-y-3 min-w-0 ${focus === 'index' ? 'hidden' : ''}`}>
+        <div className={focus === 'heat' ? 'hidden' : ''}>
+          <OpportunityCard data={data} onPick={onTickerClick} onOpenAll={() => onOpenOpportunity()} full={focus === 'opp'} onToggle={() => toggle('opp')} />
+        </div>
+        <section className={`${card} ${focus === 'opp' ? 'hidden' : focus === 'heat' ? 'min-h-[calc(100dvh-6rem)]' : ''}`}>
+          <div role="tablist" className="flex flex-wrap gap-1 mb-3">
             {TABS.map(([id, label]) => (
               <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
                 className={`rounded-md px-3 py-1.5 text-sm font-semibold ${tab === id ? 'bg-slate-700' : 'text-slate-400'}`}>{label}</button>
             ))}
+            <ExpandButton full={focus === 'heat'} onClick={() => toggle('heat')} className="ml-auto" />
           </div>
-          {tab === 'heatmap' && (
-            <div className="overflow-x-auto">
-              <div className="relative h-[620px] min-w-[480px]">
-                {layout(sectors, { x: 0, y: 0, w: 100, h: 100 }).map(({ s, ...area }) => (
-                  <div key={s.name} className="absolute flex flex-col overflow-hidden border-2 border-slate-800"
-                    style={{ left: `${area.x}%`, top: `${area.y}%`, width: `${area.w}%`, height: `${area.h}%` }}>
-                    <p title={`${s.name} ${pct(s.pct)}`} className="truncate px-1 text-[11px] font-bold">{s.name}</p>
-                    <div className="relative flex-1">
-                      {layout(s.items, { x: 0, y: 0, w: 100, h: 100 }).map(({ s: r, ...box }) => {
-                        const share = box.w * box.h * area.w * area.h / 1e4; // % diện tích toàn bản đồ
-                        return (
-                          <button key={r.symbol} onClick={() => onTickerClick(r.symbol)} title={`${r.symbol} ${pct(r.pct)}`} aria-label={`${r.symbol} ${pct(r.pct)}`}
-                            className="absolute overflow-hidden border border-slate-900 text-white text-[10px] font-semibold leading-tight"
-                            style={{ left: `${box.x}%`, top: `${box.y}%`, width: `${box.w}%`, height: `${box.h}%`, background: tone(r.pct), textShadow: '0 1px 2px #000' }}>
-                            {share > 0.35 && r.symbol}{share > 0.8 && <><br />{pct(r.pct)}</>}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          {tab === 'heatmap' && <HeatmapView data={data} watchlists={watchlists} full={focus === 'heat'} onPick={onTickerClick} />}
           {tab === 'news' && <AiNewsPanel tickers={rows.map(r => r.symbol)} mine={myTickers} onTickerClick={onTickerClick} />}
           {tab === 'top' && (
             <div className="grid gap-4 sm:grid-cols-3">
@@ -136,7 +130,7 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
         </section>
       </div>
 
-      <aside className="space-y-3 min-w-0 xl:col-start-2 2xl:col-start-auto">
+      <aside className={`${frame} space-y-3 min-w-0 ${focus ? 'thin-scroll xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto' : 'xl:col-start-2 2xl:col-start-auto'}`}>
         <MarketPulse data={data} sectors={sectors} onTickerClick={onTickerClick} />
         <section className={card}>
           <h2 className="font-bold mb-2">Mã có tín hiệu kỹ thuật</h2>

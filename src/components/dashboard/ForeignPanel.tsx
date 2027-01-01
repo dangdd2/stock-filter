@@ -10,8 +10,8 @@ import type { ForeignSession } from '@/lib/foreignIntraday';
 const num = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 0 });
 const day = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
 // rút giờ nghỉ trưa 11:30–13:00 còn 30 phút cho đỡ phí chỗ
-const x = (t: number) => (t <= 41400 ? t : t >= 46800 ? t - 3600 : 41400 + (t - 41400) / 3);
-const TICKS = [[32400, '09:00'], [36000, '10:00'], [39600, '11:00'], [41400, '11:30'], [46800, '13:00'], [50400, '14:00'], [52200, '14:30'], [54000, '15:00']] as const;
+export const x = (t: number) => (t <= 41400 ? t : t >= 46800 ? t - 3600 : 41400 + (t - 41400) / 3);
+export const TICKS = [[32400, '09:00'], [36000, '10:00'], [39600, '11:00'], [41400, '11:30'], [46800, '13:00'], [50400, '14:00'], [52200, '14:30'], [54000, '15:00']] as const;
 const BLUE = '#1d9bf0', RED = '#f31260', ORANGE = '#ffa53a';
 
 function Badge({ viewBox, text, color }: { viewBox?: { x?: number; y?: number }; text: string; color: string }) {

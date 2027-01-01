@@ -160,7 +160,7 @@ export default function Home() {
   const onWatchlistTickerClick = (t: string) => { setActiveTab('watchlist'); handleSignalTickerClick(t); };
 
   return (
-    <div className={`text-slate-100 font-sans ${activeTab === 'chart' ? 'flex min-h-dvh flex-col bg-[var(--chart-page)] lg:h-dvh lg:overflow-hidden' : 'min-h-screen bg-slate-900 pb-24'}`}>
+    <div className={`text-slate-100 font-sans ${activeTab === 'chart' ? 'flex min-h-dvh flex-col bg-[var(--chart-page)] lg:h-dvh lg:overflow-hidden' : `min-h-screen bg-slate-900 pb-24 ${activeTab === 'overview' ? 'dash-bg' : ''}`}`}>
       <Header
         activeTab={activeTab} setActiveTab={t => { if (t === 'bulletin') { setShowBulletin(true); return; } setOppFocus(null); changeTab(t); }}
         onSearch={setChartTicker}
@@ -178,9 +178,9 @@ export default function Home() {
         {activeTab === 'events' && <CompanyEventsPanel />}
         {activeTab === 'opportunity' && <OpportunityPanel key={oppFocus?.nonce ?? 0} initialQuery={oppFocus?.ticker} data={allData} onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'strength' && <MoneyStrength data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} />}
-        {activeTab === 'overview' && <OverviewDashboard data={allData} onTickerClick={onWatchlistTickerClick}
+        {activeTab === 'overview' && <OverviewDashboard watchlists={wl.watchlists} data={allData} onTickerClick={setChartTicker}
           myTickers={wl.watchlists.filter(w => w.id !== MASTER_ID).flatMap(w => w.tickers)}
-          onOpenOpportunity={t => { setOppFocus(t ? { ticker: t, nonce: Date.now() } : null); changeTab('opportunity'); }} />}
+          onOpenOpportunity={() => { setOppFocus(null); changeTab('opportunity'); }} />}
         {activeTab === 'sentiment' && <MarketSentimentPanel data={allData} />}
         {activeTab === 'news' && <MarketNewsPanel />}
         {activeTab === 'sector' && <SectorAnalysis onTickerClick={onWatchlistTickerClick} />}

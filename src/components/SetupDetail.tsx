@@ -39,7 +39,7 @@ function Label({ x, y, color, text }: { x: number; y: number; color: string; tex
   return <text x={x} y={y} textAnchor="end" fill={color} fontSize="12" fontWeight="bold">{text}</text>;
 }
 
-function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<typeof analyze> }) {
+function Chart({ o, bars, a, height }: { o: Opportunity; bars: Bar[]; a: ReturnType<typeof analyze>; height?: number }) {
   // đánh số đỉnh/đáy theo thứ tự thời gian cho các mẫu chưa có tên điểm
   const count = { high: 0, low: 0 };
   const points = [...o.points].sort((p, q) => p.index - q.index).map(p => ({
@@ -72,7 +72,7 @@ function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<type
   ];
 
   return (
-    <SetupChart key={o.ticker} bars={bars} from={start} levels={levels}>
+    <SetupChart key={o.ticker} bars={bars} from={start} levels={levels} height={height}>
       {({ x, y, width: W }: Geo) => {
         const zoneX = x(fired ? a.hit : last);
         return <>
@@ -136,7 +136,7 @@ function Chart({ o, bars, a }: { o: Opportunity; bars: Bar[]; a: ReturnType<type
   );
 }
 
-export default function SetupDetail({ o }: { o: Opportunity }) {
+export default function SetupDetail({ o, compact }: { o: Opportunity; compact?: boolean }) {
   const [res, setRes] = useState<{ ticker: string; bars?: Bar[] }>();
   const feed = useFeed();
   useEffect(() => {
@@ -251,7 +251,7 @@ export default function SetupDetail({ o }: { o: Opportunity }) {
       </div>
       <div className="rounded-lg border border-slate-700 p-2">
         {bars && a ? <>
-          <Chart o={o} bars={bars} a={a} />
+          <Chart o={o} bars={bars} a={a} height={compact ? 220 : undefined} />
         </> : <p className="py-16 text-center text-sm text-slate-500">{current ? 'Không tải được biểu đồ. Chọn lại mã để thử lại.' : 'Đang tải biểu đồ...'}</p>}
       </div>
 
@@ -262,7 +262,7 @@ export default function SetupDetail({ o }: { o: Opportunity }) {
         </dl>
       </div>
 
-      {o.type === 'ai' && bars && a && (
+      {!compact && o.type === 'ai' && bars && a && (
         <div className="rounded-lg border border-slate-700 p-3">
           <h3 className="font-bold text-sm mb-2">Lịch sử lệnh mua</h3>
           <table className="w-full text-sm">
@@ -282,7 +282,7 @@ export default function SetupDetail({ o }: { o: Opportunity }) {
         </div>
       )}
 
-      {o.type !== 'ai' && events.length > 0 && bars && (
+      {!compact && o.type !== 'ai' && events.length > 0 && bars && (
         <div className="rounded-lg border border-slate-700 p-3">
           <h3 className="font-bold text-sm mb-2">Cấu tạo thiết lập {SETUPS[o.type]}</h3>
           <table className="w-full text-sm">

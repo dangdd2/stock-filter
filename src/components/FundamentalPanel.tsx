@@ -4,6 +4,7 @@ import { WANTED } from '@/lib/vietcapFigures';
 
 import { Profile } from './FundamentalExtras';
 import { label, series, type Data } from '@/lib/fundamental';
+import FundamentalScore from './FundamentalScore';
 import Charts from './FundamentalCharts';
 import Overview from './FundamentalOverview';
 import Holders from './FundamentalHolders';
@@ -22,7 +23,6 @@ const MENU = {
   '4M & CANSLIM': [], 'Biểu đồ': [], 'So sánh': [], 'BCTC gốc': [],
 };
 const KINDS: Record<string, Kind> = { 'Bảng cân đối kế toán': 'balance', 'Kết quả kinh doanh': 'income', 'Lưu chuyển tiền tệ': 'cash' };
-const fmt = (v: number | null, d = 1) => (v == null ? '—' : v.toLocaleString('vi-VN', { maximumFractionDigits: d }));
 const div = (a: number | null, b: number | null, k = 100) => (a == null || !b ? null : (a / b) * k);
 
 function analyse({ balance, income, cash }: Data) {
@@ -59,27 +59,6 @@ function analyse({ balance, income, cash }: Data) {
     ['Dòng tiền kinh doanh', 'tỷ', ocf],
   ];
   return { metrics, quarters: q.map(label), profitTtm: profitTtm.at(-1) ?? null };
-}
-
-/** Chấm các tiêu chí tính được từ BCTC; phần cần đánh giá định tính không chấm. */
-function Scorecard({ metrics }: { metrics: Metric[] }) {
-  const last = (name: string, back = 0) => metrics.find(m => m[0] === name)?.[2].at(-1 - back) ?? null;
-  const eps = last('EPS 4 quý'), prior = last('EPS 4 quý', 4);
-  const checks: [string, number | null, number, string][] = [
-    ['C: tăng trưởng LNST quý cùng kỳ từ 25%', last('Tăng trưởng LNST cùng kỳ'), 25, '%'],
-    ['A: tăng trưởng EPS 4 quý từ 25%', eps != null && prior && prior > 0 ? (eps / prior - 1) * 100 : null, 25, '%'],
-    ['CANSLIM: ROE từ 17%', last('ROE 4 quý'), 17, '%'],
-    ['4M, lợi thế: biên gộp từ 20%', last('Biên lợi nhuận gộp'), 20, '%'],
-    ['4M, quản trị: nợ / vốn chủ không quá 1', last('Nợ / Vốn chủ'), 1, 'lần'],
-  ];
-  return (
-    <ul className="space-y-1 text-sm">
-      {checks.map(([name, v, min, unit]) => (
-        <li key={name}>{v == null ? '—' : (unit === 'lần' ? v >= 0 && v <= min : v >= min) ? '✅' : '❌'} {name}: {fmt(v, 2)} {unit}</li>
-      ))}
-      <li className="text-slate-500">Chưa chấm: N, S, L, I, M, ý nghĩa doanh nghiệp và biên an toàn.</li>
-    </ul>
-  );
 }
 
 function useFundamentals(tickers: string[]) {
@@ -128,7 +107,7 @@ export default function FundamentalPanel({ initialTicker = 'BSR' }: { initialTic
       <div className="flex flex-wrap gap-px">{MENU[top].map(t => <button key={t} onClick={() => setSub(t)} className={`bg-[#262a3b] px-5 py-2 text-sm font-bold ${sub === t ? 'text-[#a935ff]' : ''}`}>{t}</button>)}</div>
       {tab === 'Nước ngoài' || tab === 'Tự doanh' ? <Trading key={`${ticker}${tab}`} ticker={ticker} tab={tab === 'Nước ngoài' ? 'foreign' : 'prop'} bars={bars} /> : tab === 'Sự kiện' ? <Events ticker={ticker} /> : tab === 'Cổ đông' ? <Holders ticker={ticker} /> : tab === 'Thông tin giao dịch' ? <Insiders ticker={ticker} /> : tab === 'BCTC gốc' ? <Documents ticker={ticker} /> : tab === 'Hồ sơ' ? <div className="flex flex-col gap-4 xl:flex-row"><div className="min-w-0 flex-1"><Profile ticker={ticker} /></div><Leaders ticker={ticker} /></div> : tab === 'So sánh' ? <FundamentalCompare ticker={ticker} tickers={compare} all={all} onPeers={setPeers} /> : !view ? (
         <p>{typeof data === 'string' ? data : 'Đang tải báo cáo tài chính…'}</p>
-      ) : tab === 'Biểu đồ' ? <Charts data={data as Data} /> : tab === '4M & CANSLIM' ? <Scorecard metrics={view.metrics} /> : tab === 'Chỉ tiêu tài chính' ? <Ratios ticker={ticker} data={data as Data} bars={bars} /> : tab !== 'Thông tin tài chính' ? <Statement key={ticker} statement={(data as Data)[KINDS[tab]]} kind={KINDS[tab]} /> : (
+      ) : tab === 'Biểu đồ' ? <Charts data={data as Data} /> : tab === '4M & CANSLIM' ? <FundamentalScore data={data as Data} /> : tab === 'Chỉ tiêu tài chính' ? <Ratios ticker={ticker} data={data as Data} bars={bars} /> : tab !== 'Thông tin tài chính' ? <Statement key={ticker} statement={(data as Data)[KINDS[tab]]} kind={KINDS[tab]} /> : (
         <Overview ticker={ticker} data={data as Data} />
       )}
       </div>

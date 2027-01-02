@@ -1,6 +1,6 @@
 import type { FieldKey } from '@/lib/screener';
 
-export const MAIN = ['Thông tin chung', 'Cơ bản', 'Kỹ thuật', 'KungFuStocksPro'] as const;
+export const MAIN = ['Thông tin chung', 'Cơ bản', 'Kỹ thuật', 'System'] as const;
 export type Main = (typeof MAIN)[number];
 export const tabOf = (k: FieldKey): Main => k === 'marketCapB' ? MAIN[0] : k === 'pe' || k === 'eps' ? MAIN[1] : MAIN[2];
 /** Nhãn trong pop-up → trường có dữ liệu; nhãn không có ở đây sẽ bị làm mờ. */
@@ -33,7 +33,7 @@ export const SECTIONS: Record<Main, [string, string][]> = {
     ['Chỉ báo kỹ thuật', 'RSI hiện tại,Đường MACD,Đường MACD vs đường Signal,Giá vs Bollinger Band,MACD Histogram,MFI (14),Stoch %K,Stoch %D,BB %B,OBV Trend'],
     ['Các mẫu hình', 'Vai đầu vai ở đỉnh,Vai đầu vai ở đáy,Hai đỉnh,Hai đáy,Cốc tay cầm'],
   ],
-  KungFuStocksPro: [
+  System: [
     ['Điểm 4M', 'Điểm 4M,Thay đổi điểm 4M gần đây'],
     ['Điểm CANSLIM', 'Điểm CANSLIM,Thay đổi điểm Canslim gần đây'],
     ['Sức mạnh tương đối RS', 'RS-S Cổ phiếu,RS-M Cổ phiếu,RS-L Cổ phiếu,RS Ngành,Thay đổi RS-S cổ phiếu gần đây,Thay đổi RS ngành gần đây'],

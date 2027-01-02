@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { Download, Save, RotateCcw, Pencil, Trash2, Move, Copy, Maximize, Info } from 'lucide-react';
 import css from './StockFilter.module.css';
 import { MAIN, KEYS, SECTIONS, tabOf, type Main } from './stockFilterCatalog';
+import StockFilterTable, { TABS, columnsOf, type Tab, type Names } from './StockFilterTable';
+import { useJson } from '@/components/dashboard/useJson';
 import SidePanel from '@/components/chart/SidePanel';
 import { FIELD_META, extractField, type FieldKey } from '@/lib/screener';
 import { getSector } from '@/lib/sectors';
@@ -28,19 +30,19 @@ const PRESETS: [string, string, Filter][] = [
 ];
 const KEY = 'vn_stock_filters';
 const load = (): Record<string, Filter> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { return {}; } };
-const show = (v: number | null, k: FieldKey) => v == null ? '--' : v.toLocaleString('en-US', { maximumFractionDigits: FIELD_META[k].decimals });
 const box = css.box;
 const btn = css.btn;
 
 export default function StockFilter({ data, wl, onFundamental }: { data: Stock[]; wl: UseWatchlistsReturn; onFundamental: (t: string) => void }) {
   const [f, setF] = useState<Filter>(EMPTY);
+  const { data: info } = useJson<Names>('/api/company-names');
   const [saved, setSaved] = useState(load);
   const [draft, setDraft] = useState<FieldKey[] | null>(null);
   const [main, setMain] = useState<Main>(MAIN[0]);
   const [drag, setDrag] = useState<FieldKey | null>(null);
   const [full, setFull] = useState(false);
-  const [sort, setSort] = useState<{ k: FieldKey | 'ticker'; dir: 1 | -1 }>({ k: 'ticker', dir: 1 });
-  const [tab, setTab] = useState('');
+  const [tab, setTab] = useState<Tab>(TABS[0]);
+  const [floor, setFloor] = useState('');
   const [picked, setPicked] = useState('');
 
   const match = (x: Filter) => {
@@ -56,10 +58,8 @@ export default function StockFilter({ data, wl, onFundamental }: { data: Stock[]
         return v != null && (r.op === '>' ? v > Number(r.v) : v < Number(r.v));
       }));
   };
-  const rows = match(f).sort((a, b) => sort.k === 'ticker'
-    ? sort.dir * a.ticker.localeCompare(b.ticker)
-    : sort.dir * ((extractField(a, sort.k) ?? -Infinity) - (extractField(b, sort.k) ?? -Infinity)));
-  const columns = tab ? ALL_FIELDS.filter(k => FIELD_META[k].group === tab) : f.fields;
+  const rows = match(f).filter(x => !floor || info?.floors[x.ticker] === floor);
+  const columns = columnsOf(tab, f.fields, info ?? null);
   const selected = picked || rows[0]?.ticker;
   const sectors = [...new Set(data.map(s => getSector(s.ticker)))].sort();
   const setRule = (k: FieldKey, r: Partial<Rule>) => setF({ ...f, rules: { ...f.rules, [k]: { op: '>', v: '', ...f.rules[k], ...r } } });
@@ -75,12 +75,11 @@ export default function StockFilter({ data, wl, onFundamental }: { data: Stock[]
     const fixed = label === 'Ngành';
     return <input type="checkbox" aria-label={text} title={k || fixed ? text : 'Chưa có dữ liệu'} disabled={!k} checked={fixed || (!!k && !!draft?.includes(k))} onChange={() => k && toggle(k)} />;
   };
-  const sortBy = (k: FieldKey | 'ticker') => setSort({ k, dir: sort.k === k && sort.dir === 1 ? -1 : 1 });
   const save = (next: Record<string, Filter>) => { setSaved(next); try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {} };
 
   const exportCsv = () => {
-    const lines = [['Mã', 'Ngành', ...columns.map(k => FIELD_META[k].label)],
-      ...rows.map(s => [s.ticker, getSector(s.ticker), ...columns.map(k => extractField(s, k) ?? '')])];
+    const lines = [['Mã', ...columns.map(c => c.label)],
+      ...rows.map(s => [s.ticker, ...columns.map(c => c.get?.(s) ?? '')])];
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.map(l => l.map(c => `"${c}"`).join(',')).join('\n')], { type: 'text/csv' }));
     a.download = 'bo-loc-co-phieu.csv';
@@ -111,7 +110,7 @@ export default function StockFilter({ data, wl, onFundamental }: { data: Stock[]
           <button className={btn} onClick={() => save({ ...saved, [`Bộ lọc ${new Date().toLocaleString('vi-VN')}`]: f })}><Save size={13} /> Lưu</button>
           <button className={btn} onClick={() => { const n = prompt('Tên bản sao', 'Bản sao'); if (n) save({ ...saved, [n]: f }); }}><Copy size={13} /> Tạo bản sao</button>
           <button className={btn} onClick={() => setDraft(f.fields)}><Pencil size={13} /> Tùy chỉnh tiêu chí</button>
-          <button className={btn} onClick={() => setF({ ...f, q: '', list: '', sector: '', rules: {} })}><RotateCcw size={13} /> Reset giá trị</button>
+          <button className={btn} onClick={() => setF({ ...f, q: '', list: '', sector: '', rules: {} })} onClickCapture={() => setFloor('')}><RotateCcw size={13} /> Reset giá trị</button>
         </div>
 
         {draft && (
@@ -158,7 +157,7 @@ export default function StockFilter({ data, wl, onFundamental }: { data: Stock[]
 
         {MAIN.slice(0, 3).map(m => (
           <details key={m} open className={css.group}>
-            <summary className="cursor-pointer text-sm font-bold">{m} <span className="rounded bg-slate-600 px-1.5 text-xs">{f.fields.filter(k => tabOf(k) === m).length + (m === MAIN[0] ? 3 : 0)}</span></summary>
+            <summary className="cursor-pointer text-sm font-bold">{m} <span className="rounded bg-slate-600 px-1.5 text-xs">{f.fields.filter(k => tabOf(k) === m).length + (m === MAIN[0] ? 4 : 0)}</span></summary>
             <div className="mt-2 grid grid-cols-2 gap-3 md:grid-cols-5">
           {m === MAIN[0] && <>
           <label className="text-xs">Mã CK<input value={f.q} onChange={e => setF({ ...f, q: e.target.value })} className={`${box} block w-full`} /></label>
@@ -168,6 +167,9 @@ export default function StockFilter({ data, wl, onFundamental }: { data: Stock[]
           <label className="text-xs">Ngành<select value={f.sector} onChange={e => setF({ ...f, sector: e.target.value })} className={`${box} block w-full`}>
             <option value="">Tất cả</option>{sectors.map(s => <option key={s}>{s}</option>)}
           </select></label>
+            <label className="text-xs">Sàn<select value={floor} onChange={e => setFloor(e.target.value)} className={`${box} block w-full`}>
+              <option value="">Tất cả</option>{['HOSE', 'HNX', 'UPCOM'].map(x => <option key={x}>{x}</option>)}
+            </select></label>
           </>}
           {f.fields.filter(k => tabOf(k) === m).map(k => (
             <div key={k} className="text-xs">{FIELD_META[k].label}{FIELD_META[k].unit && ` (${FIELD_META[k].unit})`}
@@ -185,35 +187,17 @@ export default function StockFilter({ data, wl, onFundamental }: { data: Stock[]
           <b>Kết quả lọc: {rows.length} mã</b>
           <div className="flex gap-2"><button onClick={exportCsv} className={`${btn} !border-emerald-600 !bg-emerald-700`}><Download size={13} /> Xuất File Excel</button><button aria-label="Toàn màn hình" className={btn} onClick={() => setFull(!full)}><Maximize size={14} /></button></div>
         </div>
-        <div className="flex flex-wrap gap-1">
-          {['', ...GROUPS].map(g => <button key={g} onClick={() => setTab(g)} className={css.tab} data-on={tab === g}>{g || 'Tiêu chí đã chọn'}</button>)}
-        </div>
-        <div className="max-h-[60vh] overflow-auto rounded-xl border border-slate-700">
-          <table className="w-full whitespace-nowrap text-xs">
-            <thead className="sticky top-0 bg-slate-800">
-              <tr>
-                <th className="cursor-pointer p-2" onClick={() => sortBy('ticker')}>Mã CK ↕</th><th className="p-2">Ngành</th>
-                {columns.map(k => <th key={k} className="cursor-pointer p-2 text-right" onClick={() => sortBy(k)}>{FIELD_META[k].label} ↕</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(s => (
-                <tr key={s.ticker} onClick={() => setPicked(s.ticker)} className={`cursor-pointer border-t border-slate-800 hover:bg-slate-800 ${selected === s.ticker ? 'bg-slate-800' : ''}`}>
-                  <td className="p-2 text-center font-bold text-purple-400">{s.ticker}</td><td className="p-2">{getSector(s.ticker)}</td>
-                  {columns.map(k => {
-                    const v = extractField(s, k);
-                    return <td key={k} className={`p-2 text-right tabular-nums ${k.startsWith('change') && v ? (v > 0 ? 'text-emerald-400' : 'text-rose-400') : ''}`}>{show(v, k)}</td>;
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div>
+          <div className="flex flex-wrap bg-slate-800">
+            {TABS.map(t => <button key={t} onClick={() => setTab(t)} className={css.tab} data-on={tab === t}>{t}</button>)}
+          </div>
+          <StockFilterTable key={tab} rows={rows} columns={columns} wl={wl} selected={selected} onPick={setPicked} />
         </div>
       </div>
       {selected && (
-        <aside className="flex h-[80vh] shrink-0 xl:sticky xl:top-2">
+        <div className="h-[85vh] w-full min-w-0 shrink-0 overflow-hidden xl:sticky xl:top-2 xl:w-[400px] [&>aside]:h-full [&>aside]:w-full">
           <SidePanel symbol={selected} data={data} wl={wl} onOpen={setPicked} onInfo={() => {}} onFundamental={onFundamental} />
-        </aside>
+        </div>
       )}
     </div>
   );

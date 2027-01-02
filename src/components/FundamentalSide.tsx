@@ -82,7 +82,7 @@ export function Side({ ticker, bars, eps, profit, equity }: { ticker: string; ba
 }
 
 const pick = (r: Obj, ...keys: string[]) => { const k = keys.find(k => typeof r[k] === 'number'); return k ? (r[k] as number) : null; };
-const dateMs = (v: unknown) => {
+export const dateMs = (v: unknown) => {
   const s = String(v ?? ''), net = /\/Date\((\d+)/.exec(s), vn = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(s);
   return net ? Number(net[1]) : Date.parse(vn ? `${vn[3]}-${vn[2]}-${vn[1]}` : s);
 };

@@ -6,6 +6,7 @@ import LiveMarket from '@/components/dashboard/LiveMarket';
 import IndexPanel from '@/components/dashboard/IndexPanel';
 import WorldPanel from '@/components/dashboard/WorldPanel';
 import FlowPanel from '@/components/dashboard/FlowPanel';
+import TopStocks from '@/components/dashboard/TopStocks';
 import AiNewsPanel from '@/components/dashboard/AiNewsPanel';
 import MacroBoard from '@/components/MacroBoard';
 import EventsTab from '@/components/dashboard/EventsTab';
@@ -56,12 +57,6 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
   }).sort((a, b) => b.value - a.value);
   const picks = rows.filter(r => signalOf(r.d)).slice(0, 7);
 
-  const movers: [string, typeof rows][] = [
-    ['Tăng mạnh', rows.filter(r => r.pct > 0).sort((a, b) => b.pct - a.pct)],
-    ['Giảm mạnh', rows.filter(r => r.pct < 0).sort((a, b) => a.pct - b.pct)],
-    ['Giá trị khớp lớn', rows],
-  ];
-
   return (
     <div className={`${montserrat.className} dash-compact grid gap-3 items-start xl:h-full xl:min-h-0 xl:items-stretch ${focus ? 'xl:grid-cols-[minmax(0,1fr)_360px] xl:grid-rows-[minmax(0,1fr)]' : 'xl:grid-cols-2 xl:grid-rows-[minmax(0,1fr)_minmax(0,1fr)] 2xl:grid-cols-[minmax(500px,1fr)_minmax(0,1.35fr)_360px] 2xl:grid-rows-[minmax(0,1fr)]'}`}>
       <div className={`${frame} flex min-w-0 flex-col gap-2 h-[calc(100dvh-6rem)] xl:h-full xl:min-h-0 ${focus === null ? 'xl:row-span-2 2xl:row-span-1' : focus === 'index' ? '' : 'hidden'}`}>
@@ -101,24 +96,10 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
           </div>
           {tab === 'heatmap' && <HeatmapView data={data} watchlists={watchlists} full={focus === 'heat'} onPick={onTickerClick} />}
           {tab === 'news' && <AiNewsPanel tickers={rows.map(r => r.symbol)} mine={myTickers} onTickerClick={onTickerClick} />}
-          {tab === 'top' && (
-            <div className="grid gap-4 sm:grid-cols-3">
-              {movers.map(([title, list]) => (
-                <div key={title}>
-                  <h3 className="text-sm font-semibold mb-1">{title}</h3>
-                  {list.slice(0, 10).map(r => (
-                    <button key={r.symbol} onClick={() => onTickerClick(r.symbol)} className="w-full flex justify-between py-1.5 text-sm border-b border-slate-700 hover:bg-slate-700">
-                      <b>{r.symbol}</b><span style={{ color: tone(r.pct) }}>{pct(r.pct)}</span>
-                    </button>
-                  ))}
-                  {!list.length && <p className="text-sm text-slate-400">Không có mã nào.</p>}
-                </div>
-              ))}
-            </div>
-          )}
+          {tab === 'top' && <TopStocks data={data} onTickerClick={onTickerClick} />}
           {tab === 'flow' && (
             <div>
-              <FlowPanel />
+              <FlowPanel tickers={rows.map(r => r.symbol)} />
               <p className="text-xs text-slate-400 mt-4 mb-2">Giá trị khớp ước tính theo ngành (giá × khối lượng), màu theo mức tăng giảm.</p>
               {sectors.map(s => (
                 <div key={s.name} className="flex items-center gap-2 py-1 text-sm">

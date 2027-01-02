@@ -20,7 +20,7 @@ const PROP_LIMIT = 60;
 
 const ty = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 const propCache = new Map<string, Promise<Record<string, unknown>[]>>();
-const propRows = (ticker: string) => {
+export const propRows = (ticker: string) => {
   let hit = propCache.get(ticker);
   if (!hit) {
     hit = fetch(`/api/fundamental/${ticker}/prop`).then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))).then(j => records(j.data));

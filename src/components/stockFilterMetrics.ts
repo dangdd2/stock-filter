@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FIELD_META, extractField, type FieldKey } from '@/lib/screener';
 import { series, type Data } from '@/lib/fundamental';
-import type { FinancialsData } from '@/app/api/financials/[ticker]/route';
 import { WANTED, type Row } from '@/lib/vietcapFigures';
 import { scorecards, total } from '@/lib/scorecard';
 import { getSector } from '@/lib/sectors';
@@ -109,8 +108,8 @@ export function useFinancials(tickers: string[], needed: boolean) {
     const work = async () => {
       for (let t = queue.shift(); t && !stop; t = queue.shift()) {
         try {
-          const res = await fetch(`/api/financials/${t}`);
-          if (res.ok) cache.set(t, figures(((await res.json()) as FinancialsData).quarterly));
+          const res = await fetch(`/api/fundamental/${t}`);
+          if (res.ok) cache.set(t, figures((await res.json()) as Data));
         } catch (e) { console.warn('Không tải được BCTC', t, e); }
         if (!stop) setDone(d => d + 1);
       }

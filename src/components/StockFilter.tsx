@@ -90,8 +90,8 @@ export default function StockFilter({ data, wl, onFundamental }: { data: Stock[]
   };
 
   return (
-    <div className={`${css.root} flex flex-col gap-2 xl:flex-row`}>
-      <div className={`${css.panel} min-w-0 flex-1 space-y-3 ${full ? 'fixed inset-0 z-50 overflow-auto' : ''}`}>
+    <div className={`${css.root} flex flex-col gap-2 xl:min-h-0 xl:flex-1 xl:flex-row`}>
+      <div className={`${css.panel} min-w-0 flex-1 space-y-3 xl:min-h-0 xl:overflow-y-auto ${full ? 'fixed inset-0 z-50 overflow-auto' : ''}`}>
         <div className="flex flex-wrap gap-2">
           {PRESETS.map(([name, desc, p]) => {
             const hit = match(p);
@@ -197,7 +197,7 @@ export default function StockFilter({ data, wl, onFundamental }: { data: Stock[]
         </div>
       </div>
       {selected && (
-        <div className="h-[85vh] w-full min-w-0 shrink-0 overflow-hidden xl:sticky xl:top-2 xl:w-[400px] [&>aside]:h-full [&>aside]:w-full">
+        <div className="h-[85vh] w-full min-w-0 shrink-0 overflow-hidden xl:h-full xl:w-[400px] [&>aside]:h-full [&>aside]:w-full">
           <SidePanel symbol={selected} data={data} wl={wl} onOpen={setPicked} onInfo={() => {}} onFundamental={onFundamental} />
         </div>
       )}

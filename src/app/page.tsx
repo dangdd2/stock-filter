@@ -160,14 +160,14 @@ export default function Home() {
   const onWatchlistTickerClick = (t: string) => { setActiveTab('watchlist'); handleSignalTickerClick(t); };
 
   return (
-    <div className={`text-slate-100 font-sans ${activeTab === 'chart' ? 'flex min-h-dvh flex-col bg-[var(--chart-page)] lg:h-dvh lg:overflow-hidden' : `min-h-screen bg-slate-900 pb-24 ${activeTab === 'overview' ? 'dash-bg' : ''}`}`}>
+    <div className={`text-slate-100 font-sans ${activeTab === 'chart' ? 'flex min-h-dvh flex-col bg-[var(--chart-page)] lg:h-dvh lg:overflow-hidden' : `min-h-screen bg-slate-900 pb-24 ${activeTab === 'overview' ? 'dash-bg' : ''} ${activeTab === 'screener' ? 'xl:flex xl:h-dvh xl:min-h-0 xl:flex-col xl:overflow-hidden xl:!pb-0' : ''}`}`}>
       <Header
         activeTab={activeTab} setActiveTab={t => { if (t === 'bulletin') { setShowBulletin(true); return; } setOppFocus(null); changeTab(t); }}
         onSearch={setChartTicker}
         tools={<HeaderTools bell={bell} notices={notices} alerts={alerts} onPickTicker={onBellPick} onPickAlert={setChartTicker} />}
       />
 
-      <main className={activeTab === 'chart' ? 'min-h-0 w-full flex-1 p-1' : 'w-full px-4 py-4 space-y-3'}>
+      <main className={activeTab === 'chart' ? 'min-h-0 w-full flex-1 p-1' : `w-full px-4 py-4 space-y-3 ${activeTab === 'screener' ? 'xl:flex xl:min-h-0 xl:flex-1 xl:flex-col' : ''}`}>
         <MarketStatusBar loading={sd.loading || (needsMaster && sd.masterLoading)} lastUpdated={viewUpdated} onRefresh={handleRefresh} hidden={activeTab !== 'watchlist'}/>
 
         {activeTab === 'ranking' && <RankingBoard data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} lastUpdated={viewUpdated} focus={rankFocus} />}

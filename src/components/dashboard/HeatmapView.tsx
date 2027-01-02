@@ -17,6 +17,8 @@ const METRICS = [['volume', 'Khối lượng GD'], ['value', 'Giá trị GD'], [
 const DEFAULTS = { scope: 'all' as (typeof SCOPES)[number][0], pick: '', group: 'stock' as (typeof GROUPS)[number][0], span: 1 as (typeof SPANS)[number][0], metric: 'value' as (typeof METRICS)[number][0] };
 // tự doanh chỉ có nguồn theo từng mã nên giới hạn số mã phải tải
 const PROP_LIMIT = 60;
+// ngưỡng coi là trần / sàn: biên độ của sàn trừ sai số do làm tròn bước giá
+const BAND = { HOSE: 6.7, HNX: 9.5, UPCOM: 14.3 };
 
 const ty = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 const propCache = new Map<string, Promise<Record<string, unknown>[]>>();
@@ -102,7 +104,10 @@ export default function HeatmapView({ data, watchlists, full, onPick }: Props) {
     const size = f.metric === 'volume' ? volume : f.metric === 'value' ? value
       : f.metric === 'cap' ? (shares ? shares * d.price : d.marketCap ?? 0) / 1e9
       : !trade ? 0 : net ? Math.abs(flow) : trade.buy + trade.sell;
-    return { symbol: d.ticker, sector: getSector(d.ticker), pct, price: d.price, change, volume, value: size, flow };
+    const floor = market.data?.[d.ticker]?.floor;
+    // biên độ chỉ áp dụng cho một phiên
+    const limit: HeatRow['limit'] = f.span === 1 && floor && Math.abs(pct) >= BAND[floor] ? (pct > 0 ? 'ceil' : 'floor') : undefined;
+    return { symbol: d.ticker, limit, sector: getSector(d.ticker), pct, price: d.price, change, volume, value: size, flow };
   }).filter(r => r.value > 0);
 
   const total = (items: { value: number }[]) => items.reduce((s, r) => s + r.value, 0);
@@ -119,7 +124,7 @@ export default function HeatmapView({ data, watchlists, full, onPick }: Props) {
   let sectors: HeatSector[];
   if (net) {
     const side = (label: string, items: typeof tiles, color: string) => box(`${label} ${ty(total(items))} Tỷ`, items, color);
-    sectors = [side('MUA', tiles.filter(r => r.flow > 0), '#19c964'), side('BÁN', tiles.filter(r => r.flow < 0), '#f31260')];
+    sectors = [side('MUA', tiles.filter(r => r.flow > 0), '#0ea65b'), side('BÁN', tiles.filter(r => r.flow < 0), '#e0354d')];
   } else if (f.group === 'sector') sectors = [box('Ngành', tiles)];
   else sectors = names.map(name => box(name, tiles.filter(r => r.sector === name))).sort((a, b) => b.value - a.value);
   sectors = sectors.filter(s => s.value > 0);
@@ -138,48 +143,54 @@ export default function HeatmapView({ data, watchlists, full, onPick }: Props) {
     isForeign || isProp || f.metric === 'value' || f.metric === 'cap' ? 'Giá trị: tỷ đồng' : '',
   ].filter(Boolean).join('. ');
 
+  const changed = (['scope', 'group', 'span', 'metric'] as const).some(k => f[k] !== DEFAULTS[k]);
+
   const chips = <T extends string | number>(title: string, list: readonly (readonly [T, string])[], value: T, set: (v: T) => void) => (
-    <fieldset className="border-b border-slate-700 pb-2">
+    <fieldset>
       <legend className="mb-1.5 text-xs font-semibold text-slate-400">{title}</legend>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-1 rounded-xl bg-slate-800 p-1">
         {list.map(([id, label]) => (
           <button key={id} onClick={() => set(id)} aria-pressed={value === id}
-            className={`rounded-md px-2.5 py-1 text-sm font-semibold ${value === id ? 'bg-violet-600/30 text-violet-300' : 'bg-slate-700/60 hover:bg-slate-700'}`}>{label}</button>
+            className={`flex-auto rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${value === id ? 'bg-violet-600 text-white shadow' : 'text-slate-300 hover:bg-slate-700'}`}>{label}</button>
         ))}
       </div>
     </fieldset>
   );
 
   return (
-    <div className="space-y-2">
-      {sectors.length
-        ? <Heatmap sectors={sectors} full={full} onPick={click} />
-        : <p role="status" className={`flex items-center justify-center text-sm text-slate-400 ${full ? 'h-[calc(100dvh-13rem)] min-h-[480px]' : 'h-[620px]'}`}>
-            {failed ? 'Không lấy được dữ liệu cho lựa chọn này.' : loading ? 'Đang tải dữ liệu...' : 'Không có mã nào khớp bộ lọc.'}
-          </p>}
-      <div className="relative flex flex-wrap items-center justify-between gap-2">
-        <button onClick={() => setOpen(o => !o)} aria-expanded={open} className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-bold">
-          <SlidersHorizontal size={13} className="text-violet-300" /> {metric} - {f.span} ngày
+    <div className="space-y-1.5">
+      <div className="relative">
+        {sectors.length
+          ? <Heatmap sectors={sectors} full={full} onPick={click} />
+          : <p role="status" className={`flex items-center justify-center text-sm text-slate-400 ${full ? 'h-[calc(100dvh-11.5rem)] min-h-[480px]' : 'h-[640px]'}`}>
+              {failed ? 'Không lấy được dữ liệu cho lựa chọn này.' : loading ? 'Đang tải dữ liệu...' : 'Không có mã nào khớp bộ lọc.'}
+            </p>}
+        {open && <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />}
+        <button onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label="Bộ lọc bản đồ nhiệt" title={`Bộ lọc: ${metric}, ${f.span} ngày`}
+          className="absolute bottom-3 left-3 z-50 flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-black/55 text-white shadow-lg backdrop-blur-md transition hover:bg-black/75">
+          <SlidersHorizontal size={17} />
+          {changed && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-violet-400 ring-2 ring-slate-900" />}
         </button>
-        <p className="text-xs text-slate-400">{isProp && loading ? `Đang tải tự doanh ${prop.done}/${propTickers.length}...` : note}</p>
         {open && (
-          <>
-            <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-            <div className="thin-scroll absolute bottom-full left-0 z-50 mb-2 max-h-[70dvh] w-[300px] space-y-2 overflow-y-auto rounded-xl border border-slate-600 bg-slate-800 p-3 shadow-2xl">
-              {chips('Phạm vi', SCOPES, f.scope, scope => setF({ ...f, scope, pick: '' }))}
-              {f.scope !== 'all' && (
-                <select value={chosen} onChange={e => setF({ ...f, pick: e.target.value })} aria-label="Chọn trong phạm vi" className="w-full rounded-md border border-slate-600 bg-slate-900 px-2 py-1.5 text-sm">
-                  {options.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-                </select>
-              )}
-              {chips('Hiển thị theo', GROUPS, f.group, group => setF({ ...f, group }))}
-              {chips('Khoảng thời gian', SPANS, f.span, span => setF({ ...f, span }))}
-              {chips('Dữ liệu', METRICS, f.metric, m => setF({ ...f, metric: m }))}
-              <button onClick={() => setF(DEFAULTS)} className="w-full rounded-md bg-slate-700 py-1.5 text-sm font-bold">Đặt lại</button>
+          <div role="dialog" aria-label="Bộ lọc" onKeyDown={e => e.key === 'Escape' && setOpen(false)}
+            className="thin-scroll absolute bottom-16 left-3 z-50 max-h-[min(70dvh,560px)] w-[320px] space-y-3 overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900/95 p-3 shadow-2xl backdrop-blur-md">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold">Bộ lọc</h3>
+              <button onClick={() => setF(DEFAULTS)} disabled={!changed} className="text-xs font-semibold text-violet-300 disabled:opacity-40">Đặt lại</button>
             </div>
-          </>
+            {chips('Phạm vi', SCOPES, f.scope, scope => setF({ ...f, scope, pick: '' }))}
+            {f.scope !== 'all' && (
+              <select value={chosen} onChange={e => setF({ ...f, pick: e.target.value })} aria-label="Chọn trong phạm vi" className="w-full rounded-lg border border-slate-700 bg-slate-800 px-2 py-1.5 text-xs">
+                {options.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              </select>
+            )}
+            {chips('Hiển thị theo', GROUPS, f.group, group => setF({ ...f, group }))}
+            {chips('Khoảng thời gian', SPANS, f.span, span => setF({ ...f, span }))}
+            {chips('Dữ liệu', METRICS, f.metric, m => setF({ ...f, metric: m }))}
+          </div>
         )}
       </div>
+      {(note || (isProp && loading)) && <p className="text-xs text-slate-400">{isProp && loading ? `Đang tải tự doanh ${prop.done}/${propTickers.length}...` : note}</p>}
     </div>
   );
 }

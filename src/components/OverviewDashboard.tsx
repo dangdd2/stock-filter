@@ -11,12 +11,14 @@ import MacroBoard from '@/components/MacroBoard';
 import EventsTab from '@/components/dashboard/EventsTab';
 import OpportunityCard from '@/components/dashboard/OpportunityCard';
 import MarketPulse from '@/components/MarketPulse';
+import CryptoPanel from '@/components/dashboard/CryptoPanel';
+import { montserrat } from '@/lib/fonts';
 import { getSector } from '@/lib/sectors';
 import type { StockIndicatorResult, Watchlist } from '@/types';
 
 interface Props { data: StockIndicatorResult[]; onTickerClick: (t: string) => void; onOpenOpportunity: () => void; myTickers: string[]; watchlists: Watchlist[] }
 
-const AREAS = [['vn', 'Chỉ số Việt Nam'], ['world', 'Quốc tế'], ['events', 'Sự kiện'], ['macro', 'Vĩ mô']] as const;
+const AREAS = [['vn', 'Chỉ số Việt Nam'], ['world', 'Quốc tế'], ['crypto', 'Crypto'], ['events', 'Sự kiện'], ['macro', 'Vĩ mô']] as const;
 
 const TABS = [['heatmap', 'Bản đồ nhiệt'], ['news', 'AI cập nhật'], ['top', 'Top cổ phiếu'], ['flow', 'Dòng tiền']] as const;
 
@@ -61,12 +63,12 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
   ];
 
   return (
-    <div className={`grid gap-3 items-start ${focus ? 'xl:grid-cols-[minmax(0,1fr)_360px]' : 'xl:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_360px]'}`}>
+    <div className={`${montserrat.className} dash-compact grid gap-3 items-start ${focus ? 'xl:grid-cols-[minmax(0,1fr)_360px]' : 'xl:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_360px]'}`}>
       <div className={`${frame} flex min-w-0 flex-col gap-2 h-[calc(100dvh-6rem)] xl:sticky xl:top-20 ${focus === null ? 'xl:row-span-2 2xl:row-span-1' : focus === 'index' ? '' : 'hidden'}`}>
-        <div role="tablist" className="flex shrink-0 items-center gap-1 border-b border-slate-700 pb-2">
+        <div role="tablist" className="flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-slate-700 pb-2">
           {AREAS.map(([id, label]) => (
             <button key={id} role="tab" aria-selected={area === id} onClick={() => setArea(id)}
-              className={`rounded-md px-3 py-1.5 text-sm font-semibold ${area === id ? 'bg-slate-700' : 'text-slate-400 hover:text-slate-200'}`}>{label}</button>
+              className={`whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-semibold ${area === id ? 'bg-slate-700' : 'text-slate-400 hover:text-slate-200'}`}>{label}</button>
           ))}
           <ExpandButton full={focus === 'index'} onClick={() => toggle('index')} className="ml-auto hidden xl:block" />
         </div>
@@ -80,7 +82,7 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
         ) : (
           // key: đổi tab thì cuộn lại từ đầu
           <div key={area} className="thin-scroll min-h-0 flex-1 space-y-3 overflow-y-auto pr-1.5">
-            {area === 'world' ? <WorldPanel /> : area === 'events' ? <EventsTab /> : <MacroBoard compact />}
+            {area === 'world' ? <WorldPanel /> : area === 'crypto' ? <CryptoPanel /> : area === 'events' ? <EventsTab /> : <MacroBoard compact />}
           </div>
         )}
       </div>
@@ -93,7 +95,7 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
           <div role="tablist" className="flex flex-wrap gap-1 mb-3">
             {TABS.map(([id, label]) => (
               <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-                className={`rounded-md px-3 py-1.5 text-sm font-semibold ${tab === id ? 'bg-slate-700' : 'text-slate-400'}`}>{label}</button>
+                className={`whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-semibold ${tab === id ? 'bg-slate-700' : 'text-slate-400'}`}>{label}</button>
             ))}
             <ExpandButton full={focus === 'heat'} onClick={() => toggle('heat')} className="ml-auto" />
           </div>

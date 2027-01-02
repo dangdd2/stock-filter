@@ -204,6 +204,9 @@ body {
 .draw-hit [fill='none'] { fill: none !important; }
 .draw-erase * { cursor: pointer; }
 
+/* Dashboard: chữ nhỏ và gọn hơn phần còn lại của app (ghi đè thang chữ của Tailwind trong phạm vi này) */
+.dash-compact { --text-xs: 0.6875rem; --text-sm: 0.75rem; --text-base: 0.8125rem; --text-lg: 0.9375rem; --text-xl: 1rem; --text-2xl: 1.25rem; font-size: 0.75rem; }
+
 /* Nền Dashboard: dải màu phía sau các khung bo góc */
 .dash-bg { background: var(--dash-bg); background-attachment: fixed; }
 :root { --dash-bg: linear-gradient(180deg, #34406f 0%, #3b2a6a 45%, #471457 100%); }

@@ -35,6 +35,7 @@ import ChatbotWidget              from '@/components/ChatbotWidget';
 import MacroBoard                from '@/components/MacroBoard';
 import FundamentalPanel from '@/components/FundamentalPanel';
 import GoldBoard                 from '@/components/GoldBoard';
+import DinhGia from '@/components/DinhGia';
 import RankingBoard              from '@/components/RankingBoard';
 import MarketBulletin            from '@/components/MarketBulletin';
 import ProChart                  from '@/components/ProChart';
@@ -175,6 +176,7 @@ export default function Home() {
         {activeTab === 'fundamental' && <FundamentalPanel key={fund.nonce} initialTicker={fund.ticker} />}
         {activeTab === 'chart' && !chartTicker && <ProChart data={chartData} wl={wl} onFundamental={openFundamental} />}
         {activeTab === 'gold' && <GoldBoard />}
+        {activeTab === 'valuation' && <DinhGia />}
         {activeTab === 'events' && <CompanyEventsPanel />}
         {activeTab === 'opportunity' && <OpportunityPanel key={oppFocus?.nonce ?? 0} initialQuery={oppFocus?.ticker} data={allData} onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'strength' && <MoneyStrength data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} />}

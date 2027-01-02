@@ -49,7 +49,13 @@ export function vietcapFigures(fields: Field[], rows: Row[]): Map<string, string
 }
 
 export async function get<T>(url: string): Promise<T> {
-  const res = await fetch(url, { headers: HEADERS, cache: 'no-store', signal: AbortSignal.timeout(8_000) });
+  const call = () => fetch(url, { headers: HEADERS, cache: 'no-store', signal: AbortSignal.timeout(8_000) });
+  let res = await call();
+  // 502/503/504 thường chỉ là lỗi tạm của nguồn: thử lại tối đa 2 lần
+  for (let i = 1; i <= 2 && [502, 503, 504].includes(res.status); i++) {
+    await new Promise(done => setTimeout(done, 500 * i));
+    res = await call();
+  }
   if (!res.ok) throw new Error(`Vietcap trả lỗi ${res.status}`);
   const json = await res.json();
   return (json?.data ?? json) as T;

@@ -21,14 +21,16 @@ const n = (v: number | null | undefined, d = 2) => (v == null || !Number.isFinit
 const round = (v: number) => Math.round(v * 100) / 100;
 const readSaved = (): Record<string, Saved> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { return {}; } };
 
-function useRemote<T>(url: string) {
+const EMPTY: Data = { balance: { fields: [], rows: [] }, income: { fields: [], rows: [] }, cash: { fields: [], rows: [] } };
+
+function useRemote<T>(url: string, attempt = 0) {
   const [state, set] = useState<{ url: string; data?: T; error?: string }>({ url: '' });
   useEffect(() => {
     let live = true;
     fetch(url).then(async r => { const j = await r.json(); if (live) set(r.ok ? { url, data: j } : { url, error: String(j.error) }); })
       .catch(() => { if (live) set({ url, error: 'Không kết nối được máy chủ. Thử lại sau.' }); });
     return () => { live = false; };
-  }, [url]);
+  }, [url, attempt]);
   return state.url === url ? state : { url };
 }
 
@@ -210,9 +212,12 @@ export default function DinhGia() {
   const [ticker, setTicker] = useState('VCI');
   const [templates, setTemplates] = useState<string[] | null>(null);
   const feed = useFeed();
-  const statements = useRemote<Data>(`/api/fundamental/${ticker}`);
-  const chart = useRemote<StockChartData[]>(`/api/chart/${ticker}?range=10y&source=${feed}`);
+  const [attempt, setAttempt] = useState(0);
+  const statements = useRemote<Data>(`/api/fundamental/${ticker}`, attempt);
+  const chart = useRemote<StockChartData[]>(`/api/chart/${ticker}?range=10y&source=${feed}`, attempt);
   const error = statements.error ?? chart.error;
+  const data = statements.data ?? (statements.error ? EMPTY : undefined);
+  const bars = chart.data ?? (chart.error ? [] : undefined);
 
   return (
     <section className="space-y-2 text-slate-100">
@@ -223,7 +228,13 @@ export default function DinhGia() {
         {templates?.length === 0 && <span className="text-sm text-slate-400">Chưa có mẫu nào được lưu.</span>}
         {CYCLICAL.includes(SECTOR_MAP[ticker]) && <span className="ml-auto text-sm text-amber-400">{ticker} thuộc ngành {SECTOR_MAP[ticker]} (chu kỳ): kết quả kém tin cậy.</span>}
       </div>
-      {error ? <p>{error}</p> : !statements.data || !chart.data ? <p>Đang tải dữ liệu {ticker}…</p> : <Sheet key={ticker} ticker={ticker} data={statements.data} bars={chart.data} />}
+      {error && (
+        <p role="alert" className="flex flex-wrap items-center gap-3 text-sm text-amber-400">
+          {statements.error ? `Không tải được báo cáo tài chính (${statements.error}). Bạn có thể nhập tay EPS, FCF/s.` : `Không tải được giá (${chart.error}).`}
+          <button onClick={() => setAttempt(a => a + 1)} className="rounded bg-[#262a3b] px-3 py-1 font-bold text-slate-100">Thử lại</button>
+        </p>
+      )}
+      {!data || !bars ? <p>Đang tải dữ liệu {ticker}…</p> : <Sheet key={`${ticker}${statements.error ? '-tay' : ''}`} ticker={ticker} data={data} bars={bars} />}
       <div className="text-sm font-bold">
         <p>Tuyên bố trách nhiệm/Disclaimer</p>
         <p>- Công cụ định giá dùng dữ liệu mặc định có sẵn, chỉ nên xem như hướng dẫn nhập liệu cho các lần định giá tiếp theo.</p>

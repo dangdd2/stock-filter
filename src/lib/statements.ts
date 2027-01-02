@@ -2,7 +2,22 @@ import { BASE, get, type Field, type Row } from './vietcapFigures';
 import type { Data } from './fundamental';
 
 /** BCTC theo quý; NOTE (thuyết minh, dùng cho nhóm nợ ngân hàng) lỗi thì để trống. */
+const last = new Map<string, Data>();
+
+/** Nguồn lỗi thì dùng bản tải được gần nhất (giữ trong bộ nhớ máy chủ). */
 export async function loadStatements(ticker: string): Promise<Data> {
+  try {
+    const data = await fetchStatements(ticker);
+    last.set(ticker, data);
+    return data;
+  } catch (e) {
+    const old = last.get(ticker);
+    if (old) return old;
+    throw e;
+  }
+}
+
+async function fetchStatements(ticker: string): Promise<Data> {
   const url = `${BASE}/${ticker}/financial-statement`;
   const order = (r: Row) => Number(r.yearReport) * 10 + Number(r.lengthReport);
   const [metrics, ...parts] = await Promise.all([

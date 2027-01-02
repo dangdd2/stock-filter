@@ -35,7 +35,7 @@ function useRemote<T>(url: string, attempt = 0) {
 }
 
 /** Số liệu gốc và giá trị mặc định suy ra từ BCTC. */
-function derive({ balance, income, cash }: Data, stats: Obj[], sharesNow: number | null) {
+function derive({ balance, income, cash }: Data, stats: Obj[], sharesNow: number | null, bars: StockChartData[]) {
   const q = income.rows;
   // 4 quý gần nhất, thiếu một quý thì coi như không có
   const ttm = (a: (number | null)[], end = a.length) => {
@@ -48,8 +48,18 @@ function derive({ balance, income, cash }: Data, stats: Obj[], sharesNow: number
   const equity = series(balance, [/^vốn chủ sở hữu/], q, 1);
 
   const ordered = [...stats].sort((a, b) => Number(a.year ?? a.yearReport) * 10 + Number(a.quarter ?? a.lengthReport) - (Number(b.year ?? b.yearReport) * 10 + Number(b.quarter ?? b.lengthReport)));
-  const pes = ordered.map(s => Number(s.pe)).filter(v => v > 0 && v < 200).slice(-40);
-  const shares = sharesNow ?? (Number(ordered.at(-1)?.shares) || null);
+  // thiếu hồ sơ doanh nghiệp thì suy số cổ phiếu từ vốn góp (mệnh giá 10.000 đ)
+  const capital = series(balance, [/^vốn góp của chủ sở hữu|^vốn điều lệ/, /^cổ phiếu phổ thông/], q, 1).at(-1);
+  const shares = sharesNow ?? (Number(ordered.at(-1)?.shares) || (capital ? capital / 10_000 : null));
+  let pes = ordered.map(s => Number(s.pe)).filter(v => v > 0 && v < 200).slice(-40);
+  // nguồn không có P/E lịch sử thì tính từ giá cuối quý và lợi nhuận 4 quý
+  if (!pes.length && shares) pes = q.flatMap((row, i) => {
+    const end = Date.UTC(Number(row.yearReport), Number(row.lengthReport) * 3, 1);
+    const close = bars.findLast(b => { const t = b.time > 1e12 ? b.time : b.time * 1000; return t < end && t > end - 92 * 86400_000; })?.close;
+    const year = ttm(profit, i + 1);
+    const pe = close && year ? close / (year / shares) : 0;
+    return pe > 0 && pe < 200 ? [pe] : [];
+  });
   const per = (v: number | null) => (v != null && shares ? v / shares : null);
 
   const profitNow = ttm(profit);
@@ -103,7 +113,7 @@ function Table({ title, rows }: { title: string; rows: [string, string][] }) {
 function Sheet({ ticker, data, bars }: { ticker: string; data: Data; bars: StockChartData[] }) {
   const stats = records(useSource(ticker, 'valuation').data);
   const profile = useSource(ticker, 'profile').data as Obj | undefined;
-  const d = derive(data, stats, Number(profile?.numberOfSharesMktCap) || null);
+  const d = derive(data, stats, Number(profile?.numberOfSharesMktCap) || null, bars);
   const [saved, setSaved] = useState<Saved | undefined>(() => readSaved()[ticker]);
   const [note, setNote] = useState('');
   const edit = saved?.inputs ?? {};
@@ -213,7 +223,7 @@ export default function DinhGia() {
   const [templates, setTemplates] = useState<string[] | null>(null);
   const feed = useFeed();
   const [attempt, setAttempt] = useState(0);
-  const statements = useRemote<Data>(`/api/fundamental/${ticker}`, attempt);
+  const statements = useRemote<Data>(`/api/fundamental/${ticker}?duphong=1`, attempt);
   const chart = useRemote<StockChartData[]>(`/api/chart/${ticker}?range=10y&source=${feed}`, attempt);
   const error = statements.error ?? chart.error;
   const data = statements.data ?? (statements.error ? EMPTY : undefined);
@@ -234,6 +244,7 @@ export default function DinhGia() {
           <button onClick={() => setAttempt(a => a + 1)} className="rounded bg-[#262a3b] px-3 py-1 font-bold text-slate-100">Thử lại</button>
         </p>
       )}
+      {statements.data?.source && <p className="text-sm text-sky-300">Vietcap đang lỗi, số liệu BCTC lấy từ {statements.data.source}.</p>}
       {!data || !bars ? <p>Đang tải dữ liệu {ticker}…</p> : <Sheet key={`${ticker}${statements.error ? '-tay' : ''}`} ticker={ticker} data={data} bars={bars} />}
       <div className="text-sm font-bold">
         <p>Tuyên bố trách nhiệm/Disclaimer</p>

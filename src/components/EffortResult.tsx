@@ -35,12 +35,18 @@ export default function EffortResult({ data }: { data: StockIndicatorResult[] })
   const rows = compute(data, period, bySector);
   const maxEffort = Math.max(1, ...rows.map(r => Math.abs(r.effort)));
   const maxResult = Math.max(1, ...rows.map(r => Math.abs(r.result)));
-  const bar = (v: number, max: number, share: number) => (
-    <div className="flex items-center gap-1.5">
-      <span className={`h-3 rounded-sm ${v > 0 ? 'bg-emerald-500' : v < 0 ? 'bg-rose-500' : 'bg-amber-400'}`} style={{ width: `${Math.max(1, Math.abs(v) / max * share)}%` }} />
-      <span className="text-xs">{num(v)}</span>
-    </div>
-  );
+  // Trục 0 nằm ở 30% bề ngang: âm vẽ sang trái, dương vẽ sang phải
+  const bar = (v: number, max: number, share: number, striped: boolean) => {
+    const width = Math.max(0.6, Math.abs(v) / max * share);
+    const color = v > 0 ? '#16b85c' : v < 0 ? '#e11d55' : '#f5a524';
+    return (
+      <div className="relative h-6">
+        <span className="absolute top-0.5 h-5" style={{ width: `${width}%`, left: `${v < 0 ? 30 - width : 30}%`,
+          background: striped ? `repeating-linear-gradient(135deg, ${color} 0 6px, ${color}b0 6px 12px)` : color }} />
+        <span className="absolute top-1 whitespace-nowrap pl-1.5 text-xs font-medium tabular-nums" style={{ left: `${v < 0 ? 30 : 30 + width}%` }}>{num(v)}</span>
+      </div>
+    );
+  };
 
   return (
     <div>
@@ -56,9 +62,9 @@ export default function EffortResult({ data }: { data: StockIndicatorResult[] })
       <p className="text-[11px] text-slate-500 mb-2">Thanh trên: giá trị khớp so với kỳ trước. Thanh dưới: thay đổi giá.</p>
       {rows.length === 0 && <p className="text-sm text-slate-400">{data.some(d => d.volumes60d?.length) ? 'Chưa đủ lịch sử cho kỳ này.' : 'Dữ liệu đang giữ chưa có khối lượng từng phiên. Tải lại trang để cập nhật.'}</p>}
       {rows.map(r => (
-        <div key={r.name} className="grid grid-cols-[110px_1fr] gap-2 items-center py-1">
-          <span className="text-xs text-right text-slate-400">{r.name}</span>
-          <div>{bar(r.effort, maxEffort, 70)}{bar(r.result, maxResult, 20)}</div>
+        <div key={r.name} className="grid grid-cols-[110px_1fr] gap-2 items-center py-1.5">
+          <span className="text-right text-[11px] font-semibold uppercase text-slate-400">{r.name}</span>
+          <div>{bar(r.effort, maxEffort, r.effort < 0 ? 28 : 38, true)}{bar(r.result, maxResult, 20, false)}</div>
         </div>
       ))}
     </div>

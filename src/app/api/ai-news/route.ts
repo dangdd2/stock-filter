@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 import Groq from 'groq-sdk';
-import { GET as marketNews, type NewsArticle } from '@/app/api/market-news/route';
+import type { NewsArticle } from '@/app/api/market-news/route';
+import { fetchRSSFeed } from '@/lib/rss';
+import { NEWS_FEEDS, isNewsTopic, type NewsTopic } from '@/lib/newsTopics';
 
 export const dynamic = 'force-dynamic';
 
-export type AiNews = NewsArticle & { text: string; ai: boolean };
+export type AiNews = NewsArticle & { text: string; ai: boolean; topic: NewsTopic };
 const cache = new Map<string, string>(); // id bài → tóm tắt AI
 
 async function summarize(list: NewsArticle[]) {
@@ -23,8 +25,17 @@ async function summarize(list: NewsArticle[]) {
 }
 
 export async function GET(req: Request) {
-  const { articles }: { articles: NewsArticle[] } = await (await marketNews(new Request(new URL('/api/market-news', req.url)))).json();
-  const list = articles.slice(0, 20);
-  await summarize(list).catch(e => console.warn('Tóm tắt AI lỗi', e));
+  const cat = new URL(req.url).searchParams.get('cat');
+  const topics = cat && isNewsTopic(cat) ? [cat] : (Object.keys(NEWS_FEEDS) as NewsTopic[]);
+  const results = await Promise.all(topics.flatMap(topic =>
+    NEWS_FEEDS[topic].map(async ([source, name, url]) =>
+      (await fetchRSSFeed(url, 'market', source, name)).map(a => ({ ...a, topic })))));
+  const seen = new Set<string>();
+  const list = results.flat()
+    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
+    .filter(a => { const k = a.title.slice(0, 50).toLowerCase(); return !seen.has(k) && !!seen.add(k); })
+    .slice(0, 30);
+  // chỉ tóm tắt 20 tin mới nhất để giữ hạn mức Groq
+  await summarize(list.slice(0, 20)).catch(e => console.warn('Tóm tắt AI lỗi', e));
   return NextResponse.json({ items: list.map(a => ({ ...a, text: cache.get(a.id) ?? a.summary ?? '', ai: cache.has(a.id) })) });
 }

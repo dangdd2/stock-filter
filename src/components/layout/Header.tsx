@@ -21,7 +21,7 @@ const MENU: Entry[] = [
   ] },
   { label: 'Cơ hội', children: [
     { id: 'opportunity', label: 'Cơ hội tiềm năng' },
-    { id: 'screener', label: 'Screener' },
+    { id: 'screener', label: 'Bộ lọc cổ phiếu' },
   ] },
   { label: 'Biểu đồ', children: [
     { id: 'chart', label: 'Biểu đồ kỹ thuật' },

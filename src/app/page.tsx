@@ -20,7 +20,7 @@ import type { BellEvent } from '@/lib/bell';
 import WatchlistView from '@/components/watchlist/WatchlistView';
 import SignalHistoryPanel from '@/components/SignalHistoryPanel';
 import MarketStatusBar    from '@/components/MarketStatusBar';
-import AdvancedScreener   from '@/components/AdvancedScreener';
+import StockFilter        from '@/components/StockFilter';
 import ManageModal        from '@/components/watchlist/ManageModal';
 import AiPanel            from '@/components/AiPanel';
 import MultiChart               from '@/components/MultiChart';
@@ -186,7 +186,7 @@ export default function Home() {
         {activeTab === 'sector' && <SectorAnalysis onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'multicharts' && <MultiChart data={allData} watchlists={wl.watchlists} onTickerClick={onWatchlistTickerClick} />}
         {activeTab === 'history' && <SignalHistoryPanel logs={sd.signalHistory} onClear={() => { clearSignalHistory(); sd.setSignalHistory([]); }}/>}
-        {activeTab === 'screener' && <AdvancedScreener data={allData} onTickerClick={onWatchlistTickerClick} />}
+        {activeTab === 'screener' && <StockFilter data={allData} wl={wl} onFundamental={openFundamental} />}
 
         {activeTab === 'watchlist' && (
           <WatchlistView

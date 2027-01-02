@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from 'react';
-import { Download, Save, RotateCcw, Pencil, X } from 'lucide-react';
+import { Download, Save, RotateCcw, Pencil, Trash2, Move, Copy, Maximize, Info } from 'lucide-react';
+import css from './StockFilter.module.css';
+import { MAIN, KEYS, SECTIONS, tabOf, type Main } from './stockFilterCatalog';
 import SidePanel from '@/components/chart/SidePanel';
 import { FIELD_META, extractField, type FieldKey } from '@/lib/screener';
 import { getSector } from '@/lib/sectors';
@@ -27,13 +29,16 @@ const PRESETS: [string, string, Filter][] = [
 const KEY = 'vn_stock_filters';
 const load = (): Record<string, Filter> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { return {}; } };
 const show = (v: number | null, k: FieldKey) => v == null ? '--' : v.toLocaleString('en-US', { maximumFractionDigits: FIELD_META[k].decimals });
-const box = 'rounded-lg border border-slate-700 bg-slate-800 px-2 py-1 text-xs';
-const btn = `${box} flex items-center gap-1 hover:bg-slate-700`;
+const box = css.box;
+const btn = css.btn;
 
 export default function StockFilter({ data, wl, onFundamental }: { data: Stock[]; wl: UseWatchlistsReturn; onFundamental: (t: string) => void }) {
   const [f, setF] = useState<Filter>(EMPTY);
   const [saved, setSaved] = useState(load);
-  const [edit, setEdit] = useState(false);
+  const [draft, setDraft] = useState<FieldKey[] | null>(null);
+  const [main, setMain] = useState<Main>(MAIN[0]);
+  const [drag, setDrag] = useState<FieldKey | null>(null);
+  const [full, setFull] = useState(false);
   const [sort, setSort] = useState<{ k: FieldKey | 'ticker'; dir: 1 | -1 }>({ k: 'ticker', dir: 1 });
   const [tab, setTab] = useState('');
   const [picked, setPicked] = useState('');
@@ -58,7 +63,18 @@ export default function StockFilter({ data, wl, onFundamental }: { data: Stock[]
   const selected = picked || rows[0]?.ticker;
   const sectors = [...new Set(data.map(s => getSector(s.ticker)))].sort();
   const setRule = (k: FieldKey, r: Partial<Rule>) => setF({ ...f, rules: { ...f.rules, [k]: { op: '>', v: '', ...f.rules[k], ...r } } });
-  const toggle = (k: FieldKey) => setF({ ...f, fields: f.fields.includes(k) ? f.fields.filter(x => x !== k) : [...f.fields, k] });
+  const toggle = (k: FieldKey) => setDraft(d => d && (d.includes(k) ? d.filter(x => x !== k) : [...d, k]));
+  const dropOn = (k: FieldKey) => setDraft(d => {
+    if (!d || !drag) return d;
+    const next = d.filter(x => x !== drag);
+    next.splice(d.indexOf(k), 0, drag);
+    return next;
+  });
+  const check = (label: string, key: string, text = label) => {
+    const k = KEYS[key];
+    const fixed = label === 'Ngành';
+    return <input type="checkbox" aria-label={text} title={k || fixed ? text : 'Chưa có dữ liệu'} disabled={!k} checked={fixed || (!!k && !!draft?.includes(k))} onChange={() => k && toggle(k)} />;
+  };
   const sortBy = (k: FieldKey | 'ticker') => setSort({ k, dir: sort.k === k && sort.dir === 1 ? -1 : 1 });
   const save = (next: Record<string, Filter>) => { setSaved(next); try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {} };
 
@@ -73,15 +89,15 @@ export default function StockFilter({ data, wl, onFundamental }: { data: Stock[]
   };
 
   return (
-    <div className="flex flex-col gap-3 xl:flex-row">
-      <div className="min-w-0 flex-1 space-y-3">
+    <div className={`${css.root} flex flex-col gap-2 xl:flex-row`}>
+      <div className={`${css.panel} min-w-0 flex-1 space-y-3 ${full ? 'fixed inset-0 z-50 overflow-auto' : ''}`}>
         <div className="flex flex-wrap gap-2">
           {PRESETS.map(([name, desc, p]) => {
             const hit = match(p);
             const perf = hit.reduce((t, s) => t + (s.change1m ?? 0), 0) / (hit.length || 1);
             return (
-              <button key={name} title={`${desc}\n% là mức thay đổi 1 tháng trung bình của ${hit.length} mã đang khớp (không phải backtest).`} onClick={() => setF(p)} className={`${btn} !rounded-full !px-3 ${f === p ? '!border-purple-500' : ''}`}>
-                {name} <span className={perf < 0 ? 'text-rose-400' : 'text-emerald-400'}>{perf > 0 && '+'}{perf.toFixed(2)}%</span>
+              <button key={name} title={`${desc}\n% là mức thay đổi 1 tháng trung bình của ${hit.length} mã đang khớp (không phải backtest).`} onClick={() => setF(p)} className={css.chip} data-on={f === p}>
+                {name} <Info size={13} /><span className={perf < 0 ? 'text-rose-400' : 'text-emerald-400'}>{perf > 0 && '+'}{perf.toFixed(2)}%</span>
               </button>
             );
           })}
@@ -93,27 +109,58 @@ export default function StockFilter({ data, wl, onFundamental }: { data: Stock[]
             {Object.keys(saved).map(n => <option key={n}>{n}</option>)}
           </select>
           <button className={btn} onClick={() => save({ ...saved, [`Bộ lọc ${new Date().toLocaleString('vi-VN')}`]: f })}><Save size={13} /> Lưu</button>
-          <button className={btn} onClick={() => setEdit(!edit)}><Pencil size={13} /> Tùy chỉnh tiêu chí</button>
+          <button className={btn} onClick={() => { const n = prompt('Tên bản sao', 'Bản sao'); if (n) save({ ...saved, [n]: f }); }}><Copy size={13} /> Tạo bản sao</button>
+          <button className={btn} onClick={() => setDraft(f.fields)}><Pencil size={13} /> Tùy chỉnh tiêu chí</button>
           <button className={btn} onClick={() => setF({ ...f, q: '', list: '', sector: '', rules: {} })}><RotateCcw size={13} /> Reset giá trị</button>
         </div>
 
-        {edit && (
-          <div className="space-y-2 rounded-xl border border-purple-500/50 bg-slate-950 p-3 text-xs">
-            <div className="flex justify-between"><b>Thêm điều kiện vào bộ lọc</b><button aria-label="Đóng" onClick={() => setEdit(false)}><X size={14} /></button></div>
-            {GROUPS.map(g => (
-              <fieldset key={g} className="rounded-lg border border-slate-700 p-2">
-                <legend className="px-1 font-semibold">{g}</legend>
-                <div className="grid grid-cols-2 gap-1 md:grid-cols-4">
-                  {ALL_FIELDS.filter(k => FIELD_META[k].group === g).map(k => (
-                    <label key={k} className="flex gap-1.5"><input type="checkbox" checked={f.fields.includes(k)} onChange={() => toggle(k)} />{FIELD_META[k].label}</label>
-                  ))}
-                </div>
-              </fieldset>
-            ))}
+        {draft && (
+          <div className={css.overlay} onClick={e => e.target === e.currentTarget && setDraft(null)}>
+            <div role="dialog" aria-modal="true" aria-label="Tùy chỉnh tiêu chí" className={css.modal}>
+              <div className="flex flex-wrap gap-0.5">{MAIN.map(m => <button key={m} className={css.tab} data-on={m === main} onClick={() => setMain(m)}>{m}</button>)}</div>
+              <div className="flex max-h-24 flex-wrap content-start gap-1.5 overflow-auto">
+                {draft.filter(k => tabOf(k) === main).map(k => (
+                  <div key={k} draggable onDragStart={() => setDrag(k)} onDragOver={e => e.preventDefault()} onDrop={() => dropOn(k)} className={css.selected}>
+                    <Move size={13} /><span className="flex-1">{FIELD_META[k].label}</span><button aria-label="Xoá" onClick={() => toggle(k)}><Trash2 size={13} /></button>
+                  </div>
+                ))}
+              </div>
+              <div className="flex items-center justify-between border-t border-slate-700 pt-3">
+                <b>Thêm điều kiện vào bộ lọc</b>
+                <button className="rounded-full bg-rose-400/80 px-4 py-2" onClick={() => setDraft(draft.filter(k => tabOf(k) !== main))}>Bỏ chọn tất cả</button>
+              </div>
+              <div className="min-h-0 flex-1 space-y-3 overflow-auto">
+                {SECTIONS[main].map(([title, items]) => (
+                  <div key={title}>
+                    <b>{title}</b>
+                    <div className={css.section}>
+                      {items.split(',').map(label => main === 'Cơ bản' ? (
+                        <div key={label} className="flex items-end justify-end gap-2">
+                          <span>{label}</span>
+                          {['Quý', 'Năm', 'TTM', ...(title === 'Định giá' ? ['Ngày'] : [])].map(p => (
+                            <span key={p} className="flex w-7 flex-col items-center gap-1">{p}{check(label, `${label}|${p}`, `${label} ${p}`)}</span>
+                          ))}
+                        </div>
+                      ) : (
+                        <label key={label} className={`flex justify-end gap-2 ${KEYS[label] || label === 'Ngành' ? '' : 'opacity-40'}`}>{label}{check(label, label)}</label>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-end gap-2">
+                <button className="rounded-full bg-slate-600 px-7 py-2" onClick={() => setDraft(null)}>Huỷ</button>
+                <button className="rounded-full bg-purple-700 px-7 py-2" onClick={() => { setF({ ...f, fields: draft }); setDraft(null); }}>Lưu</button>
+              </div>
+            </div>
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-700 p-3 md:grid-cols-4">
+        {MAIN.slice(0, 3).map(m => (
+          <details key={m} open className={css.group}>
+            <summary className="cursor-pointer text-sm font-bold">{m} <span className="rounded bg-slate-600 px-1.5 text-xs">{f.fields.filter(k => tabOf(k) === m).length + (m === MAIN[0] ? 3 : 0)}</span></summary>
+            <div className="mt-2 grid grid-cols-2 gap-3 md:grid-cols-5">
+          {m === MAIN[0] && <>
           <label className="text-xs">Mã CK<input value={f.q} onChange={e => setF({ ...f, q: e.target.value })} className={`${box} block w-full`} /></label>
           <label className="text-xs">Watchlist<select value={f.list} onChange={e => setF({ ...f, list: e.target.value })} className={`${box} block w-full`}>
             <option value="">Tất cả cổ phiếu</option>{wl.watchlists.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
@@ -121,7 +168,8 @@ export default function StockFilter({ data, wl, onFundamental }: { data: Stock[]
           <label className="text-xs">Ngành<select value={f.sector} onChange={e => setF({ ...f, sector: e.target.value })} className={`${box} block w-full`}>
             <option value="">Tất cả</option>{sectors.map(s => <option key={s}>{s}</option>)}
           </select></label>
-          {f.fields.map(k => (
+          </>}
+          {f.fields.filter(k => tabOf(k) === m).map(k => (
             <div key={k} className="text-xs">{FIELD_META[k].label}{FIELD_META[k].unit && ` (${FIELD_META[k].unit})`}
               <div className="flex gap-1">
                 <select aria-label="Phép so sánh" value={f.rules[k]?.op ?? '>'} onChange={e => setRule(k, { op: e.target.value as Rule['op'] })} className={box}><option value=">">Lớn hơn</option><option value="<">Nhỏ hơn</option></select>
@@ -129,14 +177,16 @@ export default function StockFilter({ data, wl, onFundamental }: { data: Stock[]
               </div>
             </div>
           ))}
-        </div>
+            </div>
+          </details>
+        ))}
 
         <div className="flex items-center justify-between">
           <b>Kết quả lọc: {rows.length} mã</b>
-          <button onClick={exportCsv} className={`${btn} !border-emerald-600 !bg-emerald-700`}><Download size={13} /> Xuất File Excel (CSV)</button>
+          <div className="flex gap-2"><button onClick={exportCsv} className={`${btn} !border-emerald-600 !bg-emerald-700`}><Download size={13} /> Xuất File Excel</button><button aria-label="Toàn màn hình" className={btn} onClick={() => setFull(!full)}><Maximize size={14} /></button></div>
         </div>
         <div className="flex flex-wrap gap-1">
-          {['', ...GROUPS].map(g => <button key={g} onClick={() => setTab(g)} className={`${btn} ${tab === g ? 'text-purple-400' : ''}`}>{g || 'Tiêu chí đã chọn'}</button>)}
+          {['', ...GROUPS].map(g => <button key={g} onClick={() => setTab(g)} className={css.tab} data-on={tab === g}>{g || 'Tiêu chí đã chọn'}</button>)}
         </div>
         <div className="max-h-[60vh] overflow-auto rounded-xl border border-slate-700">
           <table className="w-full whitespace-nowrap text-xs">

@@ -1,7 +1,7 @@
 // Nến ngày từ Vietcap (API công khai, không chính thức; định dạng theo thư viện vnstock-js).
 // Dùng chung cho HOSE, HNX, UPCoM, không cần đuôi mã như Yahoo. Giá tính bằng đồng.
 const VCI = 'https://trading.vietcap.com.vn';
-const BARS: Record<'6mo' | '2y' | '5y', number> = { '6mo': 130, '2y': 520, '5y': 1300 };
+const BARS: Record<'6mo' | '2y' | '5y' | '10y', number> = { '6mo': 130, '2y': 520, '5y': 1300, '10y': 2600 };
 
 export type RawBar = { time: number; open: number; high: number; low: number; close: number; volume: number };
 type Gap = { symbol?: string; t?: (number | string)[]; o?: number[]; h?: number[]; l?: number[]; c?: number[]; v?: number[] };
@@ -10,7 +10,7 @@ type Gap = { symbol?: string; t?: (number | string)[]; o?: number[]; h?: number[
 export const sessionTime = (t: number) => Math.floor((t + 7 * 3600) / 86400) * 86400 + 2 * 3600;
 
 /** Một lệnh gọi cho nhiều mã. Mã không có dữ liệu thì không có trong kết quả. */
-export async function fetchVietcapMany(tickers: string[], range: '6mo' | '2y' | '5y'): Promise<Map<string, RawBar[]>> {
+export async function fetchVietcapMany(tickers: string[], range: '6mo' | '2y' | '5y' | '10y'): Promise<Map<string, RawBar[]>> {
   const symbols = tickers.map(t => t.trim().toUpperCase());
   const to = Math.floor(Date.now() / 1000);
   const countBack = BARS[range];
@@ -32,7 +32,7 @@ export async function fetchVietcapMany(tickers: string[], range: '6mo' | '2y' | 
   return out;
 }
 
-export async function fetchVietcapBars(ticker: string, range: '6mo' | '2y' | '5y'): Promise<RawBar[]> {
+export async function fetchVietcapBars(ticker: string, range: '6mo' | '2y' | '5y' | '10y'): Promise<RawBar[]> {
   const symbol = ticker.trim().toUpperCase();
   const bars = (await fetchVietcapMany([symbol], range)).get(symbol);
   if (!bars) throw new Error(`Vietcap không có dữ liệu ${symbol}`);

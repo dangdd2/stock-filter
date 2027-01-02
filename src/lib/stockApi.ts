@@ -8,7 +8,7 @@ import type { PrevSessionMetrics } from '@/types';
 const yf = new YahooFinance({ suppressNotices: ['yahooSurvey'] });
 
 /** Lấy dữ liệu chart 6 tháng từ Yahoo; thử lần lượt các mã (.VN, và .HN cho nhóm HNX chuyển sàn). */
-export async function fetchYahooChart(ticker: string, range: '6mo' | '2y' | '5y' = '6mo') {
+export async function fetchYahooChart(ticker: string, range: '6mo' | '2y' | '5y' | '10y' = '6mo') {
   let lastError: Error = new Error(`No data for ${ticker}`);
   for (const symbol of yahooSymbolCandidates(ticker)) {
     try {
@@ -364,11 +364,11 @@ function yahooRows(result: Awaited<ReturnType<typeof fetchYahooChart>>['result']
   return bars;
 }
 
-const yahooBars = async (ticker: string, range: '6mo' | '2y' | '5y') => yahooRows((await fetchYahooChart(ticker, range)).result);
+const yahooBars = async (ticker: string, range: '6mo' | '2y' | '5y' | '10y') => yahooRows((await fetchYahooChart(ticker, range)).result);
 
 export type ChartSource = 'vietcap' | 'yahoo';
 
-export async function fetchStockChartData(ticker: string, range: '6mo' | '2y' | '5y' = '6mo', prefer: ChartSource = 'yahoo'): Promise<{ data: StockChartData[]; source: ChartSource }> {
+export async function fetchStockChartData(ticker: string, range: '6mo' | '2y' | '5y' | '10y' = '6mo', prefer: ChartSource = 'yahoo'): Promise<{ data: StockChartData[]; source: ChartSource }> {
   try {
     // Thử nguồn đã chọn trước; bị chặn, mất kết nối hoặc thiếu dữ liệu thì chuyển sang nguồn còn lại
     const order: ChartSource[] = prefer === 'vietcap' ? ['vietcap', 'yahoo'] : ['yahoo', 'vietcap'];

@@ -23,7 +23,7 @@ export async function GET(
       return NextResponse.json({ error: e instanceof Error ? e.message : 'Unknown error' }, { status: 502 });
     }
   }
-  const range = q === '2y' || q === '5y' ? q : '6mo';
+  const range = q === '2y' || q === '5y' || q === '10y' ? q : '6mo';
   const prefer: ChartSource = req.nextUrl.searchParams.get('source') === 'vietcap' ? 'vietcap' : 'yahoo';
   const key = `${symbol}:${range}:${prefer}`;
 

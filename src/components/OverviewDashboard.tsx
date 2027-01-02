@@ -63,12 +63,12 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
   ];
 
   return (
-    <div className={`${montserrat.className} dash-compact grid gap-3 items-start ${focus ? 'xl:grid-cols-[minmax(0,1fr)_360px]' : 'xl:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_360px]'}`}>
-      <div className={`${frame} flex min-w-0 flex-col gap-2 h-[calc(100dvh-6rem)] xl:sticky xl:top-20 ${focus === null ? 'xl:row-span-2 2xl:row-span-1' : focus === 'index' ? '' : 'hidden'}`}>
-        <div role="tablist" className="flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-slate-700 pb-2">
+    <div className={`${montserrat.className} dash-compact grid gap-3 items-start xl:h-full xl:min-h-0 xl:items-stretch ${focus ? 'xl:grid-cols-[minmax(0,1fr)_360px] xl:grid-rows-[minmax(0,1fr)]' : 'xl:grid-cols-2 xl:grid-rows-[minmax(0,1fr)_minmax(0,1fr)] 2xl:grid-cols-[minmax(500px,1fr)_minmax(0,1.35fr)_360px] 2xl:grid-rows-[minmax(0,1fr)]'}`}>
+      <div className={`${frame} flex min-w-0 flex-col gap-2 h-[calc(100dvh-6rem)] xl:h-full xl:min-h-0 ${focus === null ? 'xl:row-span-2 2xl:row-span-1' : focus === 'index' ? '' : 'hidden'}`}>
+        <div role="tablist" className="flex shrink-0 flex-wrap items-center gap-0.5 border-b border-slate-700 pb-2">
           {AREAS.map(([id, label]) => (
             <button key={id} role="tab" aria-selected={area === id} onClick={() => setArea(id)}
-              className={`whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-semibold ${area === id ? 'bg-slate-700' : 'text-slate-400 hover:text-slate-200'}`}>{label}</button>
+              className={`whitespace-nowrap rounded-md px-2 py-1 text-sm font-semibold ${area === id ? 'bg-slate-700' : 'text-slate-400 hover:text-slate-200'}`}>{label}</button>
           ))}
           <ExpandButton full={focus === 'index'} onClick={() => toggle('index')} className="ml-auto hidden xl:block" />
         </div>
@@ -87,11 +87,11 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
         )}
       </div>
 
-      <div className={`space-y-3 min-w-0 ${focus === 'index' ? 'hidden' : ''}`}>
+      <div className={`space-y-3 min-w-0 xl:min-h-0 xl:overflow-y-auto ${focus === 'index' ? 'hidden' : ''}`}>
         <div className={focus === 'heat' ? 'hidden' : ''}>
           <OpportunityCard data={data} onPick={onTickerClick} onOpenAll={() => onOpenOpportunity()} full={focus === 'opp'} onToggle={() => toggle('opp')} />
         </div>
-        <section className={`${card} ${focus === 'opp' ? 'hidden' : focus === 'heat' ? 'min-h-[calc(100dvh-6rem)]' : ''}`}>
+        <section className={`${card} ${focus === 'opp' ? 'hidden' : focus === 'heat' ? 'min-h-[calc(100dvh-6rem)] xl:min-h-full' : ''}`}>
           <div role="tablist" className="flex flex-wrap gap-1 mb-3">
             {TABS.map(([id, label]) => (
               <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
@@ -133,7 +133,7 @@ export default function OverviewDashboard({ data, onTickerClick, onOpenOpportuni
         </section>
       </div>
 
-      <aside className={`${frame} space-y-3 min-w-0 ${focus ? 'thin-scroll xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto' : 'xl:col-start-2 2xl:col-start-auto'}`}>
+      <aside className={`${frame} space-y-3 min-w-0 xl:min-h-0 xl:overflow-y-auto ${focus ? '' : 'xl:col-start-2 2xl:col-start-auto'}`}>
         <MarketPulse data={data} sectors={sectors} onTickerClick={onTickerClick} />
         <section className={card}>
           <h2 className="font-bold mb-2">Mã có tín hiệu kỹ thuật</h2>

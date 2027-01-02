@@ -223,3 +223,9 @@ html[data-theme='light'] { --dash-bg: linear-gradient(180deg, #dbe4ff 0%, #e6ddf
   .thin-scroll { scrollbar-width: thin; scrollbar-color: rgb(148 163 184 / 0.15) transparent; }
   .thin-scroll:hover { scrollbar-color: rgb(167 139 250 / 0.35) transparent; }
 }
+
+/* Dashboard: vẫn cuộn được bằng chuột/cảm ứng nhưng không hiện thanh cuộn dọc */
+.dash-compact *::-webkit-scrollbar { width: 0; }
+@supports not selector(::-webkit-scrollbar) {
+  .dash-compact * { scrollbar-width: none; }
+}

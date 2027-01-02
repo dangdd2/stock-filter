@@ -21,19 +21,21 @@ const n = (v: number | null | undefined, d = 2) => (v == null || !Number.isFinit
 const round = (v: number) => Math.round(v * 100) / 100;
 const readSaved = (): Record<string, Saved> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { return {}; } };
 
-function useRemote<T>(url: string) {
+const EMPTY: Data = { balance: { fields: [], rows: [] }, income: { fields: [], rows: [] }, cash: { fields: [], rows: [] } };
+
+function useRemote<T>(url: string, attempt = 0) {
   const [state, set] = useState<{ url: string; data?: T; error?: string }>({ url: '' });
   useEffect(() => {
     let live = true;
     fetch(url).then(async r => { const j = await r.json(); if (live) set(r.ok ? { url, data: j } : { url, error: String(j.error) }); })
       .catch(() => { if (live) set({ url, error: 'Không kết nối được máy chủ. Thử lại sau.' }); });
     return () => { live = false; };
-  }, [url]);
+  }, [url, attempt]);
   return state.url === url ? state : { url };
 }
 
 /** Số liệu gốc và giá trị mặc định suy ra từ BCTC. */
-function derive({ balance, income, cash }: Data, stats: Obj[], sharesNow: number | null) {
+function derive({ balance, income, cash }: Data, stats: Obj[], sharesNow: number | null, bars: StockChartData[]) {
   const q = income.rows;
   // 4 quý gần nhất, thiếu một quý thì coi như không có
   const ttm = (a: (number | null)[], end = a.length) => {
@@ -46,8 +48,18 @@ function derive({ balance, income, cash }: Data, stats: Obj[], sharesNow: number
   const equity = series(balance, [/^vốn chủ sở hữu/], q, 1);
 
   const ordered = [...stats].sort((a, b) => Number(a.year ?? a.yearReport) * 10 + Number(a.quarter ?? a.lengthReport) - (Number(b.year ?? b.yearReport) * 10 + Number(b.quarter ?? b.lengthReport)));
-  const pes = ordered.map(s => Number(s.pe)).filter(v => v > 0 && v < 200).slice(-40);
-  const shares = sharesNow ?? (Number(ordered.at(-1)?.shares) || null);
+  // thiếu hồ sơ doanh nghiệp thì suy số cổ phiếu từ vốn góp (mệnh giá 10.000 đ)
+  const capital = series(balance, [/^vốn góp của chủ sở hữu|^vốn điều lệ/, /^cổ phiếu phổ thông/], q, 1).at(-1);
+  const shares = sharesNow ?? (Number(ordered.at(-1)?.shares) || (capital ? capital / 10_000 : null));
+  let pes = ordered.map(s => Number(s.pe)).filter(v => v > 0 && v < 200).slice(-40);
+  // nguồn không có P/E lịch sử thì tính từ giá cuối quý và lợi nhuận 4 quý
+  if (!pes.length && shares) pes = q.flatMap((row, i) => {
+    const end = Date.UTC(Number(row.yearReport), Number(row.lengthReport) * 3, 1);
+    const close = bars.findLast(b => { const t = b.time > 1e12 ? b.time : b.time * 1000; return t < end && t > end - 92 * 86400_000; })?.close;
+    const year = ttm(profit, i + 1);
+    const pe = close && year ? close / (year / shares) : 0;
+    return pe > 0 && pe < 200 ? [pe] : [];
+  });
   const per = (v: number | null) => (v != null && shares ? v / shares : null);
 
   const profitNow = ttm(profit);
@@ -101,7 +113,7 @@ function Table({ title, rows }: { title: string; rows: [string, string][] }) {
 function Sheet({ ticker, data, bars }: { ticker: string; data: Data; bars: StockChartData[] }) {
   const stats = records(useSource(ticker, 'valuation').data);
   const profile = useSource(ticker, 'profile').data as Obj | undefined;
-  const d = derive(data, stats, Number(profile?.numberOfSharesMktCap) || null);
+  const d = derive(data, stats, Number(profile?.numberOfSharesMktCap) || null, bars);
   const [saved, setSaved] = useState<Saved | undefined>(() => readSaved()[ticker]);
   const [note, setNote] = useState('');
   const edit = saved?.inputs ?? {};
@@ -210,9 +222,12 @@ export default function DinhGia() {
   const [ticker, setTicker] = useState('VCI');
   const [templates, setTemplates] = useState<string[] | null>(null);
   const feed = useFeed();
-  const statements = useRemote<Data>(`/api/fundamental/${ticker}`);
-  const chart = useRemote<StockChartData[]>(`/api/chart/${ticker}?range=10y&source=${feed}`);
+  const [attempt, setAttempt] = useState(0);
+  const statements = useRemote<Data>(`/api/fundamental/${ticker}?duphong=1`, attempt);
+  const chart = useRemote<StockChartData[]>(`/api/chart/${ticker}?range=10y&source=${feed}`, attempt);
   const error = statements.error ?? chart.error;
+  const data = statements.data ?? (statements.error ? EMPTY : undefined);
+  const bars = chart.data ?? (chart.error ? [] : undefined);
 
   return (
     <section className="space-y-2 text-slate-100">
@@ -223,7 +238,14 @@ export default function DinhGia() {
         {templates?.length === 0 && <span className="text-sm text-slate-400">Chưa có mẫu nào được lưu.</span>}
         {CYCLICAL.includes(SECTOR_MAP[ticker]) && <span className="ml-auto text-sm text-amber-400">{ticker} thuộc ngành {SECTOR_MAP[ticker]} (chu kỳ): kết quả kém tin cậy.</span>}
       </div>
-      {error ? <p>{error}</p> : !statements.data || !chart.data ? <p>Đang tải dữ liệu {ticker}…</p> : <Sheet key={ticker} ticker={ticker} data={statements.data} bars={chart.data} />}
+      {error && (
+        <p role="alert" className="flex flex-wrap items-center gap-3 text-sm text-amber-400">
+          {statements.error ? `Không tải được báo cáo tài chính (${statements.error}). Bạn có thể nhập tay EPS, FCF/s.` : `Không tải được giá (${chart.error}).`}
+          <button onClick={() => setAttempt(a => a + 1)} className="rounded bg-[#262a3b] px-3 py-1 font-bold text-slate-100">Thử lại</button>
+        </p>
+      )}
+      {statements.data?.source && <p className="text-sm text-sky-300">Vietcap đang lỗi, số liệu BCTC lấy từ {statements.data.source}.</p>}
+      {!data || !bars ? <p>Đang tải dữ liệu {ticker}…</p> : <Sheet key={`${ticker}${statements.error ? '-tay' : ''}`} ticker={ticker} data={data} bars={bars} />}
       <div className="text-sm font-bold">
         <p>Tuyên bố trách nhiệm/Disclaimer</p>
         <p>- Công cụ định giá dùng dữ liệu mặc định có sẵn, chỉ nên xem như hướng dẫn nhập liệu cho các lần định giá tiếp theo.</p>

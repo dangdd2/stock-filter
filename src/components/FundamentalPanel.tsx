@@ -16,6 +16,7 @@ import FundamentalCompare from './FundamentalCompare';
 import { Documents, Events, Insiders, Leaders } from './FundamentalTabs';
 import { Side, Trading, useBars } from './FundamentalSide';
 
+import TickerSearch from '@/components/layout/TickerSearch';
 
 type Metric = [label: string, unit: string, values: (number | null)[]];
 
@@ -98,11 +99,11 @@ export default function FundamentalPanel({ initialTicker = 'BSR' }: { initialTic
   const view = typeof data === 'object' ? analyse(data) : null;
 
   return (
-    <section className="space-y-2 bg-[#1a1b29] p-2 text-slate-100">
+    <section className="flex-1 space-y-2 bg-[#1a1b29] p-2 pb-20 text-slate-100">
       <div className="flex flex-wrap items-center gap-px border-b border-[#33374a]">
-        <form onSubmit={e => { e.preventDefault(); const t = String(new FormData(e.currentTarget).get('t')).trim().toUpperCase(); if (/^[A-Z0-9]{3,10}$/.test(t)) setTicker(t); }}>
-          <input name="t" defaultValue={ticker} aria-label="Mã cổ phiếu" className="w-56 bg-[#2f3342] px-3 py-2 uppercase" />
-        </form>
+        <div className="w-80 max-w-full pr-2">
+          <TickerSearch onSearch={setTicker} placeholder={`${ticker} · tìm mã hoặc tên công ty`} align="left" />
+        </div>
         {(Object.keys(MENU) as (keyof typeof MENU)[]).map(t => <button key={t} onClick={() => { setTop(t); setSub(MENU[t][0] ?? ''); }} className={`bg-[#262a3b] px-5 py-2 font-bold ${top === t ? 'text-[#a935ff]' : ''}`}>{t}</button>)}
         {view && <span className="ml-auto pr-3 font-bold text-[#3fbf6f]">BCTC Mới - {view.quarters.at(-1)?.replace('/', ' ')} ✓</span>}
       </div>

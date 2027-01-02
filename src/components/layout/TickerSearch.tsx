@@ -20,7 +20,7 @@ function Quote({ q }: { q?: { price: number; ref: number } }) {
   );
 }
 
-export default function TickerSearch({ onSearch }: { onSearch: (ticker: string) => void }) {
+export default function TickerSearch({ onSearch, placeholder = 'Tìm mã chứng khoán', align = 'right' }: { onSearch: (ticker: string) => void; placeholder?: string; align?: 'left' | 'right' }) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState(0);
@@ -41,7 +41,7 @@ export default function TickerSearch({ onSearch }: { onSearch: (ticker: string) 
 
   return (
     <div role="search" className="relative w-full max-w-sm" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
-      <input value={query} aria-label="Tìm mã chứng khoán" placeholder="Tìm mã chứng khoán"
+      <input value={query} aria-label="Tìm mã chứng khoán" placeholder={placeholder} spellCheck={false} autoComplete="off"
         onChange={e => { setQuery(e.target.value); setOpen(true); setAt(0); }} onFocus={() => setOpen(true)}
         onKeyDown={e => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setAt(i => Math.min(i + 1, rows.length - 1)); }
@@ -52,7 +52,7 @@ export default function TickerSearch({ onSearch }: { onSearch: (ticker: string) 
         className="w-full rounded-md border border-[color:var(--nav-line)] bg-[var(--nav-input)] py-2 pl-4 pr-10 text-sm text-[color:var(--nav-fg)] placeholder:text-[color:var(--nav-muted)] focus:border-[#a729f5] focus:outline-none" />
       <Search size={18} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--nav-fg)]" />
       {open && q && (
-        <ul className="absolute right-0 top-full z-50 mt-1 max-h-[70vh] w-full min-w-72 overflow-y-auto rounded-lg border border-[color:var(--nav-line)] bg-[var(--nav-bg)] p-1 shadow-2xl">
+        <ul className={`absolute ${align === 'left' ? 'left-0' : 'right-0'} top-full z-50 mt-1 max-h-[70vh] w-full min-w-72 overflow-y-auto rounded-lg border border-[color:var(--nav-line)] bg-[var(--nav-bg)] p-1 shadow-2xl`}>
           {rows.map((c, i) => (
             <li key={c}>
               <button type="button" onClick={() => pick(c)} onMouseMove={() => setAt(i)}

@@ -1,13 +1,11 @@
 import { useState, type ReactNode } from 'react';
-import { Montserrat } from 'next/font/google';
-import { Building2, CalendarDays, TrendingUp } from 'lucide-react';
+import { Building2, CalendarDays, Scale, TrendingUp } from 'lucide-react';
 import EffortResult from '@/components/EffortResult';
+import MarketMascot from '@/components/MarketMascot';
 import HealthCharts from '@/components/HealthCharts';
 import { marketHealth } from '@/lib/marketHealth';
 import { tone } from '@/lib/treemap';
 import type { StockIndicatorResult } from '@/types';
-
-const montserrat = Montserrat({ subsets: ['latin', 'vietnamese'] });
 
 function Heading({ icon, color, children }: { icon: ReactNode; color: string; children: ReactNode }) {
   return (
@@ -79,11 +77,11 @@ export default function MarketPulse({ data, sectors, onTickerClick }: Props) {
   const leaders = [...rows].sort((a, b) => b.price * b.volume - a.price * a.volume).slice(0, 12);
 
   return (
-    <section className={`${montserrat.className} bg-slate-800 border border-slate-700 rounded-xl p-3`}>
+    <section className={`bg-slate-800 border border-slate-700 rounded-xl p-3`}>
       <div role="tablist" className="flex gap-1 mb-3 p-1 rounded-lg border border-slate-700">
         {([['pulse', 'Nhịp đập TT'], ['effort', 'Nỗ lực kết quả'], ['health', 'Sức khỏe TT']] as const).map(([id, text]) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-            className={`flex-1 whitespace-nowrap py-2 rounded-md text-[13px] font-semibold ${tab === id ? 'bg-slate-700' : 'text-slate-200 hover:bg-slate-700/50'}`}>{text}</button>
+            className={`flex-1 whitespace-nowrap py-1.5 rounded-md text-xs font-semibold ${tab === id ? 'bg-slate-700' : 'text-slate-200 hover:bg-slate-700/50'}`}>{text}</button>
         ))}
       </div>
       {tab === 'effort' ? <EffortResult data={rows} /> : tab === 'health' ? <HealthCharts points={health} /> : <div className="divide-y divide-slate-700 space-y-3 [&>div]:pt-3">
@@ -92,7 +90,9 @@ export default function MarketPulse({ data, sectors, onTickerClick }: Props) {
         <div className="grid grid-cols-3 gap-2">
           <div className="text-center">
             <p className="text-sm font-semibold">Xu hướng</p>
-            <p className="text-5xl leading-snug" aria-hidden="true" style={up === down ? undefined : { filter: `grayscale(1) sepia(1) saturate(8) hue-rotate(${up > down ? '90deg' : '-50deg'}) drop-shadow(0 0 8px ${tone(up - down)})` }}>{up > down ? '🐂' : down > up ? '🐻' : '⚖️'}</p>
+            {up === down
+              ? <Scale className="mx-auto my-1 h-16 w-16 p-2 text-slate-400" aria-hidden="true" />
+              : <MarketMascot kind={up > down ? 'bull' : 'bear'} />}
             <p className="font-bold" style={{ color: tone(up - down) }}>{up > down ? 'TĂNG' : down > up ? 'GIẢM' : 'ĐI NGANG'}</p>
           </div>
           <Gauge title="Tâm lý" ratio={mood / 100} value={String(mood)} note={moodNote} color={tone(mood - 50)} />
@@ -102,7 +102,7 @@ export default function MarketPulse({ data, sectors, onTickerClick }: Props) {
       <div>
         <div className="mb-3 flex items-center gap-3">
           <Heading icon={<CalendarDays size={15} />} color="bg-orange-500">Ngày phân phối</Heading>
-          <b className="grid h-16 w-16 place-content-center rounded-full bg-rose-500/20 text-3xl font-bold text-rose-500">{days ?? '—'}</b>
+          <b className="grid h-12 w-12 place-content-center rounded-full bg-rose-500/20 text-2xl font-bold text-rose-500">{days ?? '—'}</b>
         </div>
         <p className="text-sm font-medium leading-relaxed">Số phiên trong 25 phiên gần nhất mà rổ theo dõi giảm từ 0,2% kèm giá trị khớp tăng.</p>
       </div>

@@ -16,3 +16,4 @@
 .selected{border:1px solid #a21cf0;background:#262a3b;display:flex;align-items:center;gap:6px;padding:6px 8px;min-width:240px;cursor:move}
 .section{border:2px solid #262838;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;padding:14px;margin-top:6px}
 .root input[type=checkbox]{accent-color:#a21cf0}
+.root,.root *{scrollbar-width:thin;scrollbar-color:#55587a66 transparent}

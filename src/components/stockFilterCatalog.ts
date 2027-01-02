@@ -2,14 +2,14 @@ import type { FieldKey } from '@/lib/screener';
 
 export const MAIN = ['Thông tin chung', 'Cơ bản', 'Kỹ thuật', 'System'] as const;
 export type Main = (typeof MAIN)[number];
-export const tabOf = (k: FieldKey): Main => k === 'marketCapB' ? MAIN[0] : k === 'pe' || k === 'eps' ? MAIN[1] : MAIN[2];
+export const tabOf = (k: string): Main => k === 'marketCapB' ? MAIN[0] : /^(Điểm|Thay đổi|RS)/.test(k) ? MAIN[3] : k === 'pe' || k === 'eps' || k.includes('|') ? MAIN[1] : MAIN[2];
 /** Nhãn trong pop-up → trường có dữ liệu; nhãn không có ở đây sẽ bị làm mờ. */
 export const KEYS: Record<string, FieldKey> = {
   'Vốn hoá TT': 'marketCapB', 'Giá hiện tại': 'price', 'Biến động giá 1D': 'changePct', 'Biến động giá 1W': 'change1w',
   'Biến động giá 1M': 'change1m', 'Biến động giá 3M': 'change3m', 'Biến động giá 6M': 'change6m', 'BETA (Lần)': 'beta',
   'Số phiên tăng liên tục': 'consecutiveUp', 'Số phiên giảm liên tục': 'consecutiveDown', 'KLGD 1D': 'volume',
   'KLTB 20D': 'avgVolume20dK', 'KLGD vs KLTB 20D': 'relVolume', 'RSI hiện tại': 'rsi', 'Đường MACD': 'macd',
-  'EPS|TTM': 'eps', 'PE|Ngày': 'pe', 'MACD Histogram': 'macdHistogram', 'MFI (14)': 'mfi', 'Stoch %K': 'stochK',
+  'PE|Ngày': 'pe', 'MACD Histogram': 'macdHistogram', 'MFI (14)': 'mfi', 'Stoch %K': 'stochK',
   'Stoch %D': 'stochD', 'BB %B': 'bbPct', 'OBV Trend': 'obvTrend', '% dưới đỉnh 6T': 'distFromHigh', '% trên đáy 6T': 'distFromLow',
 };
 export const SECTIONS: Record<Main, [string, string][]> = {

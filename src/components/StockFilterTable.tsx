@@ -5,6 +5,7 @@ import { FilePlus } from 'lucide-react';
 import css from './StockFilter.module.css';
 import { FIELD_META, extractField, type FieldKey } from '@/lib/screener';
 import { getSector } from '@/lib/sectors';
+import { meta, value, type Ctx } from './stockFilterMetrics';
 import { MASTER_ID } from '@/types';
 import type { UseWatchlistsReturn } from '@/hooks/useWatchlists';
 import type { StockIndicatorResult as Stock } from '@/types';
@@ -34,16 +35,17 @@ const price = field('price', 'Giá (VND)');
 export const TABS = ['Tiêu chí đã chọn', 'Thông tin chung', 'Định giá', 'Cơ bản', 'Biến động giá', 'Phạm vi giá', 'Thanh khoản', 'Chỉ báo kỹ thuật', 'System'] as const;
 export type Tab = (typeof TABS)[number];
 
-export function columnsOf(tab: Tab, chosen: FieldKey[], info: Names | null): Column[] {
+export function columnsOf(tab: Tab, chosen: string[], info: Names | null, ctx: Ctx): Column[] {
+  const m = (id: string, label = meta(id).label): Column => ({ label, get: s => value(s, id, ctx) });
   const industry: Column = { label: 'Ngành', get: s => getSector(s.ticker) };
   const floor: Column = { label: 'Sàn', get: s => info?.floors[s.ticker] || null };
   switch (tab) {
-    case 'Tiêu chí đã chọn': return [industry, floor, ...chosen.map(k => field(k))];
+    case 'Tiêu chí đã chọn': return [industry, floor, ...chosen.map(k => m(k))];
     case 'Thông tin chung': return [industry, floor, { label: 'Tên công ty', get: s => info?.names[s.ticker] || null }, field('marketCapB', 'Vốn hoá TT (tỷ)'),
       { label: 'SLCP lưu hành (cp)', get: s => (s.marketCap && s.price ? s.marketCap / s.price : null) }, ...none('Vốn điều lệ (tỷ)', '% freefloat', '% room NN còn lại', 'GDNN ròng (tỷ)')];
     case 'Định giá': return [field('eps', 'EPS (VND)'), field('pe', 'P/E (lần)'), { label: 'BVPS (VND)', get: s => s.bookValue ?? null },
-      { label: 'P/B (lần)', get: s => (s.bookValue ? s.price / s.bookValue : null) }, ...none('Tăng trưởng EPS (%)', 'Tăng trưởng BVPS (%)')];
-    case 'Cơ bản': return none('Doanh thu thuần', 'Tăng trưởng DTT (%)', 'LNST', 'Tăng trưởng LNST (%)', 'Biên LN ròng (%)', 'ROE (%)', 'ROA (%)');
+      { label: 'P/B (lần)', get: s => (s.bookValue ? s.price / s.bookValue : null) }, m('Tăng trưởng EPS|TTM'), m('Tăng trưởng BVPS|TTM')];
+    case 'Cơ bản': return ['Doanh thu thuần', 'Tăng trưởng DTT', 'LNST', 'Tăng trưởng LNST', 'Biên LN ròng', 'ROE', 'ROA'].map(n => m(`${n}|TTM`));
     case 'Biến động giá': return [price, field('changePct', 'Thay đổi 1D (%)'), field('consecutiveUp'), field('consecutiveDown'), field('change1w', '1W (%)'),
       { label: '2W (%)', kind: 'pct', get: s => vs(s.price, s.closes6m?.at(-11)) }, field('change1m', '1M (%)'), field('change3m', '3M (%)'), field('change6m', '6M (%)'), ...none('1Y (%)')];
     case 'Phạm vi giá': return [price, range(10), range(20), range(50), { label: 'Giá với đỉnh 52W (%)', kind: 'pct', get: s => vs(s.price, s.high52w) },
@@ -54,7 +56,7 @@ export function columnsOf(tab: Tab, chosen: FieldKey[], info: Names | null): Col
       { label: 'RSI (14)', get: s => (s.rsi == null ? null : s.rsi > 70 ? 'Vùng quá mua' : s.rsi < 30 ? 'Vùng quá bán' : 'Vùng trung tính') },
       { label: 'MACD vs Signal', get: s => (s.macd == null || s.macdSignal == null ? null : s.macd > s.macdSignal ? 'Trên' : 'Dưới') },
       { label: 'Giá vs Bollinger', get: s => (s.bbUpper == null || s.bbLower == null || s.bbMiddle == null ? null : s.price > s.bbUpper ? 'Trên dải trên' : s.price < s.bbLower ? 'Dưới dải dưới' : s.price >= s.bbMiddle ? 'Nửa trên' : 'Nửa dưới') }];
-    case 'System': return none('Điểm 4M', 'Điểm CANSLIM', 'RS-S', 'RS-M', 'RS-L', 'RS Ngành', 'Trạng thái RRG');
+    case 'System': return [...['Điểm 4M', 'Điểm CANSLIM', 'RS-S Cổ phiếu', 'RS-M Cổ phiếu', 'RS-L Cổ phiếu', 'RS Ngành'].map(k => m(k)), ...none('Trạng thái RRG')];
   }
 }
 
@@ -67,7 +69,8 @@ export default function StockFilterTable({ rows, columns, wl, selected, onPick }
   const [page, setPage] = useState(0);
   const [sort, setSort] = useState<{ i: number; dir: 1 | -1 }>({ i: -1, dir: 1 });
   const [checked, setChecked] = useState<string[]>([]);
-  const [menu, setMenu] = useState<string | null>(null);
+  const [adding, setAdding] = useState<string[] | null>(null);
+  const [target, setTarget] = useState('');
 
   const get = sort.i < 0 ? (s: Stock) => s.ticker : columns[sort.i]?.get;
   const sorted = [...rows].sort((a, b) => {
@@ -79,15 +82,42 @@ export default function StockFilterTable({ rows, columns, wl, selected, onPick }
   const at = Math.min(page, pages - 1);
   const shown = sorted.slice(at * SIZE, (at + 1) * SIZE);
   const sortBy = (i: number) => { setSort({ i, dir: sort.i === i && sort.dir === 1 ? -1 : 1 }); setPage(0); };
-  const add = (id: string, tickers: string[]) => {
-    wl.setWatchlists(prev => prev.map(w => (w.id === id ? { ...w, tickers: [...new Set([...w.tickers, ...tickers])] } : w)));
-    setMenu(null);
+  const add = () => {
+    wl.setWatchlists(prev => prev.map(w => (w.id === target ? { ...w, tickers: [...new Set([...w.tickers, ...(adding ?? [])])] } : w)));
+    setAdding(null);
+  };
+  const create = () => {
+    const name = prompt('Tên watchlist mới')?.trim();
+    if (!name) return;
+    const id = `wl_${Date.now()}`;
+    wl.setWatchlists(prev => [...prev, { id, name, tickers: [] }]);
+    setTarget(id);
   };
   const targets = (ticker: string) => (checked.includes(ticker) ? checked : [ticker]);
   const lists = wl.watchlists.filter(w => w.id !== MASTER_ID);
 
   return (
     <div>
+      {!!checked.length && (
+        <div className="flex items-center gap-4 border-l-4 border-blue-500 px-3 py-2">
+          <div className="text-xs text-slate-400">Số mã đã chọn<b className="block text-xl text-slate-100">{checked.length} mã</b></div>
+          <button className="rounded-full border border-fuchsia-700 px-4 py-2 text-xs text-fuchsia-400" onClick={() => setAdding(checked)}>Thêm {checked.length} mã vào watchlist</button>
+        </div>
+      )}
+      {adding && (
+        <div className={css.overlay} onClick={e => e.target === e.currentTarget && setAdding(null)}>
+          <div role="dialog" aria-modal="true" aria-label="Thêm vào watchlist" className="w-full max-w-3xl space-y-4 self-start rounded-lg bg-slate-900 p-5 text-sm">
+            <div className="flex justify-between text-lg font-bold">Thêm danh sách các mã đã chọn vào watchlist<button aria-label="Đóng" onClick={() => setAdding(null)}>×</button></div>
+            <p className="text-slate-400">{adding.join(', ')}</p>
+            <b className="flex items-center gap-2">Chọn Watchlist <button aria-label="Tạo watchlist mới" className="rounded bg-emerald-500 px-1.5" onClick={create}>+</button></b>
+            <select value={target} onChange={e => setTarget(e.target.value)} className={`${css.box} w-full`}>
+              <option value="">Chọn Watchlist</option>{lists.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+            </select>
+            <div className="text-right"><button disabled={!target} className="rounded-full bg-emerald-600 px-5 py-2 disabled:opacity-50" onClick={add}>+ Thêm vào watchlist</button></div>
+            <div className="border-t border-slate-700 pt-3 text-right"><button className="rounded-full bg-slate-600 px-7 py-2" onClick={() => setAdding(null)}>Đóng</button></div>
+          </div>
+        </div>
+      )}
       <div className="overflow-x-auto rounded-b-lg border border-slate-700">
         <table className="w-full whitespace-nowrap text-xs">
           <thead className="bg-slate-800">
@@ -104,14 +134,7 @@ export default function StockFilterTable({ rows, columns, wl, selected, onPick }
                 <td className="p-2 text-center" onClick={e => e.stopPropagation()}><input type="checkbox" aria-label={`Chọn ${s.ticker}`} checked={checked.includes(s.ticker)} onChange={() => setChecked(checked.includes(s.ticker) ? checked.filter(t => t !== s.ticker) : [...checked, s.ticker])} /></td>
                 <td className="relative p-2" onClick={e => e.stopPropagation()}>
                   <button className="w-10 font-bold text-violet-400" onClick={() => onPick(s.ticker)}>{s.ticker}</button>
-                  <button aria-label={`Thêm ${s.ticker} vào Watchlist`} title="Thêm vào Watchlist" className="ml-2 align-middle text-fuchsia-500" onClick={() => setMenu(menu === s.ticker ? null : s.ticker)}><FilePlus size={15} /></button>
-                  {menu === s.ticker && (
-                    <div className={`${css.box} absolute left-full top-0 z-10 border border-violet-500 text-left`}>
-                      <b>Thêm {targets(s.ticker).length > 1 ? `${checked.length} mã` : s.ticker} vào</b>
-                      {lists.map(w => <button key={w.id} className="block w-full py-1 text-left hover:text-violet-400" onClick={() => add(w.id, targets(s.ticker))}>{w.name}{w.tickers.includes(s.ticker) ? ' ✓' : ''}</button>)}
-                      {!lists.length && <p>Chưa có watchlist riêng</p>}
-                    </div>
-                  )}
+                  <button aria-label={`Thêm ${s.ticker} vào Watchlist`} title="Thêm vào Watchlist" className="ml-2 align-middle text-fuchsia-500" onClick={() => setAdding(targets(s.ticker))}><FilePlus size={15} /></button>
                 </td>
                 {columns.map(c => { const v = c.get?.(s) ?? null; return <td key={c.label} className={`border-l border-slate-700 p-2 ${typeof v === 'number' ? 'text-right tabular-nums' : 'text-center'}`} style={{ color: color(v, c.kind) }}>{text(v, c.kind)}</td>; })}
               </tr>

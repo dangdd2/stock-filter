@@ -6,19 +6,18 @@ import css from './StockFilter.module.css';
 import { MAIN, KEYS, SECTIONS, tabOf, type Main } from './stockFilterCatalog';
 import StockFilterTable, { TABS, columnsOf, type Tab, type Names } from './StockFilterTable';
 import { useJson } from '@/components/dashboard/useJson';
+import { EXTRA, FIN_IDS, meta, value, relativeStrength, useFinancials } from './stockFilterMetrics';
 import SidePanel from '@/components/chart/SidePanel';
-import { FIELD_META, extractField, type FieldKey } from '@/lib/screener';
+import { type FieldKey } from '@/lib/screener';
 import { getSector } from '@/lib/sectors';
 import type { UseWatchlistsReturn } from '@/hooks/useWatchlists';
 import type { StockIndicatorResult as Stock } from '@/types';
 
 type Rule = { op: '>' | '<'; v: string };
-type Filter = { q: string; list: string; sector: string; fields: FieldKey[]; rules: Partial<Record<FieldKey, Rule>> };
+type Filter = { q: string; list: string; sector: string; fields: string[]; rules: Partial<Record<string, Rule>> };
 
-const ALL_FIELDS = Object.keys(FIELD_META) as FieldKey[];
-const GROUPS = [...new Set(ALL_FIELDS.map(k => FIELD_META[k].group))];
 const EMPTY: Filter = { q: '', list: '', sector: '', fields: ['marketCapB', 'pe', 'eps', 'price', 'volume', 'avgVolume20dK', 'rsi'], rules: {} };
-const preset = (rules: Filter['rules']): Filter => ({ ...EMPTY, rules, fields: Object.keys(rules) as FieldKey[] });
+const preset = (rules: Filter['rules']): Filter => ({ ...EMPTY, rules, fields: Object.keys(rules) as string[] });
 const gt = (v: number): Rule => ({ op: '>', v: String(v) });
 const lt = (v: number): Rule => ({ op: '<', v: String(v) });
 const PRESETS: [string, string, Filter][] = [
@@ -37,14 +36,17 @@ export default function StockFilter({ data, wl, onFundamental }: { data: Stock[]
   const [f, setF] = useState<Filter>(EMPTY);
   const { data: info } = useJson<Names>('/api/company-names');
   const [saved, setSaved] = useState(load);
-  const [draft, setDraft] = useState<FieldKey[] | null>(null);
+  const [draft, setDraft] = useState<string[] | null>(null);
   const [main, setMain] = useState<Main>(MAIN[0]);
-  const [drag, setDrag] = useState<FieldKey | null>(null);
+  const [drag, setDrag] = useState<string | null>(null);
   const [full, setFull] = useState(false);
   const [tab, setTab] = useState<Tab>(TABS[0]);
   const [floor, setFloor] = useState('');
   const [picked, setPicked] = useState('');
 
+  const fields = [...(draft ?? []), ...f.fields];
+  const { fin, loaded } = useFinancials(data.map(s => s.ticker), tab === 'Cơ bản' || tab === 'System' || fields.some(k => FIN_IDS.has(k)));
+  const ctx = { fin, rs: relativeStrength(data) };
   const match = (x: Filter) => {
     const members = wl.watchlists.find(w => w.id === x.list)?.tickers;
     return data.filter(s => !s.error && s.price > 0
@@ -54,24 +56,24 @@ export default function StockFilter({ data, wl, onFundamental }: { data: Stock[]
       && x.fields.every(k => {
         const r = x.rules[k];
         if (!r || r.v === '') return true;
-        const v = extractField(s, k);
+        const v = value(s, k, ctx);
         return v != null && (r.op === '>' ? v > Number(r.v) : v < Number(r.v));
       }));
   };
   const rows = match(f).filter(x => !floor || info?.floors[x.ticker] === floor);
-  const columns = columnsOf(tab, f.fields, info ?? null);
+  const columns = columnsOf(tab, f.fields, info ?? null, ctx);
   const selected = picked || rows[0]?.ticker;
   const sectors = [...new Set(data.map(s => getSector(s.ticker)))].sort();
-  const setRule = (k: FieldKey, r: Partial<Rule>) => setF({ ...f, rules: { ...f.rules, [k]: { op: '>', v: '', ...f.rules[k], ...r } } });
-  const toggle = (k: FieldKey) => setDraft(d => d && (d.includes(k) ? d.filter(x => x !== k) : [...d, k]));
-  const dropOn = (k: FieldKey) => setDraft(d => {
+  const setRule = (k: string, r: Partial<Rule>) => setF({ ...f, rules: { ...f.rules, [k]: { op: '>', v: '', ...f.rules[k], ...r } } });
+  const toggle = (k: string) => setDraft(d => d && (d.includes(k) ? d.filter(x => x !== k) : [...d, k]));
+  const dropOn = (k: string) => setDraft(d => {
     if (!d || !drag) return d;
     const next = d.filter(x => x !== drag);
     next.splice(d.indexOf(k), 0, drag);
     return next;
   });
   const check = (label: string, key: string, text = label) => {
-    const k = KEYS[key];
+    const k = KEYS[key] ?? (key in EXTRA ? key : undefined);
     const fixed = label === 'Ngành';
     return <input type="checkbox" aria-label={text} title={k || fixed ? text : 'Chưa có dữ liệu'} disabled={!k} checked={fixed || (!!k && !!draft?.includes(k))} onChange={() => k && toggle(k)} />;
   };
@@ -120,7 +122,7 @@ export default function StockFilter({ data, wl, onFundamental }: { data: Stock[]
               <div className="flex max-h-24 flex-wrap content-start gap-1.5 overflow-auto">
                 {draft.filter(k => tabOf(k) === main).map(k => (
                   <div key={k} draggable onDragStart={() => setDrag(k)} onDragOver={e => e.preventDefault()} onDrop={() => dropOn(k)} className={css.selected}>
-                    <Move size={13} /><span className="flex-1">{FIELD_META[k].label}</span><button aria-label="Xoá" onClick={() => toggle(k)}><Trash2 size={13} /></button>
+                    <Move size={13} /><span className="flex-1">{meta(k).label}</span><button aria-label="Xoá" onClick={() => toggle(k)}><Trash2 size={13} /></button>
                   </div>
                 ))}
               </div>
@@ -141,7 +143,7 @@ export default function StockFilter({ data, wl, onFundamental }: { data: Stock[]
                           ))}
                         </div>
                       ) : (
-                        <label key={label} className={`flex justify-end gap-2 ${KEYS[label] || label === 'Ngành' ? '' : 'opacity-40'}`}>{label}{check(label, label)}</label>
+                        <label key={label} className={`flex justify-end gap-2 ${KEYS[label] || label in EXTRA || label === 'Ngành' ? '' : 'opacity-40'}`}>{label}{check(label, label)}</label>
                       ))}
                     </div>
                   </div>
@@ -155,7 +157,7 @@ export default function StockFilter({ data, wl, onFundamental }: { data: Stock[]
           </div>
         )}
 
-        {MAIN.slice(0, 3).map(m => (
+        {MAIN.map(m => (
           <details key={m} open className={css.group}>
             <summary className="cursor-pointer text-sm font-bold">{m} <span className="rounded bg-slate-600 px-1.5 text-xs">{f.fields.filter(k => tabOf(k) === m).length + (m === MAIN[0] ? 4 : 0)}</span></summary>
             <div className="mt-2 grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -172,10 +174,10 @@ export default function StockFilter({ data, wl, onFundamental }: { data: Stock[]
             </select></label>
           </>}
           {f.fields.filter(k => tabOf(k) === m).map(k => (
-            <div key={k} className="text-xs">{FIELD_META[k].label}{FIELD_META[k].unit && ` (${FIELD_META[k].unit})`}
+            <div key={k} className="text-xs">{meta(k).label}{meta(k).unit && ` (${meta(k).unit})`}
               <div className="flex gap-1">
                 <select aria-label="Phép so sánh" value={f.rules[k]?.op ?? '>'} onChange={e => setRule(k, { op: e.target.value as Rule['op'] })} className={box}><option value=">">Lớn hơn</option><option value="<">Nhỏ hơn</option></select>
-                <input type="number" aria-label={FIELD_META[k].label} value={f.rules[k]?.v ?? ''} onChange={e => setRule(k, { v: e.target.value })} className={`${box} w-full min-w-0`} />
+                <input type="number" aria-label={meta(k).label} value={f.rules[k]?.v ?? ''} onChange={e => setRule(k, { v: e.target.value })} className={`${box} w-full min-w-0`} />
               </div>
             </div>
           ))}
@@ -184,7 +186,7 @@ export default function StockFilter({ data, wl, onFundamental }: { data: Stock[]
         ))}
 
         <div className="flex items-center justify-between">
-          <b>Kết quả lọc: {rows.length} mã</b>
+          <b>Kết quả lọc: {rows.length} mã{(tab === 'Cơ bản' || tab === 'System' || f.fields.some(k => FIN_IDS.has(k))) && <small className="ml-2 font-normal text-slate-400">BCTC đã tải {loaded}/{data.length} mã</small>}</b>
           <div className="flex gap-2"><button onClick={exportCsv} className={`${btn} !border-emerald-600 !bg-emerald-700`}><Download size={13} /> Xuất File Excel</button><button aria-label="Toàn màn hình" className={btn} onClick={() => setFull(!full)}><Maximize size={14} /></button></div>
         </div>
         <div>
